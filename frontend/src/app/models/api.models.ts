@@ -1,0 +1,229 @@
+export type UserRole = 'operator' | 'approver' | 'admin';
+export type Platform = 'eos' | 'ios' | 'iosxe';
+export type TargetPlatform = Platform | 'any';
+export type ConnectionMode = 'simulated' | 'real';
+export type Transport = 'simulated' | 'ssh_netmiko' | 'eapi';
+export type DeviceStatus = 'in_sync' | 'out_of_sync' | 'unreachable' | 'unassigned';
+export type TaskStatus =
+  | 'pending'
+  | 'in_change_control'
+  | 'approved'
+  | 'running'
+  | 'completed'
+  | 'failed'
+  | 'cancelled'
+  | 'superseded';
+export type ChangeControlStatus =
+  | 'draft'
+  | 'pending_approval'
+  | 'approved'
+  | 'rejected'
+  | 'executing'
+  | 'completed'
+  | 'completed_with_errors'
+  | 'cancelled';
+
+export interface User {
+  id: number;
+  username: string;
+  email: string;
+  first_name: string;
+  last_name: string;
+  role: UserRole;
+  role_display: string;
+  can_edit_config: boolean;
+  can_approve_cc: boolean;
+  is_active: boolean;
+}
+
+export interface AuthResponse {
+  access: string;
+  refresh: string;
+  user: User;
+}
+
+export interface ConfigletDeviceRef {
+  id: number;
+  hostname: string;
+  platform: Platform;
+  status: DeviceStatus;
+}
+
+export interface Configlet {
+  id: number;
+  name: string;
+  description: string;
+  platform: TargetPlatform;
+  platform_display: string;
+  content: string;
+  version: number;
+  device_count: number;
+  assigned_devices: ConfigletDeviceRef[];
+  created_by_username: string;
+  updated_by_username: string;
+  created_at: string;
+  updated_at: string;
+  created_tasks_count?: number;
+  created_task_ids?: number[];
+}
+
+export interface ConfigletRevision {
+  id: number;
+  version: number;
+  content: string;
+  comment: string;
+  author_username: string;
+  created_at: string;
+}
+
+export interface Device {
+  id: number;
+  hostname: string;
+  management_ip: string;
+  platform: Platform;
+  platform_display: string;
+  vendor: string;
+  model: string;
+  os_version: string;
+  site: string;
+  connection_mode: ConnectionMode;
+  connection_mode_display: string;
+  transport: Transport;
+  transport_display: string;
+  ssh_port: number;
+  api_port: number;
+  username: string;
+  password?: string;
+  enable_secret?: string;
+  has_credentials: boolean;
+  verify_ssl: boolean;
+  configlet: number | null;
+  configlet_name: string | null;
+  configlet_version: number | null;
+  running_config: string;
+  intended_config: string;
+  status: DeviceStatus;
+  status_display: string;
+  pending_tasks_count: number;
+  last_sync_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface DiffStats {
+  added: number;
+  removed: number;
+  has_changes: boolean;
+  total_previous_lines?: number;
+  total_proposed_lines?: number;
+}
+
+export interface DiffRow {
+  type: 'equal' | 'insert' | 'delete' | 'replace';
+  left_num: number | null;
+  left_text: string;
+  right_num: number | null;
+  right_text: string;
+}
+
+export interface DeviceDiffResponse {
+  device_id: number;
+  hostname: string;
+  configlet_name: string | null;
+  diff_unified: string;
+  diff_stats: DiffStats;
+  diff_rows: DiffRow[];
+}
+
+export interface TaskSummary {
+  id: number;
+  device: number;
+  device_hostname: string;
+  device_platform: Platform;
+  device_platform_display: string;
+  device_connection_mode: ConnectionMode;
+  configlet: number | null;
+  configlet_name: string;
+  configlet_version: number | null;
+  action: 'apply_configlet' | 'remove_configlet' | 'rollback';
+  action_display: string;
+  status: TaskStatus;
+  status_display: string;
+  description: string;
+  diff_stats: DiffStats;
+  change_control: number | null;
+  change_control_title: string | null;
+  created_by_username: string;
+  created_at: string;
+  updated_at: string;
+  executed_at: string | null;
+}
+
+export interface TaskDetail extends TaskSummary {
+  previous_config: string;
+  proposed_config: string;
+  diff_unified: string;
+  diff_rows: DiffRow[];
+  execution_log: string;
+  error_message: string;
+}
+
+export interface ChangeControlEvent {
+  id: number;
+  event_type: string;
+  message: string;
+  actor_username: string;
+  created_at: string;
+}
+
+export interface ChangeControlSummary {
+  id: number;
+  title: string;
+  description: string;
+  status: ChangeControlStatus;
+  status_display: string;
+  task_count: number;
+  devices_summary: string[];
+  created_by: number | null;
+  created_by_username: string;
+  submitted_by_username: string;
+  submitted_at: string | null;
+  reviewed_by_username: string;
+  reviewed_at: string | null;
+  review_comment: string;
+  executed_by_username: string;
+  executed_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ChangeControlDetail extends ChangeControlSummary {
+  tasks: TaskDetail[];
+  events: ChangeControlEvent[];
+  can_approve: boolean;
+}
+
+export interface DashboardStats {
+  totals: {
+    devices: number;
+    configlets: number;
+    pending_tasks: number;
+    pending_approval_ccs: number;
+    approved_ccs: number;
+    out_of_sync_devices: number;
+    in_sync_devices: number;
+  };
+  devices_by_platform: Record<string, number>;
+  devices_by_status: Record<string, number>;
+  tasks_by_status: Record<string, number>;
+  cc_by_status: Record<string, number>;
+  recent_tasks: TaskSummary[];
+  recent_change_controls: ChangeControlSummary[];
+}
+
+export interface DriverTestResult {
+  success: boolean;
+  message: string;
+  log: string;
+  error?: string;
+}

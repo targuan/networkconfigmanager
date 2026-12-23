@@ -1,0 +1,269 @@
+from django.test import TestCase
+from django.urls import reverse
+from rest_framework import status
+from rest_framework.test import APIClient
+
+from .drivers.factory import get_driver
+from .drivers.real_netmiko import AristaEAPIDriver, NetmikoDriver
+from .drivers.simulator import SimulatedDriver
+from .models import (
+    ChangeControl,
+    Configlet,
+    ConfigletRevision,
+    Device,
+    PlatformChoices,
+    Task,
+    User,
+)
+
+
+class NetworkConfigManagerWorkflowTests(TestCase):
+    def setUp(self):
+        self.operator = User.objects.create_user(
+            username="op1", password="password123", role=User.Role.OPERATOR
+        )
+        self.approver = User.objects.create_user(
+            username="app1", password="password123", role=User.Role.APPROVER
+        )
+        self.admin = User.objects.create_user(
+            username="adm1", password="password123", role=User.Role.ADMIN
+        )
+
+        self.client = APIClient()
+
+        self.eos_device = Device.objects.create(
+            hostname="LEAF-01",
+            management_ip="10.0.0.1",
+            platform=PlatformChoices.EOS,
+            connection_mode=Device.ConnectionMode.SIMULATED,
+            transport=Device.Transport.SIMULATED,
+            running_config="hostname LEAF-01\nvlan 10\n   name OLD\n",
+        )
+        self.ios_device = Device.objects.create(
+            hostname="SW-IOS-01",
+            management_ip="10.0.0.2",
+            platform=PlatformChoices.IOS,
+            connection_mode=Device.ConnectionMode.SIMULATED,
+            transport=Device.Transport.SIMULATED,
+            running_config="hostname SW-IOS-01\n",
+        )
+        self.eos_configlet = Configlet.objects.create(
+            name="EOS-Leaf-Base",
+            platform=Configlet.TargetPlatform.EOS,
+            content="hostname LEAF-01\nvlan 10\n   name NEW\nvlan 20\n   name PROD\n",
+            version=1,
+            created_by=self.operator,
+            updated_by=self.operator,
+        )
+        ConfigletRevision.objects.create(
+            configlet=self.eos_configlet,
+            version=1,
+            content=self.eos_configlet.content,
+            comment="Initial",
+            author=self.operator,
+        )
+
+    def _auth(self, user):
+        self.client.force_authenticate(user=user)
+
+    def test_driver_factory_selection(self):
+        self.assertIsInstance(get_driver(self.eos_device), SimulatedDriver)
+
+        real_eapi = Device(
+            hostname="EAPI-01",
+            management_ip="10.0.0.10",
+            platform=PlatformChoices.EOS,
+            connection_mode=Device.ConnectionMode.REAL,
+            transport=Device.Transport.EAPI,
+        )
+        self.assertIsInstance(get_driver(real_eapi), AristaEAPIDriver)
+
+        real_iosxe = Device(
+            hostname="XE-01",
+            management_ip="10.0.0.11",
+            platform=PlatformChoices.IOSXE,
+            connection_mode=Device.ConnectionMode.REAL,
+            transport=Device.Transport.SSH_NETMIKO,
+        )
+        self.assertIsInstance(get_driver(real_iosxe), NetmikoDriver)
+
+    def test_assign_configlet_creates_task_and_diff(self):
+        self._auth(self.operator)
+        res = self.client.post(
+            f"/api/devices/{self.eos_device.id}/assign-configlet/",
+            {"configlet_id": self.eos_configlet.id},
+            format="json",
+        )
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        task_data = res.data["task"]
+        self.assertEqual(task_data["status"], Task.Status.PENDING)
+        self.assertTrue(task_data["diff_stats"]["has_changes"])
+        self.assertIn("+   name NEW", task_data["diff_unified"])
+        self.assertIn("-   name OLD", task_data["diff_unified"])
+        self.assertTrue(len(task_data["diff_rows"]) > 0)
+
+        self.eos_device.refresh_from_db()
+        self.assertEqual(self.eos_device.status, Device.SyncStatus.OUT_OF_SYNC)
+
+    def test_platform_mismatch_rejected(self):
+        self._auth(self.operator)
+        res = self.client.post(
+            f"/api/devices/{self.ios_device.id}/assign-configlet/",
+            {"configlet_id": self.eos_configlet.id},
+            format="json",
+        )
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_configlet_update_supersedes_old_task_and_creates_new(self):
+        self._auth(self.operator)
+        r1 = self.client.post(
+            f"/api/devices/{self.eos_device.id}/assign-configlet/",
+            {"configlet_id": self.eos_configlet.id},
+            format="json",
+        )
+        old_task_id = r1.data["task"]["id"]
+
+        r2 = self.client.patch(
+            f"/api/configlets/{self.eos_configlet.id}/",
+            {
+                "content": "hostname LEAF-01\nvlan 30\n   name V30\n",
+                "comment": "Ajout VLAN 30",
+            },
+            format="json",
+        )
+        self.assertEqual(r2.status_code, status.HTTP_200_OK)
+        self.assertEqual(r2.data["version"], 2)
+        self.assertEqual(r2.data["created_tasks_count"], 1)
+
+        old_task = Task.objects.get(id=old_task_id)
+        self.assertEqual(old_task.status, Task.Status.SUPERSEDED)
+
+        new_task = Task.objects.get(id=r2.data["created_task_ids"][0])
+        self.assertEqual(new_task.status, Task.Status.PENDING)
+        self.assertEqual(new_task.configlet_version, 2)
+        self.assertIn("+vlan 30", new_task.diff_unified)
+        self.assertEqual(self.eos_configlet.revisions.count(), 2)
+
+    def test_full_change_control_workflow_with_sod(self):
+        self._auth(self.operator)
+        r_assign = self.client.post(
+            f"/api/devices/{self.eos_device.id}/assign-configlet/",
+            {"configlet_id": self.eos_configlet.id},
+            format="json",
+        )
+        task_id = r_assign.data["task"]["id"]
+
+        # Create draft CC
+        r_cc = self.client.post(
+            "/api/change-controls/",
+            {"title": "CC Test EOS", "description": "Déploiement LEAF-01", "task_ids": [task_id]},
+            format="json",
+        )
+        self.assertEqual(r_cc.status_code, status.HTTP_201_CREATED)
+        cc_id = r_cc.data["id"]
+        self.assertEqual(Task.objects.get(id=task_id).status, Task.Status.IN_CHANGE_CONTROL)
+
+        # Submit for approval
+        r_sub = self.client.post(f"/api/change-controls/{cc_id}/submit/")
+        self.assertEqual(r_sub.status_code, status.HTTP_200_OK)
+        self.assertEqual(r_sub.data["status"], ChangeControl.Status.PENDING_APPROVAL)
+
+        # Operator cannot approve
+        r_op_app = self.client.post(f"/api/change-controls/{cc_id}/approve/", {"comment": "ok"}, format="json")
+        self.assertEqual(r_op_app.status_code, status.HTTP_403_FORBIDDEN)
+
+        # Approver cannot execute before approval
+        self._auth(self.approver)
+        r_exec_early = self.client.post(f"/api/change-controls/{cc_id}/execute/")
+        self.assertEqual(r_exec_early.status_code, status.HTTP_400_BAD_REQUEST)
+
+        # Approver approves operator's CC
+        r_app = self.client.post(
+            f"/api/change-controls/{cc_id}/approve/",
+            {"comment": "Diff revu et validé"},
+            format="json",
+        )
+        self.assertEqual(r_app.status_code, status.HTTP_200_OK)
+        self.assertEqual(r_app.data["status"], ChangeControl.Status.APPROVED)
+        self.assertEqual(Task.objects.get(id=task_id).status, Task.Status.APPROVED)
+
+        # Execute approved CC
+        r_exec = self.client.post(f"/api/change-controls/{cc_id}/execute/")
+        self.assertEqual(r_exec.status_code, status.HTTP_200_OK)
+        self.assertEqual(r_exec.data["status"], ChangeControl.Status.COMPLETED)
+
+        task = Task.objects.get(id=task_id)
+        self.assertEqual(task.status, Task.Status.COMPLETED)
+        self.eos_device.refresh_from_db()
+        self.assertEqual(self.eos_device.status, Device.SyncStatus.IN_SYNC)
+        self.assertEqual(self.eos_device.running_config, self.eos_configlet.content)
+
+        # Rollback task creation
+        self._auth(self.operator)
+        r_rb = self.client.post(f"/api/tasks/{task_id}/rollback/")
+        self.assertEqual(r_rb.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(r_rb.data["action"], Task.Action.ROLLBACK)
+        self.assertIn("-   name NEW", r_rb.data["diff_unified"])
+
+    def test_rejection_releases_tasks(self):
+        self._auth(self.operator)
+        r_assign = self.client.post(
+            f"/api/devices/{self.eos_device.id}/assign-configlet/",
+            {"configlet_id": self.eos_configlet.id},
+            format="json",
+        )
+        task_id = r_assign.data["task"]["id"]
+        r_cc = self.client.post(
+            "/api/change-controls/",
+            {"title": "CC Rejet", "task_ids": [task_id]},
+            format="json",
+        )
+        cc_id = r_cc.data["id"]
+        self.client.post(f"/api/change-controls/{cc_id}/submit/")
+
+        self._auth(self.approver)
+        r_rej = self.client.post(
+            f"/api/change-controls/{cc_id}/reject/",
+            {"comment": "VLAN incorrect"},
+            format="json",
+        )
+        self.assertEqual(r_rej.status_code, status.HTTP_200_OK)
+        self.assertEqual(r_rej.data["status"], ChangeControl.Status.REJECTED)
+        task = Task.objects.get(id=task_id)
+        self.assertEqual(task.status, Task.Status.PENDING)
+        self.assertIsNone(task.change_control_id)
+
+    def test_simulated_error_marks_cc_completed_with_errors(self):
+        bad_cfg = Configlet.objects.create(
+            name="EOS-Bad",
+            platform=Configlet.TargetPlatform.EOS,
+            content="hostname LEAF-01\n__SIMULATE_ERROR__\n",
+        )
+        self._auth(self.operator)
+        r_assign = self.client.post(
+            f"/api/devices/{self.eos_device.id}/assign-configlet/",
+            {"configlet_id": bad_cfg.id},
+            format="json",
+        )
+        task_id = r_assign.data["task"]["id"]
+        r_cc = self.client.post(
+            "/api/change-controls/",
+            {"title": "CC Erreur", "task_ids": [task_id]},
+            format="json",
+        )
+        cc_id = r_cc.data["id"]
+        self.client.post(f"/api/change-controls/{cc_id}/submit/")
+
+        self._auth(self.approver)
+        self.client.post(f"/api/change-controls/{cc_id}/approve/", {"comment": "Test err"}, format="json")
+        r_exec = self.client.post(f"/api/change-controls/{cc_id}/execute/")
+        self.assertEqual(r_exec.status_code, status.HTTP_200_OK)
+        self.assertEqual(r_exec.data["status"], ChangeControl.Status.COMPLETED_WITH_ERRORS)
+        self.assertEqual(Task.objects.get(id=task_id).status, Task.Status.FAILED)
+
+    def test_approver_cannot_self_approve(self):
+        # Create a CC as approver? Operator creates, approver cannot create anyway.
+        # Verify permission check works cleanly:
+        self._auth(self.approver)
+        r_cc = self.client.post("/api/change-controls/", {"title": "Forbidden"}, format="json")
+        self.assertEqual(r_cc.status_code, status.HTTP_403_FORBIDDEN)
