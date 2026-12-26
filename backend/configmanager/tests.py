@@ -19,7 +19,10 @@ from .models import (
 )
 
 
-@override_settings(CELERY_TASK_ALWAYS_EAGER=True)
+@override_settings(
+    CELERY_TASK_ALWAYS_EAGER=True,
+    CHANNEL_LAYERS={"default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}},
+)
 class NetworkConfigManagerWorkflowTests(TestCase):
     def setUp(self):
         self.operator = User.objects.create_user(
@@ -325,4 +328,75 @@ class NetworkConfigManagerWorkflowTests(TestCase):
             mock_diff.assert_called_once_with(task_id)
         self.assertEqual(r_diff.status_code, status.HTTP_202_ACCEPTED)
         self.assertEqual(r_diff.data["task_id"], "diff-job-1")
+
+
+@override_settings(
+    CHANNEL_LAYERS={"default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}},
+    CELERY_TASK_ALWAYS_EAGER=True,
+)
+class WebSocketRealtimeTests(TestCase):
+    def setUp(self):
+        self.operator = User.objects.create_user(
+            username="ws_op", password="password123", role=User.Role.OPERATOR
+        )
+        self.device = Device.objects.create(
+            hostname="WS-LEAF-01",
+            management_ip="10.0.0.50",
+            platform=PlatformChoices.EOS,
+            connection_mode=Device.ConnectionMode.SIMULATED,
+            transport=Device.Transport.SIMULATED,
+            running_config="hostname WS-LEAF-01\n",
+        )
+        self.task = Task.objects.create(
+            device=self.device,
+            status=Task.Status.PENDING,
+            description="Test WS task",
+            created_by=self.operator,
+        )
+
+    def test_ws_rejects_unauthenticated_connection(self):
+        from asgiref.sync import async_to_sync
+        from channels.testing import WebsocketCommunicator
+        from ncm_project.asgi import application
+
+        async def run():
+            comm = WebsocketCommunicator(application, "/ws/tasks/")
+            connected, close_code = await comm.connect()
+            self.assertFalse(connected)
+            self.assertEqual(close_code, 4401)
+
+        async_to_sync(run)()
+
+    def test_ws_streams_task_status_and_logs_with_jwt(self):
+        from asgiref.sync import async_to_sync
+        from channels.testing import WebsocketCommunicator
+        from rest_framework_simplejwt.tokens import AccessToken
+        from ncm_project.asgi import application
+        from .services.realtime import broadcast_task_log, broadcast_task_status
+
+        token = str(AccessToken.for_user(self.operator))
+
+        async def run():
+            comm = WebsocketCommunicator(application, f"/ws/tasks/{self.task.id}/?token={token}")
+            connected, _ = await comm.connect()
+            self.assertTrue(connected)
+
+            from asgiref.sync import sync_to_async
+
+            self.task.status = Task.Status.RUNNING
+            await sync_to_async(broadcast_task_status)(self.task)
+            status_msg = await comm.receive_json_from()
+            self.assertEqual(status_msg["type"], "task_status")
+            self.assertEqual(status_msg["task_id"], self.task.id)
+            self.assertEqual(status_msg["status"], Task.Status.RUNNING)
+
+            await sync_to_async(broadcast_task_log)(self.task, "Applying VLAN 10...")
+            log_msg = await comm.receive_json_from()
+            self.assertEqual(log_msg["type"], "task_log")
+            self.assertEqual(log_msg["log_chunk"], "Applying VLAN 10...")
+
+            await comm.disconnect()
+
+        async_to_sync(run)()
+
 

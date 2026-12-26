@@ -1,11 +1,13 @@
-import { Component, CUSTOM_ELEMENTS_SCHEMA, OnInit } from '@angular/core';
+import { Component, CUSTOM_ELEMENTS_SCHEMA, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { ClarityModule } from '@clr/angular';
+import { Subscription } from 'rxjs';
 import { ApiService } from '../../services/api.service';
 import { AuthService } from '../../services/auth.service';
 import { ToastService } from '../../services/toast.service';
+import { WebSocketService, WsEvent } from '../../services/websocket.service';
 import { TaskDetail, TaskSummary } from '../../models/api.models';
 import { DiffViewerComponent } from '../../components/diff-viewer/diff-viewer.component';
 
@@ -175,11 +177,12 @@ import { DiffViewerComponent } from '../../components/diff-viewer/diff-viewer.co
     </clr-modal>
   `,
 })
-export class TasksComponent implements OnInit {
+export class TasksComponent implements OnInit, OnDestroy {
   tasks: TaskSummary[] = [];
   selectedTasks: TaskSummary[] = [];
   loading = true;
   filterStatus = '';
+  private wsSub: Subscription | null = null;
 
   detailModalOpen = false;
   detailLoading = false;
@@ -195,6 +198,7 @@ export class TasksComponent implements OnInit {
     { value: 'pending', label: 'En attente' },
     { value: 'in_change_control', label: 'Dans un CC' },
     { value: 'approved', label: 'Approuvées' },
+    { value: 'running', label: 'En cours' },
     { value: 'completed', label: 'Terminées' },
     { value: 'failed', label: 'Échouées' },
     { value: 'superseded', label: 'Remplacées' },
@@ -204,7 +208,8 @@ export class TasksComponent implements OnInit {
     private api: ApiService,
     private auth: AuthService,
     private toast: ToastService,
-    private router: Router
+    private router: Router,
+    private ws: WebSocketService
   ) {}
 
   get canEdit(): boolean {
@@ -217,6 +222,45 @@ export class TasksComponent implements OnInit {
 
   ngOnInit(): void {
     this.load();
+    this.wsSub = this.ws.connectToTasks().subscribe({
+      next: (event) => this.handleWsEvent(event),
+      error: () => {
+        // Non-fatal: manual refresh remains available.
+      },
+    });
+  }
+
+  ngOnDestroy(): void {
+    if (this.wsSub) {
+      this.wsSub.unsubscribe();
+      this.wsSub = null;
+    }
+  }
+
+  private handleWsEvent(event: WsEvent): void {
+    if (event.type !== 'task_status' && event.type !== 'task_log') return;
+
+    const row = this.tasks.find((t) => t.id === event.task_id);
+    if (row && event.type === 'task_status') {
+      row.status = event.status;
+      row.status_display = event.status_display;
+      if (event.executed_at) row.executed_at = event.executed_at;
+      if (event.diff_stats) row.diff_stats = event.diff_stats;
+    }
+
+    if (this.activeTask && this.activeTask.id === event.task_id) {
+      if (event.type === 'task_status') {
+        this.activeTask.status = event.status;
+        this.activeTask.status_display = event.status_display;
+        this.activeTask.error_message = event.error_message;
+        if (event.execution_log) this.activeTask.execution_log = event.execution_log;
+        if (event.executed_at) this.activeTask.executed_at = event.executed_at;
+      } else if (event.type === 'task_log') {
+        this.activeTask.execution_log = event.execution_log
+          ? event.execution_log
+          : `${this.activeTask.execution_log || ''}\n${event.log_chunk}`.trim();
+      }
+    }
   }
 
   setFilter(status: string): void {

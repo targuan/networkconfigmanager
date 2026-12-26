@@ -26,9 +26,9 @@ Réplique inspirée d'**Arista CloudVision** pour gérer la configuration d'équ
 
 ## Stack technique
 
-- **Backend** : Python 3.12 · Django 6.0 · Django REST Framework 3.17 · SimpleJWT · Celery 5 · Redis 7 · PostgreSQL 16 · Netmiko · Requests (eAPI)
+- **Backend** : Python 3.12 · Django 6.0 · Django REST Framework 3.17 · SimpleJWT · Celery 5 · **Django Channels 4 + Daphne (ASGI / WebSockets)** · Redis 7 · PostgreSQL 16 · Netmiko · Requests (eAPI)
 - **Frontend** : Angular 21 · **VMware Clarity Design System** (`@clr/angular` 18.6, `@clr/ui` 18.6)
-- **Déploiement** : Docker Compose (PostgreSQL, Redis, Django, Celery Worker, Nginx)
+- **Déploiement** : Docker Compose (PostgreSQL, Redis, Daphne ASGI, Celery Worker, Nginx)
 
 ## Démarrage rapide (Docker Compose)
 
