@@ -17,5 +17,6 @@ urlpatterns = [
     path("auth/token/refresh/", TokenRefreshView.as_view(), name="token-refresh"),
     path("auth/me/", views.current_user, name="current-user"),
     path("dashboard/stats/", views.dashboard_stats, name="dashboard-stats"),
+    path("jobs/<str:task_id>/", views.job_status, name="job-status"),
     path("", include(router.urls)),
 ]

@@ -1,4 +1,6 @@
-from django.test import TestCase
+from unittest.mock import MagicMock, patch
+
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APIClient
@@ -17,6 +19,7 @@ from .models import (
 )
 
 
+@override_settings(CELERY_TASK_ALWAYS_EAGER=True)
 class NetworkConfigManagerWorkflowTests(TestCase):
     def setUp(self):
         self.operator = User.objects.create_user(
@@ -187,10 +190,11 @@ class NetworkConfigManagerWorkflowTests(TestCase):
         self.assertEqual(r_app.data["status"], ChangeControl.Status.APPROVED)
         self.assertEqual(Task.objects.get(id=task_id).status, Task.Status.APPROVED)
 
-        # Execute approved CC
+        # Execute approved CC (queued via Celery, executed eagerly in tests)
         r_exec = self.client.post(f"/api/change-controls/{cc_id}/execute/")
-        self.assertEqual(r_exec.status_code, status.HTTP_200_OK)
+        self.assertEqual(r_exec.status_code, status.HTTP_202_ACCEPTED)
         self.assertEqual(r_exec.data["status"], ChangeControl.Status.COMPLETED)
+        self.assertTrue(r_exec.data["celery_task_id"])
 
         task = Task.objects.get(id=task_id)
         self.assertEqual(task.status, Task.Status.COMPLETED)
@@ -257,7 +261,7 @@ class NetworkConfigManagerWorkflowTests(TestCase):
         self._auth(self.approver)
         self.client.post(f"/api/change-controls/{cc_id}/approve/", {"comment": "Test err"}, format="json")
         r_exec = self.client.post(f"/api/change-controls/{cc_id}/execute/")
-        self.assertEqual(r_exec.status_code, status.HTTP_200_OK)
+        self.assertEqual(r_exec.status_code, status.HTTP_202_ACCEPTED)
         self.assertEqual(r_exec.data["status"], ChangeControl.Status.COMPLETED_WITH_ERRORS)
         self.assertEqual(Task.objects.get(id=task_id).status, Task.Status.FAILED)
 
@@ -267,3 +271,58 @@ class NetworkConfigManagerWorkflowTests(TestCase):
         self._auth(self.approver)
         r_cc = self.client.post("/api/change-controls/", {"title": "Forbidden"}, format="json")
         self.assertEqual(r_cc.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_execute_enqueues_celery_task_async(self):
+        self._auth(self.operator)
+        r_assign = self.client.post(
+            f"/api/devices/{self.eos_device.id}/assign-configlet/",
+            {"configlet_id": self.eos_configlet.id},
+            format="json",
+        )
+        task_id = r_assign.data["task"]["id"]
+        r_cc = self.client.post(
+            "/api/change-controls/",
+            {"title": "CC Async", "task_ids": [task_id]},
+            format="json",
+        )
+        cc_id = r_cc.data["id"]
+        self.client.post(f"/api/change-controls/{cc_id}/submit/")
+
+        self._auth(self.approver)
+        self.client.post(f"/api/change-controls/{cc_id}/approve/", {"comment": "OK"}, format="json")
+
+        fake_result = MagicMock()
+        fake_result.id = "celery-job-1234"
+        with patch("configmanager.tasks.execute_change_control_task.delay", return_value=fake_result) as mock_delay:
+            r_exec = self.client.post(f"/api/change-controls/{cc_id}/execute/")
+            mock_delay.assert_called_once_with(cc_id, self.approver.id)
+
+        self.assertEqual(r_exec.status_code, status.HTTP_202_ACCEPTED)
+        self.assertEqual(r_exec.data["status"], ChangeControl.Status.EXECUTING)
+        self.assertEqual(r_exec.data["celery_task_id"], "celery-job-1234")
+
+    def test_sync_running_config_and_refresh_diff_async_param(self):
+        self._auth(self.operator)
+        r_assign = self.client.post(
+            f"/api/devices/{self.eos_device.id}/assign-configlet/",
+            {"configlet_id": self.eos_configlet.id},
+            format="json",
+        )
+        task_id = r_assign.data["task"]["id"]
+
+        fake_sync = MagicMock()
+        fake_sync.id = "sync-job-1"
+        with patch("configmanager.tasks.sync_device_running_config_task.delay", return_value=fake_sync) as mock_sync:
+            r_sync = self.client.post(f"/api/devices/{self.eos_device.id}/sync-running-config/?async=1")
+            mock_sync.assert_called_once_with(self.eos_device.id)
+        self.assertEqual(r_sync.status_code, status.HTTP_202_ACCEPTED)
+        self.assertEqual(r_sync.data["task_id"], "sync-job-1")
+
+        fake_diff = MagicMock()
+        fake_diff.id = "diff-job-1"
+        with patch("configmanager.tasks.refresh_task_diff_task.delay", return_value=fake_diff) as mock_diff:
+            r_diff = self.client.post(f"/api/tasks/{task_id}/refresh-diff/?async=1")
+            mock_diff.assert_called_once_with(task_id)
+        self.assertEqual(r_diff.status_code, status.HTTP_202_ACCEPTED)
+        self.assertEqual(r_diff.data["task_id"], "diff-job-1")
+

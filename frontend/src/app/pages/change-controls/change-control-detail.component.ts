@@ -1,4 +1,4 @@
-import { Component, CUSTOM_ELEMENTS_SCHEMA, OnInit } from '@angular/core';
+import { Component, CUSTOM_ELEMENTS_SCHEMA, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -119,6 +119,19 @@ import { DiffViewerComponent } from '../../components/diff-viewer/diff-viewer.co
         </div>
       }
 
+      @if (cc.status === 'executing') {
+        <clr-alert clrAlertType="info" [clrAlertClosable]="false" class="mb-2">
+          <clr-alert-item>
+            <span class="alert-text">
+              <span class="spinner spinner-inline"></span>
+              Exécution en cours par le worker Celery
+              @if (cc.celery_task_id) { (job <code>{{ cc.celery_task_id }}</code>) }…
+              La page se met à jour automatiquement.
+            </span>
+          </clr-alert-item>
+        </clr-alert>
+      }
+
       @if (cc.review_comment && (cc.status === 'approved' || cc.status === 'rejected' || cc.status === 'completed' || cc.status === 'completed_with_errors')) {
         <clr-alert [clrAlertType]="cc.status === 'rejected' ? 'danger' : 'success'" [clrAlertClosable]="false" class="mb-2">
           <clr-alert-item>
@@ -228,11 +241,12 @@ import { DiffViewerComponent } from '../../components/diff-viewer/diff-viewer.co
     </clr-modal>
   `,
 })
-export class ChangeControlDetailComponent implements OnInit {
+export class ChangeControlDetailComponent implements OnInit, OnDestroy {
   ccId = 0;
   cc: ChangeControlDetail | null = null;
   loading = true;
   actionBusy = false;
+  private pollTimer: ReturnType<typeof setInterval> | null = null;
 
   diffsReviewed = false;
   reviewComment = '';
@@ -259,9 +273,41 @@ export class ChangeControlDetailComponent implements OnInit {
 
   ngOnInit(): void {
     this.route.paramMap.subscribe((params) => {
+      this.stopPolling();
       this.ccId = Number(params.get('id'));
       this.load();
     });
+  }
+
+  ngOnDestroy(): void {
+    this.stopPolling();
+  }
+
+  private startPolling(): void {
+    if (this.pollTimer) return;
+    this.pollTimer = setInterval(() => {
+      this.api.getChangeControl(this.ccId).subscribe({
+        next: (data) => {
+          this.cc = data;
+          if (data.status !== 'executing') {
+            this.stopPolling();
+            if (data.status === 'completed') {
+              this.toast.success('Change Control exécuté avec succès sur tous les équipements !');
+            } else if (data.status === 'completed_with_errors') {
+              this.toast.error('Exécution terminée avec des erreurs. Consultez les logs ci-dessous.');
+            }
+          }
+        },
+        error: () => this.stopPolling(),
+      });
+    }, 1500);
+  }
+
+  private stopPolling(): void {
+    if (this.pollTimer) {
+      clearInterval(this.pollTimer);
+      this.pollTimer = null;
+    }
   }
 
   load(): void {
@@ -270,9 +316,15 @@ export class ChangeControlDetailComponent implements OnInit {
       next: (data) => {
         this.cc = data;
         this.loading = false;
+        if (data.status === 'executing') {
+          this.startPolling();
+        } else {
+          this.stopPolling();
+        }
       },
       error: () => {
         this.loading = false;
+        this.stopPolling();
         this.toast.error('Change Control introuvable.');
         this.router.navigate(['/change-controls']);
       },
@@ -391,7 +443,10 @@ export class ChangeControlDetailComponent implements OnInit {
       next: (updated) => {
         this.cc = updated;
         this.actionBusy = false;
-        if (updated.status === 'completed') {
+        if (updated.status === 'executing') {
+          this.toast.show('Exécution mise en file Celery. Suivi en temps réel activé.', 'info');
+          this.startPolling();
+        } else if (updated.status === 'completed') {
           this.toast.success('Change Control exécuté avec succès sur tous les équipements !');
         } else {
           this.toast.error('Exécution terminée avec des erreurs. Consultez les logs ci-dessous.');

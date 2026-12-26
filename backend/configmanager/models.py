@@ -223,6 +223,7 @@ class ChangeControl(models.Model):
         related_name="executed_change_controls",
     )
     executed_at = models.DateTimeField(null=True, blank=True)
+    celery_task_id = models.CharField(max_length=255, blank=True, default="")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
