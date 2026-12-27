@@ -1,0 +1,29 @@
+# Persistance PostgreSQL sur NFS.
+# Adaptez server, path, la capacite et le storageClassName a votre cluster.
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: postgres-pv
+spec:
+  capacity:
+    storage: 20Gi
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: nfs
+  nfs:
+    server: nfs-server.example.com
+    path: /exports/networkconfigmanager-postgres
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: postgres-pvc
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: nfs
+  volumeName: postgres-pv
+  resources:
+    requests:
+      storage: 20Gi

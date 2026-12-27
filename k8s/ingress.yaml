@@ -1,0 +1,26 @@
+# L'ingress pointe uniquement sur le frontend : son nginx route deja
+# /api/, /admin/ et /ws/ vers le service backend.
+# Adaptez ingressClassName, l'hote et le TLS a votre cluster.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: networkconfigmanager
+  # annotations:
+  #   cert-manager.io/cluster-issuer: letsencrypt-prod
+spec:
+  ingressClassName: nginx
+  # tls:
+  #   - hosts:
+  #       - votre-domaine.example.com
+  #     secretName: networkconfigmanager-tls
+  rules:
+    - host: votre-domaine.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: frontend
+                port:
+                  number: 80
