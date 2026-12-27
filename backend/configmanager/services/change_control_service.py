@@ -12,6 +12,7 @@ from configmanager.models import (
 )
 
 from .diff_engine import compute_diff
+from .realtime import broadcast_cc_status, broadcast_task_log, broadcast_task_status
 from .task_service import update_device_sync_status
 
 
@@ -166,10 +167,10 @@ def cancel_change_control(cc: ChangeControl, user) -> ChangeControl:
     return cc
 
 
-def execute_change_control(cc: ChangeControl, user) -> ChangeControl:
+def queue_change_control_execution(cc: ChangeControl, user) -> ChangeControl:
     """
-    Execute an APPROVED Change Control by pushing each task's proposed configuration
-    to its target device via the configured driver (simulated or real SSH/eAPI).
+    Validate an APPROVED Change Control, mark it EXECUTING, and enqueue its
+    execution on Celery.
     """
     if cc.status != ChangeControl.Status.APPROVED:
         raise ChangeControlError(
@@ -182,7 +183,44 @@ def execute_change_control(cc: ChangeControl, user) -> ChangeControl:
     cc.executed_by = user
     cc.executed_at = timezone.now()
     cc.save(update_fields=["status", "executed_by", "executed_at", "updated_at"])
-    _log_event(cc, "execution_started", f"Exécution lancée par {user.username}.", actor=user)
+    _log_event(cc, "execution_queued", f"Exécution mise en file Celery par {user.username}.", actor=user)
+    broadcast_cc_status(cc, message=f"Exécution mise en file Celery par {user.username}.")
+
+    from configmanager.tasks import execute_change_control_task
+
+    async_result = execute_change_control_task.delay(cc.id, user.id)
+    cc.celery_task_id = async_result.id or ""
+    cc.save(update_fields=["celery_task_id", "updated_at"])
+    broadcast_cc_status(cc, message=f"Job Celery #{cc.celery_task_id} démarré.")
+    return cc
+
+
+def execute_change_control(cc: ChangeControl, user, already_started: bool = False) -> ChangeControl:
+    """
+    Execute an APPROVED Change Control (or one already transitioned to EXECUTING
+    by queue_change_control_execution) by pushing each task's proposed configuration
+    to its target device via the configured driver (simulated or real SSH/eAPI).
+    """
+    if not already_started:
+        if cc.status != ChangeControl.Status.APPROVED:
+            raise ChangeControlError(
+                "Exécution refusée : un Change Control doit être approuvé avant d'être exécuté."
+            )
+        if user is None or (user.role not in (User.Role.APPROVER, User.Role.ADMIN) and not user.is_superuser):
+            raise ChangeControlError("Droits insuffisants : seul un Approbateur ou Administrateur peut exécuter.")
+
+        cc.status = ChangeControl.Status.EXECUTING
+        cc.executed_by = user
+        cc.executed_at = timezone.now()
+        cc.save(update_fields=["status", "executed_by", "executed_at", "updated_at"])
+    elif cc.status != ChangeControl.Status.EXECUTING:
+        raise ChangeControlError(
+            "Exécution refusée : le Change Control n'est pas dans l'état 'En cours d'exécution'."
+        )
+
+    username = user.username if user is not None else "celery"
+    _log_event(cc, "execution_started", f"Exécution démarrée par {username} (worker Celery).", actor=user)
+    broadcast_cc_status(cc, message=f"Exécution démarrée par {username}.")
 
     tasks = list(cc.tasks.select_related("device", "configlet").order_by("id"))
     any_failed = False
@@ -190,7 +228,10 @@ def execute_change_control(cc: ChangeControl, user) -> ChangeControl:
     for task in tasks:
         device: Device = task.device
         task.status = Task.Status.RUNNING
-        task.save(update_fields=["status", "updated_at"])
+        task.execution_log = ""
+        task.error_message = ""
+        task.save(update_fields=["status", "execution_log", "error_message", "updated_at"])
+        broadcast_task_status(task)
 
         driver = get_driver(device)
 
@@ -203,6 +244,8 @@ def execute_change_control(cc: ChangeControl, user) -> ChangeControl:
             task.execution_log = pre_res.log
             task.executed_at = timezone.now()
             task.save(update_fields=["status", "error_message", "execution_log", "executed_at", "updated_at"])
+            broadcast_task_log(task, pre_res.log)
+            broadcast_task_status(task)
             device.status = Device.SyncStatus.UNREACHABLE
             device.save(update_fields=["status", "updated_at"])
             _log_event(
@@ -217,6 +260,8 @@ def execute_change_control(cc: ChangeControl, user) -> ChangeControl:
         diff_text, diff_stats = compute_diff(task.previous_config, task.proposed_config)
         task.diff_unified = diff_text
         task.diff_stats = diff_stats
+        task.execution_log = pre_res.log or ""
+        broadcast_task_log(task, pre_res.log or "")
 
         # Push configuration
         apply_res = driver.apply_config(task.proposed_config)
@@ -238,6 +283,8 @@ def execute_change_control(cc: ChangeControl, user) -> ChangeControl:
                     "updated_at",
                 ]
             )
+            broadcast_task_log(task, apply_res.log or "")
+            broadcast_task_status(task)
             device.running_config = apply_res.running_config
             device.last_sync_at = timezone.now()
             device.save(update_fields=["running_config", "last_sync_at", "updated_at"])
@@ -264,6 +311,8 @@ def execute_change_control(cc: ChangeControl, user) -> ChangeControl:
                     "updated_at",
                 ]
             )
+            broadcast_task_log(task, apply_res.log or "")
+            broadcast_task_status(task)
             _log_event(
                 cc,
                 "task_failed",
@@ -281,4 +330,5 @@ def execute_change_control(cc: ChangeControl, user) -> ChangeControl:
         f"Exécution terminée : {cc.get_status_display()}.",
         actor=user,
     )
+    broadcast_cc_status(cc, event_type="cc_finished", message=f"Exécution terminée : {cc.get_status_display()}.")
     return cc

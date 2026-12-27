@@ -1,3 +1,4 @@
+from celery.result import AsyncResult
 from django.db.models import Count
 from django.utils import timezone
 from rest_framework import status, viewsets
@@ -39,7 +40,7 @@ from .services.change_control_service import (
     approve_change_control,
     cancel_change_control,
     create_change_control,
-    execute_change_control,
+    queue_change_control_execution,
     reject_change_control,
     remove_task_from_change_control,
     submit_change_control,
@@ -58,6 +59,24 @@ from .services.task_service import (
 @permission_classes([AllowAny])
 def health_check(request):
     return Response({"status": "ok", "service": "networkconfigmanager"})
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def job_status(request, task_id: str):
+    result = AsyncResult(task_id)
+    payload = {
+        "task_id": task_id,
+        "state": result.state,
+        "ready": result.ready(),
+        "successful": result.successful() if result.ready() else None,
+    }
+    if result.ready():
+        if result.successful():
+            payload["result"] = result.result
+        else:
+            payload["error"] = str(result.result)
+    return Response(payload)
 
 
 class CustomTokenObtainPairView(TokenObtainPairView):
@@ -255,6 +274,20 @@ class DeviceViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=["post"], url_path="sync-running-config", permission_classes=[IsOperatorOrAdmin])
     def sync_running_config(self, request, pk=None):
         device = self.get_object()
+        if request.query_params.get("async") in ("1", "true", "yes"):
+            from .tasks import sync_device_running_config_task
+
+            async_res = sync_device_running_config_task.delay(device.id)
+            return Response(
+                {
+                    "queued": True,
+                    "task_id": async_res.id,
+                    "device_id": device.id,
+                    "message": "Synchronisation mise en file Celery.",
+                },
+                status=status.HTTP_202_ACCEPTED,
+            )
+
         driver = get_driver(device)
         res = driver.get_running_config()
         if not res.success:
@@ -328,6 +361,19 @@ class TaskViewSet(viewsets.ReadOnlyModelViewSet):
             return Response(
                 {"detail": "Le diff ne peut être recalculé que pour une tâche non exécutée."},
                 status=status.HTTP_400_BAD_REQUEST,
+            )
+        if request.query_params.get("async") in ("1", "true", "yes"):
+            from .tasks import refresh_task_diff_task
+
+            async_res = refresh_task_diff_task.delay(task.id)
+            return Response(
+                {
+                    "queued": True,
+                    "task_id": async_res.id,
+                    "ncm_task_id": task.id,
+                    "message": "Recalcul du diff mis en file Celery.",
+                },
+                status=status.HTTP_202_ACCEPTED,
             )
         task, ok, message = refresh_task_diff(task)
         if not ok:
@@ -473,10 +519,14 @@ class ChangeControlViewSet(viewsets.ModelViewSet):
     def execute(self, request, pk=None):
         cc = self.get_object()
         try:
-            cc = execute_change_control(cc, request.user)
+            cc = queue_change_control_execution(cc, request.user)
         except ChangeControlError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
-        return Response(ChangeControlDetailSerializer(cc, context={"request": request}).data)
+        cc.refresh_from_db()
+        return Response(
+            ChangeControlDetailSerializer(cc, context={"request": request}).data,
+            status=status.HTTP_202_ACCEPTED,
+        )
 
     @action(detail=True, methods=["post"], permission_classes=[IsAuthenticated])
     def cancel(self, request, pk=None):

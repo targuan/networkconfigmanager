@@ -26,9 +26,9 @@ Réplique inspirée d'**Arista CloudVision** pour gérer la configuration d'équ
 
 ## Stack technique
 
-- **Backend** : Python 3.12 · Django 5.1 · Django REST Framework · SimpleJWT · PostgreSQL 16 · Netmiko · Requests (eAPI)
-- **Frontend** : Angular 19 · **VMware Clarity Design System** (`@clr/angular` 17.13, `@clr/ui`, `@cds/core`)
-- **Déploiement** : Docker Compose + Nginx
+- **Backend** : Python 3.12 · Django 6.0 · Django REST Framework 3.17 · SimpleJWT · Celery 5 · **Django Channels 4 + Daphne (ASGI / WebSockets)** · Redis 7 · PostgreSQL 16 · Netmiko · Requests (eAPI)
+- **Frontend** : Angular 21 · **VMware Clarity Design System** (`@clr/angular` 18.6, `@clr/ui` 18.6)
+- **Déploiement** : Docker Compose (PostgreSQL, Redis, Daphne ASGI, Celery Worker, Nginx)
 
 ## Démarrage rapide (Docker Compose)
 
@@ -92,16 +92,17 @@ Pour tester la gestion d'erreur lors de l'exécution d'un Change Control en mode
 - `GET/POST /api/devices/` — Inventaire des équipements
 - `POST /api/devices/{id}/assign-configlet/` — Associe un configlet et crée une tâche
 - `POST /api/devices/{id}/test-connection/` — Teste la connexion via le driver
-- `POST /api/devices/{id}/sync-running-config/` — Récupère la `running-config`
+- `POST /api/devices/{id}/sync-running-config/` — Récupère la `running-config` (`?async=1` pour exécuter via Celery)
 - `GET /api/devices/{id}/diff/` — Diff en direct (`running` vs `intended`)
 - `GET/POST/PATCH /api/configlets/` — Gestion des configlets (génère des tâches sur mise à jour)
 - `GET /api/configlets/{id}/revisions/` — Historique des révisions
 - `GET /api/tasks/` — Liste des tâches
 - `GET /api/tasks/{id}/` — Détail et diff structuré côte à côte / unifié
-- `POST /api/tasks/{id}/refresh-diff/` — Recalcule le diff
+- `POST /api/tasks/{id}/refresh-diff/` — Recalcule le diff (`?async=1` pour exécuter via Celery)
 - `POST /api/tasks/{id}/rollback/` — Crée une tâche de rollback
 - `GET/POST /api/change-controls/` — Gestion des Change Controls
 - `POST /api/change-controls/{id}/submit/` — Soumet pour approbation
 - `POST /api/change-controls/{id}/approve/` — Approuve après revue des diffs
 - `POST /api/change-controls/{id}/reject/` — Rejette et libère les tâches
-- `POST /api/change-controls/{id}/execute/` — Exécute un Change Control approuvé
+- `POST /api/change-controls/{id}/execute/` — Met en file Celery l'exécution d'un Change Control approuvé (`202 Accepted`)
+- `GET /api/jobs/{task_id}/` — Statut et résultat d'un job Celery

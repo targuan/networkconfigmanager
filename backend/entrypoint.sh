@@ -9,8 +9,10 @@ if [ "${DJANGO_USE_SQLITE:-0}" != "1" ]; then
   echo "PostgreSQL disponible."
 fi
 
-python manage.py migrate --noinput
-python manage.py collectstatic --noinput
+if [ "${RUN_MIGRATIONS:-true}" = "true" ]; then
+  python manage.py migrate --noinput
+  python manage.py collectstatic --noinput
+fi
 
 if [ "${AUTO_SEED_DEMO:-true}" = "true" ]; then
   python manage.py seed_demo || true

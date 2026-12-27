@@ -4,6 +4,7 @@ from configmanager.drivers.factory import get_driver
 from configmanager.models import Configlet, Device, Task
 
 from .diff_engine import compute_diff
+from .realtime import broadcast_task_status
 
 
 def update_device_sync_status(device: Device) -> None:
@@ -148,4 +149,5 @@ def refresh_task_diff(task: Task) -> tuple[Task, bool, str]:
     task.diff_unified = diff_text
     task.diff_stats = diff_stats
     task.save(update_fields=["previous_config", "diff_unified", "diff_stats", "updated_at"])
+    broadcast_task_status(task)
     return task, True, res.message

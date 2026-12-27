@@ -291,6 +291,7 @@ class ChangeControlListSerializer(serializers.ModelSerializer):
             "review_comment",
             "executed_by_username",
             "executed_at",
+            "celery_task_id",
             "created_at",
             "updated_at",
         ]

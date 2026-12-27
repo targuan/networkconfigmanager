@@ -1,5 +1,4 @@
 import { bootstrapApplication } from '@angular/platform-browser';
-import '@cds/core/icon/register.js';
 import {
   ClarityIcons,
   applicationsIcon,
@@ -34,7 +33,7 @@ import {
   undoIcon,
   userIcon,
   warningStandardIcon,
-} from '@cds/core/icon';
+} from '@clr/angular/icon';
 
 import { appConfig } from './app/app.config';
 import { AppComponent } from './app/app.component';

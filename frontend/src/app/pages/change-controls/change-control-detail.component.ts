@@ -1,11 +1,13 @@
-import { Component, CUSTOM_ELEMENTS_SCHEMA, OnInit } from '@angular/core';
+import { Component, CUSTOM_ELEMENTS_SCHEMA, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ClarityModule } from '@clr/angular';
+import { Subscription } from 'rxjs';
 import { ApiService } from '../../services/api.service';
 import { AuthService } from '../../services/auth.service';
 import { ToastService } from '../../services/toast.service';
+import { WebSocketService, WsEvent } from '../../services/websocket.service';
 import { ChangeControlDetail, TaskSummary } from '../../models/api.models';
 import { DiffViewerComponent } from '../../components/diff-viewer/diff-viewer.component';
 
@@ -29,6 +31,9 @@ import { DiffViewerComponent } from '../../components/diff-viewer/diff-viewer.co
           <div class="flex-row">
             <h1 style="margin:0;">CC-{{ cc.id }} — {{ cc.title }}</h1>
             <span class="label" [ngClass]="statusClass(cc.status)" style="margin:0;">{{ cc.status_display }}</span>
+            @if (wsConnected) {
+              <span class="label label-success" style="margin:0;" title="Flux WebSocket connecté">Temps réel</span>
+            }
           </div>
           <p class="subtitle">
             {{ cc.description || 'Aucune description' }}
@@ -117,6 +122,19 @@ import { DiffViewerComponent } from '../../components/diff-viewer/diff-viewer.co
             }
           </div>
         </div>
+      }
+
+      @if (cc.status === 'executing') {
+        <clr-alert clrAlertType="info" [clrAlertClosable]="false" class="mb-2">
+          <clr-alert-item>
+            <span class="alert-text">
+              <span class="spinner spinner-inline"></span>
+              Exécution en cours par le worker Celery
+              @if (cc.celery_task_id) { (job <code>{{ cc.celery_task_id }}</code>) }…
+              La page se met à jour automatiquement.
+            </span>
+          </clr-alert-item>
+        </clr-alert>
       }
 
       @if (cc.review_comment && (cc.status === 'approved' || cc.status === 'rejected' || cc.status === 'completed' || cc.status === 'completed_with_errors')) {
@@ -228,11 +246,13 @@ import { DiffViewerComponent } from '../../components/diff-viewer/diff-viewer.co
     </clr-modal>
   `,
 })
-export class ChangeControlDetailComponent implements OnInit {
+export class ChangeControlDetailComponent implements OnInit, OnDestroy {
   ccId = 0;
   cc: ChangeControlDetail | null = null;
   loading = true;
   actionBusy = false;
+  wsConnected = false;
+  private wsSub: Subscription | null = null;
 
   diffsReviewed = false;
   reviewComment = '';
@@ -246,7 +266,8 @@ export class ChangeControlDetailComponent implements OnInit {
     private router: Router,
     private api: ApiService,
     private auth: AuthService,
-    private toast: ToastService
+    private toast: ToastService,
+    private ws: WebSocketService
   ) {}
 
   get canEdit(): boolean {
@@ -259,9 +280,84 @@ export class ChangeControlDetailComponent implements OnInit {
 
   ngOnInit(): void {
     this.route.paramMap.subscribe((params) => {
+      this.disconnectWs();
       this.ccId = Number(params.get('id'));
       this.load();
+      this.connectWs();
     });
+  }
+
+  ngOnDestroy(): void {
+    this.disconnectWs();
+  }
+
+  private connectWs(): void {
+    this.disconnectWs();
+    this.wsConnected = true;
+    this.wsSub = this.ws.connectToChangeControl(this.ccId).subscribe({
+      next: (event) => this.handleWsEvent(event),
+      error: () => {
+        this.wsConnected = false;
+      },
+      complete: () => {
+        this.wsConnected = false;
+      },
+    });
+  }
+
+  private disconnectWs(): void {
+    if (this.wsSub) {
+      this.wsSub.unsubscribe();
+      this.wsSub = null;
+    }
+    this.wsConnected = false;
+  }
+
+  private handleWsEvent(event: WsEvent): void {
+    if (!this.cc) return;
+
+    if (event.type === 'cc_status' || event.type === 'cc_finished') {
+      if (event.change_control_id !== this.cc.id) return;
+      this.cc.status = event.status;
+      this.cc.status_display = event.status_display;
+      if (event.celery_task_id) {
+        this.cc.celery_task_id = event.celery_task_id;
+      }
+      if (event.type === 'cc_finished') {
+        if (event.status === 'completed') {
+          this.toast.success('Change Control exécuté avec succès sur tous les équipements !');
+        } else if (event.status === 'completed_with_errors') {
+          this.toast.error('Exécution terminée avec des erreurs. Consultez les logs ci-dessous.');
+        }
+        // Reload full detail once at the end to sync audit timeline and final diff stats.
+        this.load();
+      }
+      return;
+    }
+
+    if (event.type !== 'task_status' && event.type !== 'task_log') return;
+
+    const task = this.cc.tasks.find((t) => t.id === event.task_id);
+    if (!task) return;
+
+    if (event.type === 'task_status') {
+      task.status = event.status;
+      task.status_display = event.status_display;
+      task.error_message = event.error_message;
+      if (event.execution_log) {
+        task.execution_log = event.execution_log;
+      }
+      if (event.executed_at) {
+        task.executed_at = event.executed_at;
+      }
+      if (event.diff_stats) {
+        task.diff_stats = event.diff_stats;
+      }
+    } else if (event.type === 'task_log') {
+      task.execution_log = event.execution_log
+        ? event.execution_log
+        : `${task.execution_log || ''}\n${event.log_chunk}`.trim();
+    }
   }
 
   load(): void {
@@ -273,6 +369,7 @@ export class ChangeControlDetailComponent implements OnInit {
       },
       error: () => {
         this.loading = false;
+        this.disconnectWs();
         this.toast.error('Change Control introuvable.');
         this.router.navigate(['/change-controls']);
       },
@@ -391,7 +488,12 @@ export class ChangeControlDetailComponent implements OnInit {
       next: (updated) => {
         this.cc = updated;
         this.actionBusy = false;
-        if (updated.status === 'completed') {
+        if (updated.status === 'executing') {
+          this.toast.show('Exécution mise en file Celery. Suivi temps réel WebSocket activé.', 'info');
+          if (!this.wsConnected) {
+            this.connectWs();
+          }
+        } else if (updated.status === 'completed') {
           this.toast.success('Change Control exécuté avec succès sur tous les équipements !');
         } else {
           this.toast.error('Exécution terminée avec des erreurs. Consultez les logs ci-dessous.');

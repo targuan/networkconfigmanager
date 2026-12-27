@@ -193,6 +193,7 @@ export interface ChangeControlSummary {
   review_comment: string;
   executed_by_username: string;
   executed_at: string | null;
+  celery_task_id?: string;
   created_at: string;
   updated_at: string;
 }
