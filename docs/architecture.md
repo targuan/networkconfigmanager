@@ -1,6 +1,6 @@
-# Architecture — NetCVP
+# Architecture — NetCM
 
-NetCVP réplique une partie d'Arista CloudVision pour la gestion de configuration réseau (Arista EOS, Cisco IOS, Cisco IOS XE).
+NetCM réplique une partie d'Arista CloudVision pour la gestion de configuration réseau (Arista EOS, Cisco IOS, Cisco IOS XE).
 
 ## Vue d'ensemble
 

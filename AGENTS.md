@@ -1,8 +1,8 @@
 # AGENTS.md — Instructions pour agents de coding
 
-Ce fichier guide les agents de coding (Vibe, Copilot, etc.) qui contribuent à **NetCVP — Network Config Manager**.
+Ce fichier guide les agents de coding (Vibe, Copilot, etc.) qui contribuent à **NetCM — Network Config Manager**.
 
-NetCVP est une réplique inspirée d'Arista CloudVision pour gérer la configuration d'équipements réseau **Arista EOS**, **Cisco IOS** et **Cisco IOS XE** : inventaire, configlets versionnés, génération de tâches/diffs, change controls avec approbation RBAC, et temps réel via WebSockets.
+NetCM est une réplique inspirée d'Arista CloudVision pour gérer la configuration d'équipements réseau **Arista EOS**, **Cisco IOS** et **Cisco IOS XE** : inventaire, configlets versionnés, génération de tâches/diffs, change controls avec approbation RBAC, et temps réel via WebSockets.
 
 ## Structure du dépôt
 
