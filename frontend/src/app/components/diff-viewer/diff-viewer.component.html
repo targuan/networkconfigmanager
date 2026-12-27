@@ -1,0 +1,67 @@
+<div class="diff-box">
+  <div class="diff-toolbar">
+    <div class="flex-row">
+      <span class="diff-title">{{ title || 'Comparaison de configuration' }}</span>
+      @if (stats) {
+        <span class="diff-stat-add">+{{ stats.added }}</span>
+        <span class="diff-stat-del">-{{ stats.removed }}</span>
+        @if (!stats.has_changes) {
+          <span class="label label-success" style="margin:0;">Aucune différence</span>
+        }
+      }
+    </div>
+    <div class="btn-group btn-sm">
+      <button
+        type="button"
+        class="btn"
+        [class.btn-primary]="viewMode === 'side-by-side'"
+        (click)="viewMode = 'side-by-side'"
+      >
+        Côte à côte
+      </button>
+      <button
+        type="button"
+        class="btn"
+        [class.btn-primary]="viewMode === 'unified'"
+        (click)="viewMode = 'unified'"
+      >
+        Unifié
+      </button>
+    </div>
+  </div>
+
+  @if (stats && !stats.has_changes && !unifiedDiff) {
+    <div class="diff-empty">La configuration proposée est identique à la configuration active (running-config).</div>
+  } @else if (viewMode === 'side-by-side' && rows.length > 0) {
+    <div class="diff-scroll">
+      <table class="diff-table">
+        <thead>
+          <tr>
+            <th class="num-col">#</th>
+            <th class="code-col">{{ leftLabel }}</th>
+            <th class="num-col">#</th>
+            <th class="code-col">{{ rightLabel }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of rows; track $index) {
+            <tr>
+              <td class="num-col" [ngClass]="leftNumClass(row.type)">{{ row.left_num ?? '' }}</td>
+              <td class="code-col" [ngClass]="leftCodeClass(row.type)"><pre>{{ row.left_text }}</pre></td>
+              <td class="num-col" [ngClass]="rightNumClass(row.type)">{{ row.right_num ?? '' }}</td>
+              <td class="code-col" [ngClass]="rightCodeClass(row.type)"><pre>{{ row.right_text }}</pre></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  } @else {
+    <div class="diff-scroll unified-pane">
+      @for (line of unifiedLines; track $index) {
+        <div class="unified-line" [ngClass]="unifiedLineClass(line)">
+          <pre>{{ line }}</pre>
+        </div>
+      }
+    </div>
+  }
+</div>

@@ -1,0 +1,61 @@
+<div class="login-wrapper">
+  <form class="login" (ngSubmit)="submit()">
+    <div class="login-header">
+      <div class="logo">
+        <cds-icon shape="cloud-network" size="36"></cds-icon>
+        <span>NetCVP</span>
+      </div>
+      <div class="subtitle">Gestion de configuration réseau · EOS · IOS · IOS XE</div>
+    </div>
+
+    <div class="login-group">
+      <clr-input-container>
+        <label>Identifiant</label>
+        <input
+          clrInput
+          type="text"
+          name="username"
+          [(ngModel)]="username"
+          placeholder="operateur"
+          required
+          autocomplete="username"
+        />
+      </clr-input-container>
+
+      <clr-password-container>
+        <label>Mot de passe</label>
+        <input
+          clrPassword
+          name="password"
+          [(ngModel)]="password"
+          placeholder="••••••••"
+          required
+          autocomplete="current-password"
+        />
+      </clr-password-container>
+
+      @if (error) {
+        <div class="error active">{{ error }}</div>
+      }
+
+      <button type="submit" class="btn btn-primary" [disabled]="loading">
+        {{ loading ? 'Connexion...' : 'Se connecter' }}
+      </button>
+
+      <div class="demo-accounts">
+        <div class="demo-title">Comptes de démonstration (RBAC / Séparation des tâches) :</div>
+        <div class="flex-row" style="margin-top:0.4rem;">
+          <button type="button" class="btn btn-sm btn-outline" (click)="fill('operateur', 'operateur123')">
+            Opérateur
+          </button>
+          <button type="button" class="btn btn-sm btn-outline" (click)="fill('approbateur', 'approbateur123')">
+            Approbateur
+          </button>
+          <button type="button" class="btn btn-sm btn-outline" (click)="fill('admin', 'admin123')">
+            Admin
+          </button>
+        </div>
+      </div>
+    </div>
+  </form>
+</div>

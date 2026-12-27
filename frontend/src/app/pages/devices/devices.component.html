@@ -1,0 +1,287 @@
+<div class="page-header">
+  <div>
+    <h1>Équipements réseau</h1>
+    <p class="subtitle">Inventaire Arista EOS, Cisco IOS et Cisco IOS XE — mode simulé ou connexion réelle (SSH / eAPI)</p>
+  </div>
+  <div class="page-actions">
+    <button class="btn btn-outline btn-sm" (click)="load()">
+      <cds-icon shape="refresh"></cds-icon> Actualiser
+    </button>
+    @if (canEdit) {
+      <button class="btn btn-primary btn-sm" (click)="openCreateModal()">
+        <cds-icon shape="plus"></cds-icon> Ajouter un équipement
+      </button>
+    }
+  </div>
+</div>
+
+<div class="flex-row mb-2">
+  <input
+    type="text"
+    class="clr-input"
+    style="max-width:260px;background:#fff;border:1px solid #cbd5e1;border-radius:3px;padding:0.3rem 0.6rem;"
+    placeholder="Rechercher hostname, IP, site..."
+    [(ngModel)]="search"
+  />
+  <select class="clr-select" [(ngModel)]="filterPlatform" style="background:#fff;border:1px solid #cbd5e1;border-radius:3px;padding:0.3rem 0.6rem;">
+    <option value="">Toutes plateformes</option>
+    <option value="eos">Arista EOS</option>
+    <option value="iosxe">Cisco IOS XE</option>
+    <option value="ios">Cisco IOS</option>
+  </select>
+  <select class="clr-select" [(ngModel)]="filterStatus" style="background:#fff;border:1px solid #cbd5e1;border-radius:3px;padding:0.3rem 0.6rem;">
+    <option value="">Tous statuts</option>
+    <option value="in_sync">Conforme</option>
+    <option value="out_of_sync">Dérive détectée</option>
+    <option value="unassigned">Sans configlet</option>
+    <option value="unreachable">Injoignable</option>
+  </select>
+</div>
+
+<clr-datagrid [clrDgLoading]="loading">
+  <clr-dg-column>Hostname</clr-dg-column>
+  <clr-dg-column>IP Mgmt</clr-dg-column>
+  <clr-dg-column>Plateforme</clr-dg-column>
+  <clr-dg-column>Mode / Transport</clr-dg-column>
+  <clr-dg-column>Configlet associé</clr-dg-column>
+  <clr-dg-column>Conformité</clr-dg-column>
+  <clr-dg-column>Actions</clr-dg-column>
+
+  <clr-dg-row *clrDgItems="let d of filteredDevices">
+    <clr-dg-cell>
+      <strong>{{ d.hostname }}</strong>
+      @if (d.site) {
+        <div class="muted small">{{ d.site }} {{ d.model ? '· ' + d.model : '' }}</div>
+      }
+    </clr-dg-cell>
+    <clr-dg-cell><code>{{ d.management_ip }}</code></clr-dg-cell>
+    <clr-dg-cell>
+      <span class="platform-chip" [ngClass]="'platform-' + d.platform">{{ d.platform_display }}</span>
+      @if (d.os_version) {
+        <div class="muted small">{{ d.os_version }}</div>
+      }
+    </clr-dg-cell>
+    <clr-dg-cell>
+      <span class="label" [ngClass]="d.connection_mode === 'real' ? 'label-warning' : 'label-info'" style="margin:0;">
+        {{ d.connection_mode_display }}
+      </span>
+      <div class="muted small">{{ d.transport_display }}</div>
+    </clr-dg-cell>
+    <clr-dg-cell>
+      @if (d.configlet_name) {
+        <span class="small"><strong>{{ d.configlet_name }}</strong> <span class="muted">v{{ d.configlet_version }}</span></span>
+      } @else {
+        <span class="muted small">Aucun</span>
+      }
+    </clr-dg-cell>
+    <clr-dg-cell>
+      <span class="label" [ngClass]="statusBadgeClass(d.status)" style="margin:0;">
+        {{ d.status_display }}
+      </span>
+      @if (d.pending_tasks_count > 0) {
+        <div class="small" style="color:#0072a3;margin-top:0.15rem;">
+          {{ d.pending_tasks_count }} tâche(s) active(s)
+        </div>
+      }
+    </clr-dg-cell>
+    <clr-dg-cell>
+      <div class="flex-row" style="gap:0.25rem;">
+        @if (canEdit) {
+          <button class="btn btn-sm btn-primary" (click)="openAssignModal(d)">
+            Configlet
+          </button>
+        }
+        <button class="btn btn-sm btn-outline" (click)="openDiffModal(d)">
+          Diff
+        </button>
+        <clr-dropdown>
+          <button type="button" class="btn btn-sm btn-link" clrDropdownTrigger>Plus</button>
+          <clr-dropdown-menu *clrIfOpen clrPosition="bottom-right">
+            <button type="button" clrDropdownItem (click)="testConnection(d)">Tester connexion</button>
+            @if (canEdit) {
+              <button type="button" clrDropdownItem (click)="syncRunning(d)">Synchroniser running-config</button>
+              <button type="button" clrDropdownItem (click)="openEditModal(d)">Modifier</button>
+              <div class="dropdown-divider"></div>
+              <button type="button" clrDropdownItem (click)="deleteDevice(d)" style="color:#991b1b;">Supprimer</button>
+            }
+          </clr-dropdown-menu>
+        </clr-dropdown>
+      </div>
+    </clr-dg-cell>
+  </clr-dg-row>
+
+  <clr-dg-footer>{{ filteredDevices.length }} équipement(s)</clr-dg-footer>
+</clr-datagrid>
+
+<!-- Create / Edit Device Modal -->
+<clr-modal [(clrModalOpen)]="deviceModalOpen" [clrModalSize]="'lg'">
+  <h3 class="modal-title">{{ editingDevice ? 'Modifier ' + editingDevice.hostname : 'Nouvel équipement' }}</h3>
+  <div class="modal-body">
+    <div class="clr-row">
+      <div class="clr-col-6">
+        <label class="clr-control-label">Hostname *</label>
+        <input class="clr-input w-full" [(ngModel)]="form.hostname" placeholder="PAR-DC1-LEAF02" />
+      </div>
+      <div class="clr-col-6">
+        <label class="clr-control-label">Adresse IP de management *</label>
+        <input class="clr-input w-full" [(ngModel)]="form.management_ip" placeholder="10.255.1.12" />
+      </div>
+    </div>
+
+    <div class="clr-row mt-2">
+      <div class="clr-col-4">
+        <label class="clr-control-label">Plateforme *</label>
+        <select class="clr-select w-full" [(ngModel)]="form.platform">
+          <option value="eos">Arista EOS</option>
+          <option value="iosxe">Cisco IOS XE</option>
+          <option value="ios">Cisco IOS</option>
+        </select>
+      </div>
+      <div class="clr-col-4">
+        <label class="clr-control-label">Modèle</label>
+        <input class="clr-input w-full" [(ngModel)]="form.model" placeholder="DCS-7050SX3 / C9300" />
+      </div>
+      <div class="clr-col-4">
+        <label class="clr-control-label">Version OS</label>
+        <input class="clr-input w-full" [(ngModel)]="form.os_version" placeholder="4.32.1F / 17.12.3a" />
+      </div>
+    </div>
+
+    <div class="clr-row mt-2">
+      <div class="clr-col-4">
+        <label class="clr-control-label">Site / Localisation</label>
+        <input class="clr-input w-full" [(ngModel)]="form.site" placeholder="Paris DC1" />
+      </div>
+      <div class="clr-col-4">
+        <label class="clr-control-label">Mode de connexion</label>
+        <select class="clr-select w-full" [(ngModel)]="form.connection_mode" (ngModelChange)="onModeChange($event)">
+          <option value="simulated">Simulé (intégré)</option>
+          <option value="real">Réel (réseau)</option>
+        </select>
+      </div>
+      <div class="clr-col-4">
+        <label class="clr-control-label">Transport</label>
+        <select class="clr-select w-full" [(ngModel)]="form.transport">
+          @if (form.connection_mode === 'simulated') {
+            <option value="simulated">Simulateur intégré</option>
+          } @else {
+            <option value="ssh_netmiko">SSH (Netmiko)</option>
+            @if (form.platform === 'eos') {
+              <option value="eapi">Arista eAPI (JSON-RPC)</option>
+            }
+          }
+        </select>
+      </div>
+    </div>
+
+    @if (form.connection_mode === 'real') {
+      <div class="clr-row mt-2">
+        <div class="clr-col-3">
+          <label class="clr-control-label">Port SSH</label>
+          <input class="clr-input w-full" type="number" [(ngModel)]="form.ssh_port" />
+        </div>
+        <div class="clr-col-3">
+          <label class="clr-control-label">Port API</label>
+          <input class="clr-input w-full" type="number" [(ngModel)]="form.api_port" />
+        </div>
+        <div class="clr-col-3">
+          <label class="clr-control-label">Utilisateur</label>
+          <input class="clr-input w-full" [(ngModel)]="form.username" placeholder="netops" />
+        </div>
+        <div class="clr-col-3">
+          <label class="clr-control-label">Mot de passe</label>
+          <input class="clr-input w-full" type="password" [(ngModel)]="form.password" placeholder="••••••" />
+        </div>
+      </div>
+    } @else {
+      <div class="mt-2">
+        <label class="clr-control-label">Running-config initiale (simulateur)</label>
+        <textarea class="mono-editor" rows="7" [(ngModel)]="form.running_config" placeholder="hostname ..."></textarea>
+      </div>
+    }
+  </div>
+  <div class="modal-footer">
+    <button type="button" class="btn btn-outline" (click)="deviceModalOpen = false">Annuler</button>
+    <button type="button" class="btn btn-primary" (click)="saveDevice()" [disabled]="saving">
+      {{ saving ? 'Enregistrement...' : 'Enregistrer' }}
+    </button>
+  </div>
+</clr-modal>
+
+<!-- Assign Configlet Modal -->
+<clr-modal [(clrModalOpen)]="assignModalOpen" [clrModalSize]="'lg'">
+  <h3 class="modal-title">Associer un configlet — {{ assignTarget?.hostname }}</h3>
+  <div class="modal-body">
+    @if (assignTarget) {
+      <clr-alert clrAlertType="info" [clrAlertClosable]="false">
+        <clr-alert-item>
+          <span class="alert-text">
+            L'association ou la modification du configlet créera automatiquement une <strong>tâche</strong> avec le diff
+            entre la configuration active et le configlet choisi. Elle devra ensuite être ajoutée à un <strong>Change Control</strong> et approuvée.
+          </span>
+        </clr-alert-item>
+      </clr-alert>
+
+      <div class="mt-2">
+        <label class="clr-control-label">
+          Configlet compatible ({{ assignTarget.platform_display }} ou Multi-plateforme)
+        </label>
+        <select class="clr-select w-full" [(ngModel)]="selectedConfigletId">
+          <option [ngValue]="null">— Aucun (détacher le configlet) —</option>
+          @for (c of compatibleConfiglets; track c.id) {
+            <option [ngValue]="c.id">{{ c.name }} (v{{ c.version }} — {{ c.platform_display }})</option>
+          }
+        </select>
+      </div>
+
+      @if (previewConfiglet) {
+        <div class="mt-2">
+          <div class="small muted mb-1">Aperçu du configlet sélectionné :</div>
+          <pre class="mono-log">{{ previewConfiglet.content }}</pre>
+        </div>
+      }
+    }
+  </div>
+  <div class="modal-footer">
+    <button type="button" class="btn btn-outline" (click)="assignModalOpen = false">Annuler</button>
+    <button type="button" class="btn btn-primary" (click)="confirmAssign()" [disabled]="saving">
+      Associer et créer la tâche
+    </button>
+  </div>
+</clr-modal>
+
+<!-- Diff Modal -->
+<clr-modal [(clrModalOpen)]="diffModalOpen" [clrModalSize]="'xl'">
+  <h3 class="modal-title">Diff — {{ diffData?.hostname }}</h3>
+  <div class="modal-body">
+    @if (diffLoading) {
+      <span class="spinner spinner-inline"></span> Calcul du diff...
+    } @else if (diffData) {
+      <app-diff-viewer
+        [title]="'Équipement : ' + diffData.hostname + (diffData.configlet_name ? ' vs ' + diffData.configlet_name : '')"
+        [unifiedDiff]="diffData.diff_unified"
+        [rows]="diffData.diff_rows"
+        [stats]="diffData.diff_stats"
+      ></app-diff-viewer>
+    }
+  </div>
+  <div class="modal-footer">
+    <button type="button" class="btn btn-primary" (click)="diffModalOpen = false">Fermer</button>
+  </div>
+</clr-modal>
+
+<!-- Connection Test Modal -->
+<clr-modal [(clrModalOpen)]="testModalOpen" [clrModalSize]="'md'">
+  <h3 class="modal-title">Test de connexion</h3>
+  <div class="modal-body">
+    @if (testOutput) {
+      <clr-alert [clrAlertType]="testOutput.success ? 'success' : 'danger'" [clrAlertClosable]="false">
+        <clr-alert-item><span class="alert-text">{{ testOutput.message }}</span></clr-alert-item>
+      </clr-alert>
+      <pre class="mono-log mt-2">{{ testOutput.log || testOutput.error }}</pre>
+    }
+  </div>
+  <div class="modal-footer">
+    <button type="button" class="btn btn-primary" (click)="testModalOpen = false">Fermer</button>
+  </div>
+</clr-modal>
