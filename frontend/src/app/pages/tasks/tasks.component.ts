@@ -1,28 +1,45 @@
-import { Component, CUSTOM_ELEMENTS_SCHEMA, OnDestroy, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
-import { ClarityModule } from '@clr/angular';
-import { Subscription } from 'rxjs';
-import { ApiService } from '../../services/api.service';
-import { AuthService } from '../../services/auth.service';
-import { ToastService } from '../../services/toast.service';
-import { WebSocketService, WsEvent } from '../../services/websocket.service';
-import { TaskDetail, TaskSummary } from '../../models/api.models';
-import { DiffViewerComponent } from '../../components/diff-viewer/diff-viewer.component';
+import {
+  Component,
+  CUSTOM_ELEMENTS_SCHEMA,
+  OnDestroy,
+  OnInit,
+} from "@angular/core";
+import { CommonModule } from "@angular/common";
+import { FormsModule } from "@angular/forms";
+import { Router, RouterLink } from "@angular/router";
+import { ClarityModule } from "@clr/angular";
+import { Subscription } from "rxjs";
+import { ApiService } from "../../services/api.service";
+import { AuthService } from "../../services/auth.service";
+import { ToastService } from "../../services/toast.service";
+import { WebSocketService, WsEvent } from "../../services/websocket.service";
+import { TaskDetail, TaskSummary } from "../../models/api.models";
+import { DiffViewerComponent } from "../../components/diff-viewer/diff-viewer.component";
+import { PaginationComponent } from "../../components/pagination/pagination.component";
 
 @Component({
-  selector: 'app-tasks',
+  selector: "app-tasks",
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, ClarityModule, DiffViewerComponent],
+  imports: [
+    CommonModule,
+    FormsModule,
+    RouterLink,
+    ClarityModule,
+    DiffViewerComponent,
+    PaginationComponent,
+  ],
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
-  templateUrl: './tasks.component.html',
+  templateUrl: "./tasks.component.html",
 })
 export class TasksComponent implements OnInit, OnDestroy {
   tasks: TaskSummary[] = [];
   selectedTasks: TaskSummary[] = [];
   loading = true;
-  filterStatus = '';
+  filterStatus = "";
+  page = 1;
+  totalCount = 0;
+  hasNext = false;
+  hasPrevious = false;
   private wsSub: Subscription | null = null;
 
   detailModalOpen = false;
@@ -30,19 +47,19 @@ export class TasksComponent implements OnInit, OnDestroy {
   activeTask: TaskDetail | null = null;
 
   ccModalOpen = false;
-  ccTitle = '';
-  ccDescription = '';
+  ccTitle = "";
+  ccDescription = "";
   savingCC = false;
 
   statusFilters = [
-    { value: '', label: 'Toutes' },
-    { value: 'pending', label: 'En attente' },
-    { value: 'in_change_control', label: 'Dans un CC' },
-    { value: 'approved', label: 'Approuvées' },
-    { value: 'running', label: 'En cours' },
-    { value: 'completed', label: 'Terminées' },
-    { value: 'failed', label: 'Échouées' },
-    { value: 'superseded', label: 'Remplacées' },
+    { value: "", label: "Toutes" },
+    { value: "pending", label: "En attente" },
+    { value: "in_change_control", label: "Dans un CC" },
+    { value: "approved", label: "Approuvées" },
+    { value: "running", label: "En cours" },
+    { value: "completed", label: "Terminées" },
+    { value: "failed", label: "Échouées" },
+    { value: "superseded", label: "Remplacées" },
   ];
 
   constructor(
@@ -50,7 +67,7 @@ export class TasksComponent implements OnInit, OnDestroy {
     private auth: AuthService,
     private toast: ToastService,
     private router: Router,
-    private ws: WebSocketService
+    private ws: WebSocketService,
   ) {}
 
   get canEdit(): boolean {
@@ -58,7 +75,9 @@ export class TasksComponent implements OnInit, OnDestroy {
   }
 
   get selectedPendingIds(): number[] {
-    return this.selectedTasks.filter((t) => t.status === 'pending').map((t) => t.id);
+    return this.selectedTasks
+      .filter((t) => t.status === "pending")
+      .map((t) => t.id);
   }
 
   ngOnInit(): void {
@@ -79,10 +98,10 @@ export class TasksComponent implements OnInit, OnDestroy {
   }
 
   private handleWsEvent(event: WsEvent): void {
-    if (event.type !== 'task_status' && event.type !== 'task_log') return;
+    if (event.type !== "task_status" && event.type !== "task_log") return;
 
     const row = this.tasks.find((t) => t.id === event.task_id);
-    if (row && event.type === 'task_status') {
+    if (row && event.type === "task_status") {
       row.status = event.status;
       row.status_display = event.status_display;
       if (event.executed_at) row.executed_at = event.executed_at;
@@ -90,16 +109,17 @@ export class TasksComponent implements OnInit, OnDestroy {
     }
 
     if (this.activeTask && this.activeTask.id === event.task_id) {
-      if (event.type === 'task_status') {
+      if (event.type === "task_status") {
         this.activeTask.status = event.status;
         this.activeTask.status_display = event.status_display;
         this.activeTask.error_message = event.error_message;
-        if (event.execution_log) this.activeTask.execution_log = event.execution_log;
+        if (event.execution_log)
+          this.activeTask.execution_log = event.execution_log;
         if (event.executed_at) this.activeTask.executed_at = event.executed_at;
-      } else if (event.type === 'task_log') {
+      } else if (event.type === "task_log") {
         this.activeTask.execution_log = event.execution_log
           ? event.execution_log
-          : `${this.activeTask.execution_log || ''}\n${event.log_chunk}`.trim();
+          : `${this.activeTask.execution_log || ""}\n${event.log_chunk}`.trim();
       }
     }
   }
@@ -107,16 +127,25 @@ export class TasksComponent implements OnInit, OnDestroy {
   setFilter(status: string): void {
     this.filterStatus = status;
     this.selectedTasks = [];
+    this.page = 1;
+    this.load();
+  }
+
+  onPageChange(page: number): void {
+    this.page = page;
     this.load();
   }
 
   load(): void {
     this.loading = true;
-    const filters: Record<string, string> = {};
-    if (this.filterStatus) filters['status'] = this.filterStatus;
+    const filters: Record<string, string | number> = { page: this.page };
+    if (this.filterStatus) filters["status"] = this.filterStatus;
     this.api.getTasks(filters).subscribe({
-      next: (list) => {
-        this.tasks = list;
+      next: (res) => {
+        this.tasks = res.results;
+        this.totalCount = res.count;
+        this.hasNext = Boolean(res.next);
+        this.hasPrevious = Boolean(res.previous);
         this.loading = false;
       },
       error: () => (this.loading = false),
@@ -134,7 +163,7 @@ export class TasksComponent implements OnInit, OnDestroy {
       },
       error: () => {
         this.detailLoading = false;
-        this.toast.error('Impossible de charger le détail de la tâche.');
+        this.toast.error("Impossible de charger le détail de la tâche.");
       },
     });
   }
@@ -143,10 +172,13 @@ export class TasksComponent implements OnInit, OnDestroy {
     this.api.refreshTaskDiff(t.id).subscribe({
       next: (updated) => {
         this.activeTask = updated;
-        this.toast.success('Diff recalculé depuis la configuration active.');
+        this.toast.success("Diff recalculé depuis la configuration active.");
         this.load();
       },
-      error: (err) => this.toast.error(err?.error?.detail || 'Erreur lors du rafraîchissement.'),
+      error: (err) =>
+        this.toast.error(
+          err?.error?.detail || "Erreur lors du rafraîchissement.",
+        ),
     });
   }
 
@@ -155,33 +187,39 @@ export class TasksComponent implements OnInit, OnDestroy {
     this.api.cancelTask(t.id).subscribe({
       next: (updated) => {
         this.activeTask = updated;
-        this.toast.success('Tâche annulée.');
+        this.toast.success("Tâche annulée.");
         this.load();
       },
-      error: (err) => this.toast.error(err?.error?.detail || 'Impossible d\'annuler.'),
+      error: (err) =>
+        this.toast.error(err?.error?.detail || "Impossible d'annuler."),
     });
   }
 
   createRollback(t: TaskDetail): void {
     this.api.rollbackTask(t.id).subscribe({
       next: (rb) => {
-        this.toast.success(`Tâche de rollback #${rb.id} créée pour ${rb.device_hostname}.`);
+        this.toast.success(
+          `Tâche de rollback #${rb.id} créée pour ${rb.device_hostname}.`,
+        );
         this.detailModalOpen = false;
         this.load();
       },
-      error: (err) => this.toast.error(err?.error?.detail || 'Erreur lors de la création du rollback.'),
+      error: (err) =>
+        this.toast.error(
+          err?.error?.detail || "Erreur lors de la création du rollback.",
+        ),
     });
   }
 
   openCreateCCModal(): void {
-    this.ccTitle = '';
-    this.ccDescription = '';
+    this.ccTitle = "";
+    this.ccDescription = "";
     this.ccModalOpen = true;
   }
 
   createCC(): void {
     if (!this.ccTitle.trim()) {
-      this.toast.error('Le titre du Change Control est requis.');
+      this.toast.error("Le titre du Change Control est requis.");
       return;
     }
     this.savingCC = true;
@@ -196,29 +234,29 @@ export class TasksComponent implements OnInit, OnDestroy {
           this.savingCC = false;
           this.ccModalOpen = false;
           this.toast.success(`Change Control CC-${cc.id} créé.`);
-          this.router.navigate(['/change-controls', cc.id]);
+          this.router.navigate(["/change-controls", cc.id]);
         },
         error: (err) => {
           this.savingCC = false;
-          this.toast.error(err?.error?.detail || 'Erreur lors de la création.');
+          this.toast.error(err?.error?.detail || "Erreur lors de la création.");
         },
       });
   }
 
   statusBadgeClass(status: string): string {
     switch (status) {
-      case 'completed':
-      case 'approved':
-        return 'label-success';
-      case 'pending':
-      case 'running':
-        return 'label-warning';
-      case 'failed':
-        return 'label-danger';
-      case 'in_change_control':
-        return 'label-info';
+      case "completed":
+      case "approved":
+        return "label-success";
+      case "pending":
+      case "running":
+        return "label-warning";
+      case "failed":
+        return "label-danger";
+      case "in_change_control":
+        return "label-info";
       default:
-        return '';
+        return "";
     }
   }
 }

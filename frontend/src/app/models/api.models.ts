@@ -1,27 +1,35 @@
-export type UserRole = 'operator' | 'approver' | 'admin';
-export type Platform = 'eos' | 'ios' | 'iosxe';
-export type TargetPlatform = Platform | 'any';
-export type ConnectionMode = 'simulated' | 'real';
-export type Transport = 'simulated' | 'ssh_netmiko' | 'eapi';
-export type DeviceStatus = 'in_sync' | 'out_of_sync' | 'unreachable' | 'unassigned';
+export interface PaginatedResponse<T> {
+  count: number;
+  next: string | null;
+  previous: string | null;
+  results: T[];
+}
+
+export type UserRole = "operator" | "approver" | "admin";
+export type Platform = "eos" | "ios" | "iosxe";
+export type TargetPlatform = Platform | "any";
+export type ConnectionMode = "simulated" | "real";
+export type Transport = "simulated" | "ssh_netmiko" | "eapi";
+export type DeviceStatus =
+  "in_sync" | "out_of_sync" | "unreachable" | "unassigned";
 export type TaskStatus =
-  | 'pending'
-  | 'in_change_control'
-  | 'approved'
-  | 'running'
-  | 'completed'
-  | 'failed'
-  | 'cancelled'
-  | 'superseded';
+  | "pending"
+  | "in_change_control"
+  | "approved"
+  | "running"
+  | "completed"
+  | "failed"
+  | "cancelled"
+  | "superseded";
 export type ChangeControlStatus =
-  | 'draft'
-  | 'pending_approval'
-  | 'approved'
-  | 'rejected'
-  | 'executing'
-  | 'completed'
-  | 'completed_with_errors'
-  | 'cancelled';
+  | "draft"
+  | "pending_approval"
+  | "approved"
+  | "rejected"
+  | "executing"
+  | "completed"
+  | "completed_with_errors"
+  | "cancelled";
 
 export interface User {
   id: number;
@@ -119,7 +127,7 @@ export interface DiffStats {
 }
 
 export interface DiffRow {
-  type: 'equal' | 'insert' | 'delete' | 'replace';
+  type: "equal" | "insert" | "delete" | "replace";
   left_num: number | null;
   left_text: string;
   right_num: number | null;
@@ -145,7 +153,7 @@ export interface TaskSummary {
   configlet: number | null;
   configlet_name: string;
   configlet_version: number | null;
-  action: 'apply_configlet' | 'remove_configlet' | 'rollback';
+  action: "apply_configlet" | "remove_configlet" | "rollback";
   action_display: string;
   status: TaskStatus;
   status_display: string;

@@ -10,7 +10,7 @@ from .models import (
     Task,
     User,
 )
-from .services.diff_engine import compute_diff, compute_side_by_side
+from .services.diff_engine import compute_side_by_side
 
 
 class UserSerializer(serializers.ModelSerializer):
@@ -318,6 +318,7 @@ class ChangeControlDetailSerializer(ChangeControlListSerializer):
         if user.role not in (User.Role.APPROVER, User.Role.ADMIN) and not user.is_superuser:
             return False
         from django.conf import settings
+
         is_own = obj.created_by_id == user.id or obj.submitted_by_id == user.id
         if is_own and not ((user.role == User.Role.ADMIN or user.is_superuser) and settings.ALLOW_ADMIN_SELF_APPROVAL):
             return False

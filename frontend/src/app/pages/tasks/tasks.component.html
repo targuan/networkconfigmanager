@@ -1,7 +1,10 @@
 <div class="page-header">
   <div>
     <h1>Tâches &amp; Diffs</h1>
-    <p class="subtitle">Tâches générées lors de l'association ou la mise à jour d'un configlet — regroupez-les dans un Change Control</p>
+    <p class="subtitle">
+      Tâches générées lors de l'association ou la mise à jour d'un configlet —
+      regroupez-les dans un Change Control
+    </p>
   </div>
   <div class="page-actions">
     <button class="btn btn-outline btn-sm" (click)="load()">
@@ -9,7 +12,9 @@
     </button>
     @if (canEdit && selectedPendingIds.length > 0) {
       <button class="btn btn-primary btn-sm" (click)="openCreateCCModal()">
-        <cds-icon shape="shield-check"></cds-icon> Créer un Change Control ({{ selectedPendingIds.length }})
+        <cds-icon shape="shield-check"></cds-icon> Créer un Change Control ({{
+          selectedPendingIds.length
+        }})
       </button>
     }
   </div>
@@ -39,11 +44,23 @@
   <clr-dg-column>Créée le</clr-dg-column>
   <clr-dg-column>Actions</clr-dg-column>
 
-  <clr-dg-row *clrDgItems="let t of tasks" [clrDgItem]="t" [clrDgSelectable]="t.status === 'pending'">
-    <clr-dg-cell><strong>#{{ t.id }}</strong></clr-dg-cell>
+  <clr-dg-row
+    *clrDgItems="let t of tasks"
+    [clrDgItem]="t"
+    [clrDgSelectable]="t.status === 'pending'"
+  >
+    <clr-dg-cell
+      ><strong>#{{ t.id }}</strong></clr-dg-cell
+    >
     <clr-dg-cell>
       <strong>{{ t.device_hostname }}</strong>
-      <div><span class="platform-chip" [ngClass]="'platform-' + t.device_platform">{{ t.device_platform_display }}</span></div>
+      <div>
+        <span
+          class="platform-chip"
+          [ngClass]="'platform-' + t.device_platform"
+          >{{ t.device_platform_display }}</span
+        >
+      </div>
     </clr-dg-cell>
     <clr-dg-cell>
       <div>{{ t.description }}</div>
@@ -55,16 +72,25 @@
       <span class="diff-stat-del">-{{ t.diff_stats.removed || 0 }}</span>
     </clr-dg-cell>
     <clr-dg-cell>
-      <span class="label" [ngClass]="statusBadgeClass(t.status)" style="margin:0;">{{ t.status_display }}</span>
+      <span
+        class="label"
+        [ngClass]="statusBadgeClass(t.status)"
+        style="margin: 0"
+        >{{ t.status_display }}</span
+      >
     </clr-dg-cell>
     <clr-dg-cell>
       @if (t.change_control) {
-        <a [routerLink]="['/change-controls', t.change_control]">CC-{{ t.change_control }}</a>
+        <a [routerLink]="['/change-controls', t.change_control]"
+          >CC-{{ t.change_control }}</a
+        >
       } @else {
         <span class="muted small">—</span>
       }
     </clr-dg-cell>
-    <clr-dg-cell class="small muted">{{ t.created_at | date:'dd/MM HH:mm' }}</clr-dg-cell>
+    <clr-dg-cell class="small muted">{{
+      t.created_at | date: "dd/MM HH:mm"
+    }}</clr-dg-cell>
     <clr-dg-cell>
       <button class="btn btn-sm btn-outline" (click)="openDetail(t)">
         Voir diff
@@ -72,8 +98,16 @@
     </clr-dg-cell>
   </clr-dg-row>
 
-  <clr-dg-footer>{{ tasks.length }} tâche(s)</clr-dg-footer>
+  <clr-dg-footer>{{ totalCount }} tâche(s)</clr-dg-footer>
 </clr-datagrid>
+
+<app-pagination
+  [page]="page"
+  [totalCount]="totalCount"
+  [hasNext]="hasNext"
+  [hasPrevious]="hasPrevious"
+  (pageChange)="onPageChange($event)"
+></app-pagination>
 
 <!-- Task Detail + Diff Modal -->
 <clr-modal [(clrModalOpen)]="detailModalOpen" [clrModalSize]="'xl'">
@@ -84,25 +118,47 @@
     @if (detailLoading) {
       <span class="spinner spinner-inline"></span> Chargement du diff...
     } @else if (activeTask) {
-      <div class="flex-row mb-2" style="justify-content:space-between;">
+      <div class="flex-row mb-2" style="justify-content: space-between">
         <div class="flex-row">
-          <span class="label" [ngClass]="statusBadgeClass(activeTask.status)" style="margin:0;">{{ activeTask.status_display }}</span>
-          <span class="platform-chip" [ngClass]="'platform-' + activeTask.device_platform">{{ activeTask.device_platform_display }}</span>
+          <span
+            class="label"
+            [ngClass]="statusBadgeClass(activeTask.status)"
+            style="margin: 0"
+            >{{ activeTask.status_display }}</span
+          >
+          <span
+            class="platform-chip"
+            [ngClass]="'platform-' + activeTask.device_platform"
+            >{{ activeTask.device_platform_display }}</span
+          >
           <span class="small muted">{{ activeTask.description }}</span>
         </div>
         <div class="flex-row">
-          @if (canEdit && (activeTask.status === 'pending' || activeTask.status === 'in_change_control')) {
-            <button class="btn btn-sm btn-outline" (click)="refreshDiff(activeTask)">
+          @if (
+            canEdit &&
+            (activeTask.status === "pending" ||
+              activeTask.status === "in_change_control")
+          ) {
+            <button
+              class="btn btn-sm btn-outline"
+              (click)="refreshDiff(activeTask)"
+            >
               <cds-icon shape="refresh"></cds-icon> Rafraîchir diff
             </button>
           }
-          @if (canEdit && activeTask.status === 'pending') {
-            <button class="btn btn-sm btn-danger-outline" (click)="cancelTask(activeTask)">
+          @if (canEdit && activeTask.status === "pending") {
+            <button
+              class="btn btn-sm btn-danger-outline"
+              (click)="cancelTask(activeTask)"
+            >
               Annuler la tâche
             </button>
           }
-          @if (canEdit && activeTask.status === 'completed') {
-            <button class="btn btn-sm btn-warning-outline" (click)="createRollback(activeTask)">
+          @if (canEdit && activeTask.status === "completed") {
+            <button
+              class="btn btn-sm btn-warning-outline"
+              (click)="createRollback(activeTask)"
+            >
               <cds-icon shape="undo"></cds-icon> Créer rollback
             </button>
           }
@@ -110,15 +166,32 @@
       </div>
 
       <app-diff-viewer
-        [title]="'Diff ' + activeTask.device_hostname + (activeTask.configlet_name ? ' → ' + activeTask.configlet_name + ' v' + activeTask.configlet_version : '')"
+        [title]="
+          'Diff ' +
+          activeTask.device_hostname +
+          (activeTask.configlet_name
+            ? ' → ' +
+              activeTask.configlet_name +
+              ' v' +
+              activeTask.configlet_version
+            : '')
+        "
         [unifiedDiff]="activeTask.diff_unified"
         [rows]="activeTask.diff_rows"
         [stats]="activeTask.diff_stats"
       ></app-diff-viewer>
 
       @if (activeTask.error_message) {
-        <clr-alert clrAlertType="danger" [clrAlertClosable]="false" class="mt-2">
-          <clr-alert-item><span class="alert-text">{{ activeTask.error_message }}</span></clr-alert-item>
+        <clr-alert
+          clrAlertType="danger"
+          [clrAlertClosable]="false"
+          class="mt-2"
+        >
+          <clr-alert-item
+            ><span class="alert-text">{{
+              activeTask.error_message
+            }}</span></clr-alert-item
+          >
         </clr-alert>
       }
 
@@ -131,7 +204,13 @@
     }
   </div>
   <div class="modal-footer">
-    <button type="button" class="btn btn-primary" (click)="detailModalOpen = false">Fermer</button>
+    <button
+      type="button"
+      class="btn btn-primary"
+      (click)="detailModalOpen = false"
+    >
+      Fermer
+    </button>
   </div>
 </clr-modal>
 
@@ -139,20 +218,39 @@
 <clr-modal [(clrModalOpen)]="ccModalOpen" [clrModalSize]="'md'">
   <h3 class="modal-title">Nouveau Change Control</h3>
   <div class="modal-body">
-    <p class="small muted">{{ selectedPendingIds.length }} tâche(s) sélectionnée(s) : {{ selectedPendingIds.join(', ') }}</p>
+    <p class="small muted">
+      {{ selectedPendingIds.length }} tâche(s) sélectionnée(s) :
+      {{ selectedPendingIds.join(", ") }}
+    </p>
     <div>
       <label class="clr-control-label">Titre *</label>
-      <input class="clr-input w-full" [(ngModel)]="ccTitle" placeholder="Ex: Déploiement VLANs datacenter" />
+      <input
+        class="clr-input w-full"
+        [(ngModel)]="ccTitle"
+        placeholder="Ex: Déploiement VLANs datacenter"
+      />
     </div>
     <div class="mt-2">
       <label class="clr-control-label">Description</label>
-      <textarea class="clr-textarea w-full" rows="3" [(ngModel)]="ccDescription" placeholder="Contexte, fenêtre de maintenance, plan de rollback..."></textarea>
+      <textarea
+        class="clr-textarea w-full"
+        rows="3"
+        [(ngModel)]="ccDescription"
+        placeholder="Contexte, fenêtre de maintenance, plan de rollback..."
+      ></textarea>
     </div>
   </div>
   <div class="modal-footer">
-    <button type="button" class="btn btn-outline" (click)="ccModalOpen = false">Annuler</button>
-    <button type="button" class="btn btn-primary" (click)="createCC()" [disabled]="savingCC">
-      {{ savingCC ? 'Création...' : 'Créer le Change Control' }}
+    <button type="button" class="btn btn-outline" (click)="ccModalOpen = false">
+      Annuler
+    </button>
+    <button
+      type="button"
+      class="btn btn-primary"
+      (click)="createCC()"
+      [disabled]="savingCC"
+    >
+      {{ savingCC ? "Création..." : "Créer le Change Control" }}
     </button>
   </div>
 </clr-modal>

@@ -1,22 +1,33 @@
-import { Component, CUSTOM_ELEMENTS_SCHEMA, OnDestroy, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { ClarityModule } from '@clr/angular';
-import { Subscription } from 'rxjs';
-import { ApiService } from '../../services/api.service';
-import { AuthService } from '../../services/auth.service';
-import { ToastService } from '../../services/toast.service';
-import { WebSocketService, WsEvent } from '../../services/websocket.service';
-import { ChangeControlDetail, TaskSummary } from '../../models/api.models';
-import { DiffViewerComponent } from '../../components/diff-viewer/diff-viewer.component';
+import {
+  Component,
+  CUSTOM_ELEMENTS_SCHEMA,
+  OnDestroy,
+  OnInit,
+} from "@angular/core";
+import { CommonModule } from "@angular/common";
+import { FormsModule } from "@angular/forms";
+import { ActivatedRoute, Router, RouterLink } from "@angular/router";
+import { ClarityModule } from "@clr/angular";
+import { Subscription } from "rxjs";
+import { ApiService } from "../../services/api.service";
+import { AuthService } from "../../services/auth.service";
+import { ToastService } from "../../services/toast.service";
+import { WebSocketService, WsEvent } from "../../services/websocket.service";
+import { ChangeControlDetail, TaskSummary } from "../../models/api.models";
+import { DiffViewerComponent } from "../../components/diff-viewer/diff-viewer.component";
 
 @Component({
-  selector: 'app-change-control-detail',
+  selector: "app-change-control-detail",
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, ClarityModule, DiffViewerComponent],
+  imports: [
+    CommonModule,
+    FormsModule,
+    RouterLink,
+    ClarityModule,
+    DiffViewerComponent,
+  ],
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
-  templateUrl: './change-control-detail.component.html',
+  templateUrl: "./change-control-detail.component.html",
 })
 export class ChangeControlDetailComponent implements OnInit, OnDestroy {
   ccId = 0;
@@ -27,7 +38,7 @@ export class ChangeControlDetailComponent implements OnInit, OnDestroy {
   private wsSub: Subscription | null = null;
 
   diffsReviewed = false;
-  reviewComment = '';
+  reviewComment = "";
 
   addModalOpen = false;
   availableTasks: TaskSummary[] = [];
@@ -39,7 +50,7 @@ export class ChangeControlDetailComponent implements OnInit, OnDestroy {
     private api: ApiService,
     private auth: AuthService,
     private toast: ToastService,
-    private ws: WebSocketService
+    private ws: WebSocketService,
   ) {}
 
   get canEdit(): boolean {
@@ -53,7 +64,7 @@ export class ChangeControlDetailComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.route.paramMap.subscribe((params) => {
       this.disconnectWs();
-      this.ccId = Number(params.get('id'));
+      this.ccId = Number(params.get("id"));
       this.load();
       this.connectWs();
     });
@@ -88,18 +99,22 @@ export class ChangeControlDetailComponent implements OnInit, OnDestroy {
   private handleWsEvent(event: WsEvent): void {
     if (!this.cc) return;
 
-    if (event.type === 'cc_status' || event.type === 'cc_finished') {
+    if (event.type === "cc_status" || event.type === "cc_finished") {
       if (event.change_control_id !== this.cc.id) return;
       this.cc.status = event.status;
       this.cc.status_display = event.status_display;
       if (event.celery_task_id) {
         this.cc.celery_task_id = event.celery_task_id;
       }
-      if (event.type === 'cc_finished') {
-        if (event.status === 'completed') {
-          this.toast.success('Change Control exécuté avec succès sur tous les équipements !');
-        } else if (event.status === 'completed_with_errors') {
-          this.toast.error('Exécution terminée avec des erreurs. Consultez les logs ci-dessous.');
+      if (event.type === "cc_finished") {
+        if (event.status === "completed") {
+          this.toast.success(
+            "Change Control exécuté avec succès sur tous les équipements !",
+          );
+        } else if (event.status === "completed_with_errors") {
+          this.toast.error(
+            "Exécution terminée avec des erreurs. Consultez les logs ci-dessous.",
+          );
         }
         // Reload full detail once at the end to sync audit timeline and final diff stats.
         this.load();
@@ -107,12 +122,12 @@ export class ChangeControlDetailComponent implements OnInit, OnDestroy {
       return;
     }
 
-    if (event.type !== 'task_status' && event.type !== 'task_log') return;
+    if (event.type !== "task_status" && event.type !== "task_log") return;
 
     const task = this.cc.tasks.find((t) => t.id === event.task_id);
     if (!task) return;
 
-    if (event.type === 'task_status') {
+    if (event.type === "task_status") {
       task.status = event.status;
       task.status_display = event.status_display;
       task.error_message = event.error_message;
@@ -125,10 +140,10 @@ export class ChangeControlDetailComponent implements OnInit, OnDestroy {
       if (event.diff_stats) {
         task.diff_stats = event.diff_stats;
       }
-    } else if (event.type === 'task_log') {
+    } else if (event.type === "task_log") {
       task.execution_log = event.execution_log
         ? event.execution_log
-        : `${task.execution_log || ''}\n${event.log_chunk}`.trim();
+        : `${task.execution_log || ""}\n${event.log_chunk}`.trim();
     }
   }
 
@@ -142,20 +157,20 @@ export class ChangeControlDetailComponent implements OnInit, OnDestroy {
       error: () => {
         this.loading = false;
         this.disconnectWs();
-        this.toast.error('Change Control introuvable.');
-        this.router.navigate(['/change-controls']);
+        this.toast.error("Change Control introuvable.");
+        this.router.navigate(["/change-controls"]);
       },
     });
   }
 
   stepClass(step: number): string {
-    if (!this.cc) return '';
+    if (!this.cc) return "";
     const s = this.cc.status;
-    if (s === 'rejected' || s === 'cancelled') {
-      return step === 1 ? 'done' : step === 2 ? 'error' : '';
+    if (s === "rejected" || s === "cancelled") {
+      return step === 1 ? "done" : step === 2 ? "error" : "";
     }
-    if (s === 'completed_with_errors') {
-      return step < 4 ? 'done' : 'error';
+    if (s === "completed_with_errors") {
+      return step < 4 ? "done" : "error";
     }
     const map: Record<string, number> = {
       draft: 1,
@@ -165,16 +180,16 @@ export class ChangeControlDetailComponent implements OnInit, OnDestroy {
       completed: 5,
     };
     const current = map[s] || 1;
-    if (step < current) return 'done';
-    if (step === current) return 'active';
-    return '';
+    if (step < current) return "done";
+    if (step === current) return "active";
+    return "";
   }
 
   openAddTasksModal(): void {
     this.toAddIds.clear();
     this.addModalOpen = true;
-    this.api.getTasks({ unassigned: '1' }).subscribe({
-      next: (list) => (this.availableTasks = list),
+    this.api.getTasks({ unassigned: "1" }).subscribe({
+      next: (res) => (this.availableTasks = res.results),
     });
   }
 
@@ -188,9 +203,10 @@ export class ChangeControlDetailComponent implements OnInit, OnDestroy {
       next: (updated) => {
         this.cc = updated;
         this.addModalOpen = false;
-        this.toast.success('Tâche(s) ajoutée(s).');
+        this.toast.success("Tâche(s) ajoutée(s).");
       },
-      error: (err) => this.toast.error(err?.error?.detail || 'Erreur lors de l\'ajout.'),
+      error: (err) =>
+        this.toast.error(err?.error?.detail || "Erreur lors de l'ajout."),
     });
   }
 
@@ -200,7 +216,7 @@ export class ChangeControlDetailComponent implements OnInit, OnDestroy {
         this.cc = updated;
         this.toast.success(`Tâche #${taskId} retirée et remise en attente.`);
       },
-      error: (err) => this.toast.error(err?.error?.detail || 'Erreur.'),
+      error: (err) => this.toast.error(err?.error?.detail || "Erreur."),
     });
   }
 
@@ -210,11 +226,13 @@ export class ChangeControlDetailComponent implements OnInit, OnDestroy {
       next: (updated) => {
         this.cc = updated;
         this.actionBusy = false;
-        this.toast.success('Change Control soumis pour revue des diffs et approbation.');
+        this.toast.success(
+          "Change Control soumis pour revue des diffs et approbation.",
+        );
       },
       error: (err) => {
         this.actionBusy = false;
-        this.toast.error(err?.error?.detail || 'Erreur lors de la soumission.');
+        this.toast.error(err?.error?.detail || "Erreur lors de la soumission.");
       },
     });
   }
@@ -225,18 +243,18 @@ export class ChangeControlDetailComponent implements OnInit, OnDestroy {
       next: (updated) => {
         this.cc = updated;
         this.actionBusy = false;
-        this.toast.success('Change Control approuvé ! Prêt à être exécuté.');
+        this.toast.success("Change Control approuvé ! Prêt à être exécuté.");
       },
       error: (err) => {
         this.actionBusy = false;
-        this.toast.error(err?.error?.detail || 'Erreur lors de l\'approbation.');
+        this.toast.error(err?.error?.detail || "Erreur lors de l'approbation.");
       },
     });
   }
 
   reject(): void {
     if (!this.reviewComment.trim()) {
-      this.toast.error('Veuillez indiquer un motif de rejet.');
+      this.toast.error("Veuillez indiquer un motif de rejet.");
       return;
     }
     this.actionBusy = true;
@@ -244,86 +262,101 @@ export class ChangeControlDetailComponent implements OnInit, OnDestroy {
       next: (updated) => {
         this.cc = updated;
         this.actionBusy = false;
-        this.toast.show('Change Control rejeté. Les tâches ont été remises en attente.', 'warning');
+        this.toast.show(
+          "Change Control rejeté. Les tâches ont été remises en attente.",
+          "warning",
+        );
       },
       error: (err) => {
         this.actionBusy = false;
-        this.toast.error(err?.error?.detail || 'Erreur lors du rejet.');
+        this.toast.error(err?.error?.detail || "Erreur lors du rejet.");
       },
     });
   }
 
   execute(): void {
-    if (!confirm('Confirmer l\'exécution de ce Change Control sur les équipements cibles ?')) return;
+    if (
+      !confirm(
+        "Confirmer l'exécution de ce Change Control sur les équipements cibles ?",
+      )
+    )
+      return;
     this.actionBusy = true;
     this.api.executeCC(this.ccId).subscribe({
       next: (updated) => {
         this.cc = updated;
         this.actionBusy = false;
-        if (updated.status === 'executing') {
-          this.toast.show('Exécution mise en file Celery. Suivi temps réel WebSocket activé.', 'info');
+        if (updated.status === "executing") {
+          this.toast.show(
+            "Exécution mise en file Celery. Suivi temps réel WebSocket activé.",
+            "info",
+          );
           if (!this.wsConnected) {
             this.connectWs();
           }
-        } else if (updated.status === 'completed') {
-          this.toast.success('Change Control exécuté avec succès sur tous les équipements !');
+        } else if (updated.status === "completed") {
+          this.toast.success(
+            "Change Control exécuté avec succès sur tous les équipements !",
+          );
         } else {
-          this.toast.error('Exécution terminée avec des erreurs. Consultez les logs ci-dessous.');
+          this.toast.error(
+            "Exécution terminée avec des erreurs. Consultez les logs ci-dessous.",
+          );
         }
       },
       error: (err) => {
         this.actionBusy = false;
-        this.toast.error(err?.error?.detail || 'Erreur lors de l\'exécution.');
+        this.toast.error(err?.error?.detail || "Erreur lors de l'exécution.");
       },
     });
   }
 
   cancel(): void {
-    if (!confirm('Annuler ce Change Control et libérer ses tâches ?')) return;
+    if (!confirm("Annuler ce Change Control et libérer ses tâches ?")) return;
     this.actionBusy = true;
     this.api.cancelCC(this.ccId).subscribe({
       next: (updated) => {
         this.cc = updated;
         this.actionBusy = false;
-        this.toast.show('Change Control annulé.', 'info');
+        this.toast.show("Change Control annulé.", "info");
       },
       error: (err) => {
         this.actionBusy = false;
-        this.toast.error(err?.error?.detail || 'Erreur lors de l\'annulation.');
+        this.toast.error(err?.error?.detail || "Erreur lors de l'annulation.");
       },
     });
   }
 
   statusClass(status: string): string {
     switch (status) {
-      case 'approved':
-      case 'completed':
-        return 'label-success';
-      case 'pending_approval':
-      case 'executing':
-        return 'label-warning';
-      case 'rejected':
-      case 'completed_with_errors':
-        return 'label-danger';
+      case "approved":
+      case "completed":
+        return "label-success";
+      case "pending_approval":
+      case "executing":
+        return "label-warning";
+      case "rejected":
+      case "completed_with_errors":
+        return "label-danger";
       default:
-        return 'label-info';
+        return "label-info";
     }
   }
 
   taskStatusClass(status: string): string {
     switch (status) {
-      case 'completed':
-      case 'approved':
-        return 'label-success';
-      case 'pending':
-      case 'running':
-        return 'label-warning';
-      case 'failed':
-        return 'label-danger';
-      case 'in_change_control':
-        return 'label-info';
+      case "completed":
+      case "approved":
+        return "label-success";
+      case "pending":
+      case "running":
+        return "label-warning";
+      case "failed":
+        return "label-danger";
+      case "in_change_control":
+        return "label-info";
       default:
-        return '';
+        return "";
     }
   }
 }

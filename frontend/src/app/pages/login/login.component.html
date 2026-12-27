@@ -5,7 +5,9 @@
         <cds-icon shape="cloud-network" size="36"></cds-icon>
         <span>NetCVP</span>
       </div>
-      <div class="subtitle">Gestion de configuration réseau · EOS · IOS · IOS XE</div>
+      <div class="subtitle">
+        Gestion de configuration réseau · EOS · IOS · IOS XE
+      </div>
     </div>
 
     <div class="login-group">
@@ -39,19 +41,33 @@
       }
 
       <button type="submit" class="btn btn-primary" [disabled]="loading">
-        {{ loading ? 'Connexion...' : 'Se connecter' }}
+        {{ loading ? "Connexion..." : "Se connecter" }}
       </button>
 
       <div class="demo-accounts">
-        <div class="demo-title">Comptes de démonstration (RBAC / Séparation des tâches) :</div>
-        <div class="flex-row" style="margin-top:0.4rem;">
-          <button type="button" class="btn btn-sm btn-outline" (click)="fill('operateur', 'operateur123')">
+        <div class="demo-title">
+          Comptes de démonstration (RBAC / Séparation des tâches) :
+        </div>
+        <div class="flex-row" style="margin-top: 0.4rem">
+          <button
+            type="button"
+            class="btn btn-sm btn-outline"
+            (click)="fill('operateur', 'operateur123')"
+          >
             Opérateur
           </button>
-          <button type="button" class="btn btn-sm btn-outline" (click)="fill('approbateur', 'approbateur123')">
+          <button
+            type="button"
+            class="btn btn-sm btn-outline"
+            (click)="fill('approbateur', 'approbateur123')"
+          >
             Approbateur
           </button>
-          <button type="button" class="btn btn-sm btn-outline" (click)="fill('admin', 'admin123')">
+          <button
+            type="button"
+            class="btn btn-sm btn-outline"
+            (click)="fill('admin', 'admin123')"
+          >
             Admin
           </button>
         </div>

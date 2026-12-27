@@ -1,11 +1,11 @@
-import { Component, CUSTOM_ELEMENTS_SCHEMA, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
-import { ClarityModule } from '@clr/angular';
-import { ApiService } from '../../services/api.service';
-import { AuthService } from '../../services/auth.service';
-import { ToastService } from '../../services/toast.service';
+import { Component, CUSTOM_ELEMENTS_SCHEMA, OnInit } from "@angular/core";
+import { CommonModule } from "@angular/common";
+import { FormsModule } from "@angular/forms";
+import { Router } from "@angular/router";
+import { ClarityModule } from "@clr/angular";
+import { ApiService } from "../../services/api.service";
+import { AuthService } from "../../services/auth.service";
+import { ToastService } from "../../services/toast.service";
 import {
   Configlet,
   ConnectionMode,
@@ -13,15 +13,22 @@ import {
   DeviceDiffResponse,
   Platform,
   Transport,
-} from '../../models/api.models';
-import { DiffViewerComponent } from '../../components/diff-viewer/diff-viewer.component';
+} from "../../models/api.models";
+import { DiffViewerComponent } from "../../components/diff-viewer/diff-viewer.component";
+import { PaginationComponent } from "../../components/pagination/pagination.component";
 
 @Component({
-  selector: 'app-devices',
+  selector: "app-devices",
   standalone: true,
-  imports: [CommonModule, FormsModule, ClarityModule, DiffViewerComponent],
+  imports: [
+    CommonModule,
+    FormsModule,
+    ClarityModule,
+    DiffViewerComponent,
+    PaginationComponent,
+  ],
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
-  templateUrl: './devices.component.html',
+  templateUrl: "./devices.component.html",
 })
 export class DevicesComponent implements OnInit {
   devices: Device[] = [];
@@ -29,9 +36,13 @@ export class DevicesComponent implements OnInit {
   loading = true;
   saving = false;
 
-  search = '';
-  filterPlatform = '';
-  filterStatus = '';
+  search = "";
+  filterPlatform = "";
+  filterStatus = "";
+  page = 1;
+  totalCount = 0;
+  hasNext = false;
+  hasPrevious = false;
 
   deviceModalOpen = false;
   editingDevice: Device | null = null;
@@ -46,38 +57,28 @@ export class DevicesComponent implements OnInit {
   diffData: DeviceDiffResponse | null = null;
 
   testModalOpen = false;
-  testOutput: { success: boolean; message: string; log: string; error?: string } | null = null;
+  testOutput: {
+    success: boolean;
+    message: string;
+    log: string;
+    error?: string;
+  } | null = null;
 
   constructor(
     private api: ApiService,
     private auth: AuthService,
     private toast: ToastService,
-    private router: Router
+    private router: Router,
   ) {}
 
   get canEdit(): boolean {
     return Boolean(this.auth.currentUser?.can_edit_config);
   }
 
-  get filteredDevices(): Device[] {
-    const q = this.search.trim().toLowerCase();
-    return this.devices.filter((d) => {
-      if (this.filterPlatform && d.platform !== this.filterPlatform) return false;
-      if (this.filterStatus && d.status !== this.filterStatus) return false;
-      if (!q) return true;
-      return (
-        d.hostname.toLowerCase().includes(q) ||
-        d.management_ip.toLowerCase().includes(q) ||
-        (d.site || '').toLowerCase().includes(q) ||
-        (d.configlet_name || '').toLowerCase().includes(q)
-      );
-    });
-  }
-
   get compatibleConfiglets(): Configlet[] {
     if (!this.assignTarget) return [];
     return this.configlets.filter(
-      (c) => c.platform === 'any' || c.platform === this.assignTarget?.platform
+      (c) => c.platform === "any" || c.platform === this.assignTarget?.platform,
     );
   }
 
@@ -89,40 +90,60 @@ export class DevicesComponent implements OnInit {
     this.load();
   }
 
+  applyFilters(): void {
+    this.page = 1;
+    this.load();
+  }
+
+  onPageChange(page: number): void {
+    this.page = page;
+    this.load();
+  }
+
   load(): void {
     this.loading = true;
-    this.api.getDevices().subscribe({
-      next: (list) => {
-        this.devices = list;
-        this.loading = false;
-      },
-      error: () => (this.loading = false),
-    });
+    this.api
+      .getDevices({
+        page: this.page,
+        search: this.search,
+        platform: this.filterPlatform,
+        status: this.filterStatus,
+      })
+      .subscribe({
+        next: (res) => {
+          this.devices = res.results;
+          this.totalCount = res.count;
+          this.hasNext = Boolean(res.next);
+          this.hasPrevious = Boolean(res.previous);
+          this.loading = false;
+        },
+        error: () => (this.loading = false),
+      });
     this.api.getConfiglets().subscribe({
-      next: (list) => (this.configlets = list),
+      next: (res) => (this.configlets = res.results),
     });
   }
 
   private defaultForm(): Partial<Device> {
     return {
-      hostname: '',
-      management_ip: '',
-      platform: 'eos' as Platform,
-      model: '',
-      os_version: '',
-      site: '',
-      connection_mode: 'simulated' as ConnectionMode,
-      transport: 'simulated' as Transport,
+      hostname: "",
+      management_ip: "",
+      platform: "eos" as Platform,
+      model: "",
+      os_version: "",
+      site: "",
+      connection_mode: "simulated" as ConnectionMode,
+      transport: "simulated" as Transport,
       ssh_port: 22,
       api_port: 443,
-      username: '',
-      password: '',
-      running_config: '!\nhostname NEW-DEVICE\n!\nend',
+      username: "",
+      password: "",
+      running_config: "!\nhostname NEW-DEVICE\n!\nend",
     };
   }
 
   onModeChange(mode: ConnectionMode): void {
-    this.form.transport = mode === 'simulated' ? 'simulated' : 'ssh_netmiko';
+    this.form.transport = mode === "simulated" ? "simulated" : "ssh_netmiko";
   }
 
   openCreateModal(): void {
@@ -145,7 +166,7 @@ export class DevicesComponent implements OnInit {
       ssh_port: d.ssh_port,
       api_port: d.api_port,
       username: d.username,
-      password: '',
+      password: "",
       running_config: d.running_config,
     };
     this.deviceModalOpen = true;
@@ -153,7 +174,7 @@ export class DevicesComponent implements OnInit {
 
   saveDevice(): void {
     if (!this.form.hostname || !this.form.management_ip) {
-      this.toast.error('Hostname et IP de management sont requis.');
+      this.toast.error("Hostname et IP de management sont requis.");
       return;
     }
     this.saving = true;
@@ -165,12 +186,14 @@ export class DevicesComponent implements OnInit {
       next: () => {
         this.saving = false;
         this.deviceModalOpen = false;
-        this.toast.success(this.editingDevice ? 'Équipement mis à jour.' : 'Équipement ajouté.');
+        this.toast.success(
+          this.editingDevice ? "Équipement mis à jour." : "Équipement ajouté.",
+        );
         this.load();
       },
       error: (err) => {
         this.saving = false;
-        this.toast.error(err?.error?.detail || 'Erreur lors de la sauvegarde.');
+        this.toast.error(err?.error?.detail || "Erreur lors de la sauvegarde.");
       },
     });
   }
@@ -182,7 +205,7 @@ export class DevicesComponent implements OnInit {
         this.toast.success(`${d.hostname} supprimé.`);
         this.load();
       },
-      error: () => this.toast.error('Impossible de supprimer cet équipement.'),
+      error: () => this.toast.error("Impossible de supprimer cet équipement."),
     });
   }
 
@@ -195,20 +218,24 @@ export class DevicesComponent implements OnInit {
   confirmAssign(): void {
     if (!this.assignTarget) return;
     this.saving = true;
-    this.api.assignConfiglet(this.assignTarget.id, this.selectedConfigletId).subscribe({
-      next: (res) => {
-        this.saving = false;
-        this.assignModalOpen = false;
-        this.toast.success(
-          `Configlet associé à ${res.device.hostname}. Tâche #${res.task.id} créée (+${res.task.diff_stats.added} / -${res.task.diff_stats.removed}).`
-        );
-        this.load();
-      },
-      error: (err) => {
-        this.saving = false;
-        this.toast.error(err?.error?.detail || 'Erreur lors de l\'association.');
-      },
-    });
+    this.api
+      .assignConfiglet(this.assignTarget.id, this.selectedConfigletId)
+      .subscribe({
+        next: (res) => {
+          this.saving = false;
+          this.assignModalOpen = false;
+          this.toast.success(
+            `Configlet associé à ${res.device.hostname}. Tâche #${res.task.id} créée (+${res.task.diff_stats.added} / -${res.task.diff_stats.removed}).`,
+          );
+          this.load();
+        },
+        error: (err) => {
+          this.saving = false;
+          this.toast.error(
+            err?.error?.detail || "Erreur lors de l'association.",
+          );
+        },
+      });
   }
 
   openDiffModal(d: Device): void {
@@ -222,7 +249,7 @@ export class DevicesComponent implements OnInit {
       },
       error: () => {
         this.diffLoading = false;
-        this.toast.error('Impossible de récupérer le diff.');
+        this.toast.error("Impossible de récupérer le diff.");
       },
     });
   }
@@ -236,8 +263,8 @@ export class DevicesComponent implements OnInit {
       error: (err) => {
         this.testOutput = {
           success: false,
-          message: err?.error?.message || 'Échec de connexion',
-          log: err?.error?.log || err?.error?.error || 'Erreur inconnue',
+          message: err?.error?.message || "Échec de connexion",
+          log: err?.error?.log || err?.error?.error || "Erreur inconnue",
         };
         this.testModalOpen = true;
         this.load();
@@ -251,20 +278,21 @@ export class DevicesComponent implements OnInit {
         this.toast.success(res.message);
         this.load();
       },
-      error: (err) => this.toast.error(err?.error?.message || 'Erreur de synchronisation.'),
+      error: (err) =>
+        this.toast.error(err?.error?.message || "Erreur de synchronisation."),
     });
   }
 
   statusBadgeClass(status: string): string {
     switch (status) {
-      case 'in_sync':
-        return 'label-success';
-      case 'out_of_sync':
-        return 'label-warning';
-      case 'unreachable':
-        return 'label-danger';
+      case "in_sync":
+        return "label-success";
+      case "out_of_sync":
+        return "label-warning";
+      case "unreachable":
+        return "label-danger";
       default:
-        return '';
+        return "";
     }
   }
 }

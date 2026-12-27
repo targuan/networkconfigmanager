@@ -1,17 +1,28 @@
-import { Component, CUSTOM_ELEMENTS_SCHEMA, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { ClarityModule } from '@clr/angular';
-import { AuthService } from './services/auth.service';
-import { ToastMessage, ToastService } from './services/toast.service';
-import { User } from './models/api.models';
+import { Component, CUSTOM_ELEMENTS_SCHEMA, OnInit } from "@angular/core";
+import { CommonModule } from "@angular/common";
+import {
+  Router,
+  RouterLink,
+  RouterLinkActive,
+  RouterOutlet,
+} from "@angular/router";
+import { ClarityModule } from "@clr/angular";
+import { AuthService } from "./services/auth.service";
+import { ToastMessage, ToastService } from "./services/toast.service";
+import { User } from "./models/api.models";
 
 @Component({
-  selector: 'app-root',
+  selector: "app-root",
   standalone: true,
-  imports: [CommonModule, RouterOutlet, RouterLink, RouterLinkActive, ClarityModule],
+  imports: [
+    CommonModule,
+    RouterOutlet,
+    RouterLink,
+    RouterLinkActive,
+    ClarityModule,
+  ],
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
-  templateUrl: './app.component.html',
+  templateUrl: "./app.component.html",
 })
 export class AppComponent implements OnInit {
   user: User | null = null;
@@ -21,7 +32,7 @@ export class AppComponent implements OnInit {
   constructor(
     public auth: AuthService,
     public toastService: ToastService,
-    private router: Router
+    private router: Router,
   ) {}
 
   ngOnInit(): void {
@@ -33,13 +44,13 @@ export class AppComponent implements OnInit {
   }
 
   isLoginRoute(): boolean {
-    return this.router.url.startsWith('/login');
+    return this.router.url.startsWith("/login");
   }
 
   roleBadgeClass(role: string): string {
-    if (role === 'admin') return 'label-purple';
-    if (role === 'approver') return 'label-success';
-    return 'label-info';
+    if (role === "admin") return "label-purple";
+    if (role === "approver") return "label-success";
+    return "label-info";
   }
 
   logout(): void {

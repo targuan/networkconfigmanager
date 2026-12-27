@@ -66,10 +66,22 @@
   white-space: pre-wrap;
   word-break: break-word;
 }
-.cell-del { background: #fdecec !important; color: #7f1d1d !important; }
-.num-del { background: #f9d1d1 !important; color: #7f1d1d !important; }
-.cell-add { background: #e6f6ec !important; color: #14532d !important; }
-.num-add { background: #cdebd8 !important; color: #14532d !important; }
+.cell-del {
+  background: #fdecec !important;
+  color: #7f1d1d !important;
+}
+.num-del {
+  background: #f9d1d1 !important;
+  color: #7f1d1d !important;
+}
+.cell-add {
+  background: #e6f6ec !important;
+  color: #14532d !important;
+}
+.num-add {
+  background: #cdebd8 !important;
+  color: #14532d !important;
+}
 .unified-pane {
   font-family: var(--ncm-mono);
   font-size: 0.72rem;
@@ -83,10 +95,24 @@
   font-family: inherit;
   white-space: pre-wrap;
 }
-.u-add { background: #e6f6ec; color: #14532d; }
-.u-del { background: #fdecec; color: #7f1d1d; }
-.u-hunk { background: #e0f2fe; color: #0369a1; font-weight: 600; }
-.u-meta { background: #f1f5f9; color: #475569; font-weight: 600; }
+.u-add {
+  background: #e6f6ec;
+  color: #14532d;
+}
+.u-del {
+  background: #fdecec;
+  color: #7f1d1d;
+}
+.u-hunk {
+  background: #e0f2fe;
+  color: #0369a1;
+  font-weight: 600;
+}
+.u-meta {
+  background: #f1f5f9;
+  color: #475569;
+  font-weight: 600;
+}
 .diff-empty {
   padding: 1.25rem;
   text-align: center;
