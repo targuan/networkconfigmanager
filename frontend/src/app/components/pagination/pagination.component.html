@@ -1,0 +1,19 @@
+<div class="pagination-bar">
+  <button
+    type="button"
+    class="btn btn-sm btn-outline"
+    (click)="previousPage()"
+    [disabled]="!hasPrevious"
+  >
+    ← Précédent
+  </button>
+  <span class="small muted">Page {{ page }} · {{ totalCount }} élément(s)</span>
+  <button
+    type="button"
+    class="btn btn-sm btn-outline"
+    (click)="nextPage()"
+    [disabled]="!hasNext"
+  >
+    Suivant →
+  </button>
+</div>

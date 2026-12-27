@@ -1,7 +1,6 @@
 from unittest.mock import MagicMock, patch
 
 from django.test import TestCase, override_settings
-from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APIClient
 
@@ -25,15 +24,9 @@ from .models import (
 )
 class NetworkConfigManagerWorkflowTests(TestCase):
     def setUp(self):
-        self.operator = User.objects.create_user(
-            username="op1", password="password123", role=User.Role.OPERATOR
-        )
-        self.approver = User.objects.create_user(
-            username="app1", password="password123", role=User.Role.APPROVER
-        )
-        self.admin = User.objects.create_user(
-            username="adm1", password="password123", role=User.Role.ADMIN
-        )
+        self.operator = User.objects.create_user(username="op1", password="password123", role=User.Role.OPERATOR)
+        self.approver = User.objects.create_user(username="app1", password="password123", role=User.Role.APPROVER)
+        self.admin = User.objects.create_user(username="adm1", password="password123", role=User.Role.ADMIN)
 
         self.client = APIClient()
 
@@ -71,6 +64,28 @@ class NetworkConfigManagerWorkflowTests(TestCase):
 
     def _auth(self, user):
         self.client.force_authenticate(user=user)
+
+    def test_devices_list_is_paginated(self):
+        self._auth(self.operator)
+        res = self.client.get("/api/devices/")
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertIn("count", res.data)
+        self.assertIn("results", res.data)
+        self.assertEqual(res.data["count"], Device.objects.count())
+        self.assertEqual(len(res.data["results"]), Device.objects.count())
+
+        self.eos_device.status = Device.SyncStatus.OUT_OF_SYNC
+        self.eos_device.save()
+        res = self.client.get("/api/devices/", {"status": Device.SyncStatus.OUT_OF_SYNC})
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        hostnames = [d["hostname"] for d in res.data["results"]]
+        self.assertIn(self.eos_device.hostname, hostnames)
+        self.assertNotIn(self.ios_device.hostname, hostnames)
+
+        res = self.client.get("/api/devices/", {"search": "SW-IOS"})
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        hostnames = [d["hostname"] for d in res.data["results"]]
+        self.assertEqual(hostnames, [self.ios_device.hostname])
 
     def test_driver_factory_selection(self):
         self.assertIsInstance(get_driver(self.eos_device), SimulatedDriver)
@@ -336,9 +351,7 @@ class NetworkConfigManagerWorkflowTests(TestCase):
 )
 class WebSocketRealtimeTests(TestCase):
     def setUp(self):
-        self.operator = User.objects.create_user(
-            username="ws_op", password="password123", role=User.Role.OPERATOR
-        )
+        self.operator = User.objects.create_user(username="ws_op", password="password123", role=User.Role.OPERATOR)
         self.device = Device.objects.create(
             hostname="WS-LEAF-01",
             management_ip="10.0.0.50",
@@ -398,5 +411,3 @@ class WebSocketRealtimeTests(TestCase):
             await comm.disconnect()
 
         async_to_sync(run)()
-
-

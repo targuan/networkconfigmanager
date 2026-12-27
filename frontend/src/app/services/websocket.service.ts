@@ -1,10 +1,14 @@
-import { Injectable } from '@angular/core';
-import { Observable } from 'rxjs';
-import { AuthService } from './auth.service';
-import { ChangeControlStatus, DiffStats, TaskStatus } from '../models/api.models';
+import { Injectable } from "@angular/core";
+import { Observable } from "rxjs";
+import { AuthService } from "./auth.service";
+import {
+  ChangeControlStatus,
+  DiffStats,
+  TaskStatus,
+} from "../models/api.models";
 
 export interface WsTaskStatusEvent {
-  type: 'task_status';
+  type: "task_status";
   task_id: number;
   change_control_id: number | null;
   device_id: number;
@@ -18,7 +22,7 @@ export interface WsTaskStatusEvent {
 }
 
 export interface WsTaskLogEvent {
-  type: 'task_log';
+  type: "task_log";
   task_id: number;
   change_control_id: number | null;
   device_hostname: string;
@@ -27,7 +31,7 @@ export interface WsTaskLogEvent {
 }
 
 export interface WsChangeControlEvent {
-  type: 'cc_status' | 'cc_finished';
+  type: "cc_status" | "cc_finished";
   change_control_id: number;
   status: ChangeControlStatus;
   status_display: string;
@@ -37,14 +41,14 @@ export interface WsChangeControlEvent {
 
 export type WsEvent = WsTaskStatusEvent | WsTaskLogEvent | WsChangeControlEvent;
 
-@Injectable({ providedIn: 'root' })
+@Injectable({ providedIn: "root" })
 export class WebSocketService {
   constructor(private auth: AuthService) {}
 
   private buildUrl(path: string): string {
-    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
     const token = this.auth.token;
-    const query = token ? `?token=${encodeURIComponent(token)}` : '';
+    const query = token ? `?token=${encodeURIComponent(token)}` : "";
     return `${protocol}//${window.location.host}${path}${query}`;
   }
 
@@ -70,7 +74,10 @@ export class WebSocketService {
       };
 
       return () => {
-        if (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING) {
+        if (
+          socket.readyState === WebSocket.OPEN ||
+          socket.readyState === WebSocket.CONNECTING
+        ) {
           socket.close();
         }
       };
@@ -78,7 +85,7 @@ export class WebSocketService {
   }
 
   connectToTasks(): Observable<WsEvent> {
-    return this.connect('/ws/tasks/');
+    return this.connect("/ws/tasks/");
   }
 
   connectToTask(taskId: number): Observable<WsEvent> {

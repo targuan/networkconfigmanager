@@ -19,7 +19,12 @@ pip install -r requirements.txt
 export DJANGO_USE_SQLITE=1   # SQLite local, pas de PostgreSQL requis
 python manage.py migrate
 python manage.py test configmanager -v 2
+ruff check . && ruff format .   # lint & format (config: backend/pyproject.toml)
 ```
+
+## Pagination
+
+Les endpoints `list` sont paginés (50/page) : réponses `{count, next, previous, results}`. Les filtres `search`, `platform`, `status` sont supportés côté serveur.
 
 ## Conventions
 

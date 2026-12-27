@@ -97,23 +97,15 @@ def dashboard_stats(request):
     cc_qs = ChangeControl.objects.all()
 
     devices_by_platform = {
-        row["platform"]: row["count"]
-        for row in devices_qs.values("platform").annotate(count=Count("id"))
+        row["platform"]: row["count"] for row in devices_qs.values("platform").annotate(count=Count("id"))
     }
-    devices_by_status = {
-        row["status"]: row["count"]
-        for row in devices_qs.values("status").annotate(count=Count("id"))
-    }
-    tasks_by_status = {
-        row["status"]: row["count"]
-        for row in tasks_qs.values("status").annotate(count=Count("id"))
-    }
-    cc_by_status = {
-        row["status"]: row["count"]
-        for row in cc_qs.values("status").annotate(count=Count("id"))
-    }
+    devices_by_status = {row["status"]: row["count"] for row in devices_qs.values("status").annotate(count=Count("id"))}
+    tasks_by_status = {row["status"]: row["count"] for row in tasks_qs.values("status").annotate(count=Count("id"))}
+    cc_by_status = {row["status"]: row["count"] for row in cc_qs.values("status").annotate(count=Count("id"))}
 
-    recent_tasks = TaskListSerializer(tasks_qs.select_related("device", "change_control", "created_by")[:6], many=True).data
+    recent_tasks = TaskListSerializer(
+        tasks_qs.select_related("device", "change_control", "created_by")[:6], many=True
+    ).data
     recent_ccs = ChangeControlListSerializer(
         cc_qs.select_related("created_by", "submitted_by", "reviewed_by", "executed_by")[:6],
         many=True,
@@ -155,7 +147,7 @@ class ConfigletViewSet(viewsets.ModelViewSet):
     serializer_class = ConfigletSerializer
     permission_classes = [IsOperatorOrAdminOrReadOnly]
     filterset_fields = ["platform"]
-    search_fields = ["name", "description", "content"]
+    search_fields = ["name", "description", "content", "platform"]
     ordering_fields = ["name", "updated_at", "version"]
 
     def create(self, request, *args, **kwargs):
@@ -217,7 +209,7 @@ class DeviceViewSet(viewsets.ModelViewSet):
     serializer_class = DeviceSerializer
     permission_classes = [IsOperatorOrAdminOrReadOnly]
     filterset_fields = ["platform", "connection_mode", "status", "site", "configlet"]
-    search_fields = ["hostname", "management_ip", "model", "site"]
+    search_fields = ["hostname", "management_ip", "model", "site", "configlet__name"]
     ordering_fields = ["hostname", "platform", "status", "updated_at"]
 
     def perform_create(self, serializer):

@@ -42,8 +42,12 @@ python manage.py migrate
 python manage.py seed_demo        # comptes de démo (operateur/approbateur/admin)
 python manage.py runserver
 
-# Tests (12 tests de workflow de bout en bout dans configmanager/tests.py)
+# Tests (13 tests dans configmanager/tests.py)
 python manage.py test configmanager -v 2
+
+# Lint & format (Ruff, configuration dans backend/pyproject.toml)
+ruff check .
+ruff format .
 ```
 
 ### Frontend
@@ -53,6 +57,9 @@ cd frontend
 npm install
 npm start          # ng serve avec proxy /api -> http://localhost:8000
 npm run build      # build de production
+npm test           # tests unitaires (Vitest via @angular/build:unit-test)
+npm run lint       # ESLint (angular-eslint)
+npm run format:check # Prettier --check
 ```
 
 ### Docker Compose (stack complète)
@@ -71,8 +78,11 @@ kubectl apply -k k8s/
 
 ## Conventions de contribution
 
-- **Aucun linter ni formateur n'est configuré** (pas de Ruff, ESLint ou Prettier) : suivre le style du code existant.
+- **Lint & format en place** : Ruff pour le backend (`backend/pyproject.toml`), ESLint (angular-eslint) et Prettier pour le frontend. Exécuter les checks avant de committer ; la CI les exécute aussi.
+- Certaines règles de style Angular sont en warning (`prefer-inject`, accessibilité des templates) : dette existante à traiter progressivement, elles ne bloquent pas la CI.
 - Les tests backend utilisent Django `TestCase` + DRF `APIClient`, avec `CELERY_TASK_ALWAYS_EAGER=True` et une channel layer en mémoire (`override_settings`). Suivre ce pattern pour tout nouveau test.
+- Les tests frontend utilisent Vitest avec des specs `.spec.ts` à côté des services testés.
+- **Pagination API** : les endpoints `list` DRF sont paginés (`PageNumberPagination`, 50 éléments par page). Les réponses sont de la forme `{count, next, previous, results}` ; le frontend utilise le composant `app-pagination` et passe les filtres (`search`, `platform`, `status`, `page`) au serveur.
 - Écrire les commits et les PR en français si le dépôt l'exige ; des messages de commit courts et descriptifs sont attendus.
 - Tout changement de modèle Django exige une migration (`python manage.py makemigrations`).
 - Ouvrir une PR avec une description claire (Summary / Verification) et faire passer le CI avant de demander la revue.

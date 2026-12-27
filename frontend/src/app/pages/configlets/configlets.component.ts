@@ -1,64 +1,76 @@
-import { Component, CUSTOM_ELEMENTS_SCHEMA, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
-import { ClarityModule } from '@clr/angular';
-import { ApiService } from '../../services/api.service';
-import { AuthService } from '../../services/auth.service';
-import { ToastService } from '../../services/toast.service';
-import { Configlet, ConfigletRevision, TargetPlatform } from '../../models/api.models';
+import { Component, CUSTOM_ELEMENTS_SCHEMA, OnInit } from "@angular/core";
+import { CommonModule } from "@angular/common";
+import { FormsModule } from "@angular/forms";
+import { ClarityModule } from "@clr/angular";
+import { ApiService } from "../../services/api.service";
+import { AuthService } from "../../services/auth.service";
+import { ToastService } from "../../services/toast.service";
+import {
+  Configlet,
+  ConfigletRevision,
+  TargetPlatform,
+} from "../../models/api.models";
+import { PaginationComponent } from "../../components/pagination/pagination.component";
 
 @Component({
-  selector: 'app-configlets',
+  selector: "app-configlets",
   standalone: true,
-  imports: [CommonModule, FormsModule, ClarityModule],
+  imports: [CommonModule, FormsModule, ClarityModule, PaginationComponent],
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
-  templateUrl: './configlets.component.html',
+  templateUrl: "./configlets.component.html",
 })
 export class ConfigletsComponent implements OnInit {
   configlets: Configlet[] = [];
   selected: Configlet | null = null;
   creatingNew = false;
-  search = '';
+  search = "";
   saving = false;
   revisions: ConfigletRevision[] = [];
+  page = 1;
+  totalCount = 0;
+  hasNext = false;
+  hasPrevious = false;
 
   form = {
-    name: '',
-    description: '',
-    platform: 'eos' as TargetPlatform,
-    content: '',
-    comment: '',
+    name: "",
+    description: "",
+    platform: "eos" as TargetPlatform,
+    content: "",
+    comment: "",
   };
 
   constructor(
     private api: ApiService,
     private auth: AuthService,
-    private toast: ToastService
+    private toast: ToastService,
   ) {}
 
   get canEdit(): boolean {
     return Boolean(this.auth.currentUser?.can_edit_config);
   }
 
-  get filteredConfiglets(): Configlet[] {
-    const q = this.search.trim().toLowerCase();
-    if (!q) return this.configlets;
-    return this.configlets.filter(
-      (c) =>
-        c.name.toLowerCase().includes(q) ||
-        c.description.toLowerCase().includes(q) ||
-        c.platform.toLowerCase().includes(q)
-    );
-  }
-
   ngOnInit(): void {
     this.load();
   }
 
+  applyFilters(): void {
+    this.page = 1;
+    this.load();
+  }
+
+  onPageChange(page: number): void {
+    this.page = page;
+    this.load();
+  }
+
   load(selectId?: number): void {
-    this.api.getConfiglets().subscribe({
-      next: (list) => {
+    this.api.getConfiglets(undefined, this.page, this.search).subscribe({
+      next: (res) => {
+        const list = res.results;
         this.configlets = list;
+        this.totalCount = res.count;
+        this.hasNext = Boolean(res.next);
+        this.hasPrevious = Boolean(res.previous);
         if (selectId) {
           const found = list.find((c) => c.id === selectId);
           if (found) this.selectConfiglet(found);
@@ -80,7 +92,7 @@ export class ConfigletsComponent implements OnInit {
       description: c.description,
       platform: c.platform,
       content: c.content,
-      comment: '',
+      comment: "",
     };
     this.revisions = [];
   }
@@ -89,11 +101,11 @@ export class ConfigletsComponent implements OnInit {
     this.creatingNew = true;
     this.selected = null;
     this.form = {
-      name: '',
-      description: '',
-      platform: 'eos',
-      content: '!\n! Saisissez votre configuration ici\n!\nend',
-      comment: 'Création initiale',
+      name: "",
+      description: "",
+      platform: "eos",
+      content: "!\n! Saisissez votre configuration ici\n!\nend",
+      comment: "Création initiale",
     };
   }
 
@@ -105,7 +117,7 @@ export class ConfigletsComponent implements OnInit {
 
   save(): void {
     if (!this.form.name.trim()) {
-      this.toast.error('Le nom du configlet est requis.');
+      this.toast.error("Le nom du configlet est requis.");
       return;
     }
     this.saving = true;
@@ -119,7 +131,11 @@ export class ConfigletsComponent implements OnInit {
         },
         error: (err) => {
           this.saving = false;
-          this.toast.error(err?.error?.name?.[0] || err?.error?.detail || 'Erreur lors de la création.');
+          this.toast.error(
+            err?.error?.name?.[0] ||
+              err?.error?.detail ||
+              "Erreur lors de la création.",
+          );
         },
       });
     } else if (this.selected) {
@@ -130,13 +146,15 @@ export class ConfigletsComponent implements OnInit {
           this.toast.success(
             count > 0
               ? `Configlet mis à jour (v${updated.version}). ${count} tâche(s) générée(s) automatiquement.`
-              : `Configlet mis à jour (v${updated.version}).`
+              : `Configlet mis à jour (v${updated.version}).`,
           );
           this.load(updated.id);
         },
         error: (err) => {
           this.saving = false;
-          this.toast.error(err?.error?.detail || 'Erreur lors de la mise à jour.');
+          this.toast.error(
+            err?.error?.detail || "Erreur lors de la mise à jour.",
+          );
         },
       });
     }
@@ -147,11 +165,11 @@ export class ConfigletsComponent implements OnInit {
     if (!confirm(`Supprimer le configlet "${this.selected.name}" ?`)) return;
     this.api.deleteConfiglet(this.selected.id).subscribe({
       next: () => {
-        this.toast.success('Configlet supprimé.');
+        this.toast.success("Configlet supprimé.");
         this.selected = null;
         this.load();
       },
-      error: () => this.toast.error('Impossible de supprimer ce configlet.'),
+      error: () => this.toast.error("Impossible de supprimer ce configlet."),
     });
   }
 }

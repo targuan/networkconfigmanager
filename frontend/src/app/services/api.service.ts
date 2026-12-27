@@ -1,6 +1,6 @@
-import { Injectable } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { Injectable } from "@angular/core";
+import { HttpClient, HttpParams } from "@angular/common/http";
+import { Observable } from "rxjs";
 import {
   ChangeControlDetail,
   ChangeControlSummary,
@@ -10,32 +10,44 @@ import {
   Device,
   DeviceDiffResponse,
   DriverTestResult,
+  PaginatedResponse,
   TaskDetail,
   TaskSummary,
   User,
-} from '../models/api.models';
+} from "../models/api.models";
 
-@Injectable({ providedIn: 'root' })
+@Injectable({ providedIn: "root" })
 export class ApiService {
   constructor(private http: HttpClient) {}
 
-  getDashboardStats(): Observable<DashboardStats> {
-    return this.http.get<DashboardStats>('/api/dashboard/stats/');
-  }
-
-  // Devices
-  getDevices(filters?: Record<string, string>): Observable<Device[]> {
+  private listParams(
+    filters?: Record<string, string | number | undefined | null>,
+  ): HttpParams {
     let params = new HttpParams();
     if (filters) {
       Object.entries(filters).forEach(([k, v]) => {
-        if (v) params = params.set(k, v);
+        if (v !== undefined && v !== null && v !== "")
+          params = params.set(k, String(v));
       });
     }
-    return this.http.get<Device[]>('/api/devices/', { params });
+    return params;
+  }
+
+  getDashboardStats(): Observable<DashboardStats> {
+    return this.http.get<DashboardStats>("/api/dashboard/stats/");
+  }
+
+  // Devices
+  getDevices(
+    filters?: Record<string, string | number>,
+  ): Observable<PaginatedResponse<Device>> {
+    return this.http.get<PaginatedResponse<Device>>("/api/devices/", {
+      params: this.listParams(filters),
+    });
   }
 
   createDevice(payload: Partial<Device>): Observable<Device> {
-    return this.http.post<Device>('/api/devices/', payload);
+    return this.http.post<Device>("/api/devices/", payload);
   }
 
   updateDevice(id: number, payload: Partial<Device>): Observable<Device> {
@@ -46,22 +58,35 @@ export class ApiService {
     return this.http.delete<void>(`/api/devices/${id}/`);
   }
 
-  assignConfiglet(deviceId: number, configletId: number | null): Observable<{ device: Device; task: TaskDetail }> {
+  assignConfiglet(
+    deviceId: number,
+    configletId: number | null,
+  ): Observable<{ device: Device; task: TaskDetail }> {
     return this.http.post<{ device: Device; task: TaskDetail }>(
       `/api/devices/${deviceId}/assign-configlet/`,
-      { configlet_id: configletId }
+      { configlet_id: configletId },
     );
   }
 
   testDeviceConnection(deviceId: number): Observable<DriverTestResult> {
-    return this.http.post<DriverTestResult>(`/api/devices/${deviceId}/test-connection/`, {});
+    return this.http.post<DriverTestResult>(
+      `/api/devices/${deviceId}/test-connection/`,
+      {},
+    );
   }
 
-  syncDeviceRunningConfig(deviceId: number): Observable<{ success: boolean; message: string; log: string; device: Device }> {
-    return this.http.post<{ success: boolean; message: string; log: string; device: Device }>(
-      `/api/devices/${deviceId}/sync-running-config/`,
-      {}
-    );
+  syncDeviceRunningConfig(deviceId: number): Observable<{
+    success: boolean;
+    message: string;
+    log: string;
+    device: Device;
+  }> {
+    return this.http.post<{
+      success: boolean;
+      message: string;
+      log: string;
+      device: Device;
+    }>(`/api/devices/${deviceId}/sync-running-config/`, {});
   }
 
   getDeviceDiff(deviceId: number): Observable<DeviceDiffResponse> {
@@ -69,17 +94,26 @@ export class ApiService {
   }
 
   // Configlets
-  getConfiglets(platform?: string): Observable<Configlet[]> {
-    let params = new HttpParams();
-    if (platform) params = params.set('platform', platform);
-    return this.http.get<Configlet[]>('/api/configlets/', { params });
+  getConfiglets(
+    platform?: string,
+    page?: number,
+    search?: string,
+  ): Observable<PaginatedResponse<Configlet>> {
+    return this.http.get<PaginatedResponse<Configlet>>("/api/configlets/", {
+      params: this.listParams({ platform, page, search }),
+    });
   }
 
-  createConfiglet(payload: Partial<Configlet> & { comment?: string }): Observable<Configlet> {
-    return this.http.post<Configlet>('/api/configlets/', payload);
+  createConfiglet(
+    payload: Partial<Configlet> & { comment?: string },
+  ): Observable<Configlet> {
+    return this.http.post<Configlet>("/api/configlets/", payload);
   }
 
-  updateConfiglet(id: number, payload: Partial<Configlet> & { comment?: string }): Observable<Configlet> {
+  updateConfiglet(
+    id: number,
+    payload: Partial<Configlet> & { comment?: string },
+  ): Observable<Configlet> {
     return this.http.patch<Configlet>(`/api/configlets/${id}/`, payload);
   }
 
@@ -88,18 +122,18 @@ export class ApiService {
   }
 
   getConfigletRevisions(id: number): Observable<ConfigletRevision[]> {
-    return this.http.get<ConfigletRevision[]>(`/api/configlets/${id}/revisions/`);
+    return this.http.get<ConfigletRevision[]>(
+      `/api/configlets/${id}/revisions/`,
+    );
   }
 
   // Tasks
-  getTasks(filters?: Record<string, string>): Observable<TaskSummary[]> {
-    let params = new HttpParams();
-    if (filters) {
-      Object.entries(filters).forEach(([k, v]) => {
-        if (v) params = params.set(k, v);
-      });
-    }
-    return this.http.get<TaskSummary[]>('/api/tasks/', { params });
+  getTasks(
+    filters?: Record<string, string | number>,
+  ): Observable<PaginatedResponse<TaskSummary>> {
+    return this.http.get<PaginatedResponse<TaskSummary>>("/api/tasks/", {
+      params: this.listParams(filters),
+    });
   }
 
   getTask(id: number): Observable<TaskDetail> {
@@ -119,50 +153,92 @@ export class ApiService {
   }
 
   // Change Controls
-  getChangeControls(status?: string): Observable<ChangeControlSummary[]> {
-    let params = new HttpParams();
-    if (status) params = params.set('status', status);
-    return this.http.get<ChangeControlSummary[]>('/api/change-controls/', { params });
+  getChangeControls(
+    status?: string,
+    page?: number,
+  ): Observable<PaginatedResponse<ChangeControlSummary>> {
+    return this.http.get<PaginatedResponse<ChangeControlSummary>>(
+      "/api/change-controls/",
+      {
+        params: this.listParams({ status, page }),
+      },
+    );
   }
 
   getChangeControl(id: number): Observable<ChangeControlDetail> {
     return this.http.get<ChangeControlDetail>(`/api/change-controls/${id}/`);
   }
 
-  createChangeControl(payload: { title: string; description?: string; task_ids: number[] }): Observable<ChangeControlDetail> {
-    return this.http.post<ChangeControlDetail>('/api/change-controls/', payload);
+  createChangeControl(payload: {
+    title: string;
+    description?: string;
+    task_ids: number[];
+  }): Observable<ChangeControlDetail> {
+    return this.http.post<ChangeControlDetail>(
+      "/api/change-controls/",
+      payload,
+    );
   }
 
-  addTasksToCC(ccId: number, taskIds: number[]): Observable<ChangeControlDetail> {
-    return this.http.post<ChangeControlDetail>(`/api/change-controls/${ccId}/add-tasks/`, { task_ids: taskIds });
+  addTasksToCC(
+    ccId: number,
+    taskIds: number[],
+  ): Observable<ChangeControlDetail> {
+    return this.http.post<ChangeControlDetail>(
+      `/api/change-controls/${ccId}/add-tasks/`,
+      { task_ids: taskIds },
+    );
   }
 
-  removeTaskFromCC(ccId: number, taskId: number): Observable<ChangeControlDetail> {
-    return this.http.post<ChangeControlDetail>(`/api/change-controls/${ccId}/remove-task/`, { task_id: taskId });
+  removeTaskFromCC(
+    ccId: number,
+    taskId: number,
+  ): Observable<ChangeControlDetail> {
+    return this.http.post<ChangeControlDetail>(
+      `/api/change-controls/${ccId}/remove-task/`,
+      { task_id: taskId },
+    );
   }
 
   submitCC(ccId: number): Observable<ChangeControlDetail> {
-    return this.http.post<ChangeControlDetail>(`/api/change-controls/${ccId}/submit/`, {});
+    return this.http.post<ChangeControlDetail>(
+      `/api/change-controls/${ccId}/submit/`,
+      {},
+    );
   }
 
   approveCC(ccId: number, comment: string): Observable<ChangeControlDetail> {
-    return this.http.post<ChangeControlDetail>(`/api/change-controls/${ccId}/approve/`, { comment });
+    return this.http.post<ChangeControlDetail>(
+      `/api/change-controls/${ccId}/approve/`,
+      { comment },
+    );
   }
 
   rejectCC(ccId: number, comment: string): Observable<ChangeControlDetail> {
-    return this.http.post<ChangeControlDetail>(`/api/change-controls/${ccId}/reject/`, { comment });
+    return this.http.post<ChangeControlDetail>(
+      `/api/change-controls/${ccId}/reject/`,
+      { comment },
+    );
   }
 
   executeCC(ccId: number): Observable<ChangeControlDetail> {
-    return this.http.post<ChangeControlDetail>(`/api/change-controls/${ccId}/execute/`, {});
+    return this.http.post<ChangeControlDetail>(
+      `/api/change-controls/${ccId}/execute/`,
+      {},
+    );
   }
 
   cancelCC(ccId: number): Observable<ChangeControlDetail> {
-    return this.http.post<ChangeControlDetail>(`/api/change-controls/${ccId}/cancel/`, {});
+    return this.http.post<ChangeControlDetail>(
+      `/api/change-controls/${ccId}/cancel/`,
+      {},
+    );
   }
 
   // Users (admin)
-  getUsers(): Observable<User[]> {
-    return this.http.get<User[]>('/api/users/');
+  getUsers(page?: number): Observable<PaginatedResponse<User>> {
+    return this.http.get<PaginatedResponse<User>>("/api/users/", {
+      params: this.listParams({ page }),
+    });
   }
 }

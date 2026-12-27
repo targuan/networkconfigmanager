@@ -61,7 +61,9 @@ class Command(BaseCommand):
         approver.save()
 
         if Device.objects.exists():
-            self.stdout.write(self.style.WARNING("Des équipements existent déjà — seed ignoré pour éviter les doublons."))
+            self.stdout.write(
+                self.style.WARNING("Des équipements existent déjà — seed ignoré pour éviter les doublons.")
+            )
             return
 
         # 2. Configlets
@@ -220,7 +222,7 @@ end"""
         )
 
         # 3. Devices (simulated so full workflow works immediately)
-        d_spine = Device.objects.create(
+        Device.objects.create(
             hostname="PAR-DC1-SPINE01",
             management_ip="10.255.1.1",
             platform=PlatformChoices.EOS,

@@ -96,7 +96,9 @@ def submit_change_control(cc: ChangeControl, user) -> ChangeControl:
     cc.submitted_by = user
     cc.submitted_at = timezone.now()
     cc.save(update_fields=["status", "submitted_by", "submitted_at", "updated_at"])
-    _log_event(cc, "submitted", f"Change Control soumis pour revue des diffs et approbation par {user.username}.", actor=user)
+    _log_event(
+        cc, "submitted", f"Change Control soumis pour revue des diffs et approbation par {user.username}.", actor=user
+    )
     return cc
 
 
@@ -109,9 +111,7 @@ def approve_change_control(cc: ChangeControl, user, comment: str = "") -> Change
         raise ChangeControlError("Droits insuffisants : seul un Approbateur ou Administrateur peut approuver.")
 
     is_own_cc = cc.created_by_id == user.id or cc.submitted_by_id == user.id
-    if is_own_cc and not (
-        (user.role == User.Role.ADMIN or user.is_superuser) and settings.ALLOW_ADMIN_SELF_APPROVAL
-    ):
+    if is_own_cc and not ((user.role == User.Role.ADMIN or user.is_superuser) and settings.ALLOW_ADMIN_SELF_APPROVAL):
         raise ChangeControlError(
             "Séparation des tâches : vous ne pouvez pas approuver un Change Control que vous avez créé ou soumis."
         )
@@ -156,7 +156,11 @@ def reject_change_control(cc: ChangeControl, user, comment: str = "") -> ChangeC
 
 @transaction.atomic
 def cancel_change_control(cc: ChangeControl, user) -> ChangeControl:
-    if cc.status not in (ChangeControl.Status.DRAFT, ChangeControl.Status.PENDING_APPROVAL, ChangeControl.Status.APPROVED):
+    if cc.status not in (
+        ChangeControl.Status.DRAFT,
+        ChangeControl.Status.PENDING_APPROVAL,
+        ChangeControl.Status.APPROVED,
+    ):
         raise ChangeControlError("Ce Change Control ne peut plus être annulé.")
 
     released_ids = list(cc.tasks.values_list("id", flat=True))
@@ -173,9 +177,7 @@ def queue_change_control_execution(cc: ChangeControl, user) -> ChangeControl:
     execution on Celery.
     """
     if cc.status != ChangeControl.Status.APPROVED:
-        raise ChangeControlError(
-            "Exécution refusée : un Change Control doit être approuvé avant d'être exécuté."
-        )
+        raise ChangeControlError("Exécution refusée : un Change Control doit être approuvé avant d'être exécuté.")
     if user.role not in (User.Role.APPROVER, User.Role.ADMIN) and not user.is_superuser:
         raise ChangeControlError("Droits insuffisants : seul un Approbateur ou Administrateur peut exécuter.")
 
@@ -203,9 +205,7 @@ def execute_change_control(cc: ChangeControl, user, already_started: bool = Fals
     """
     if not already_started:
         if cc.status != ChangeControl.Status.APPROVED:
-            raise ChangeControlError(
-                "Exécution refusée : un Change Control doit être approuvé avant d'être exécuté."
-            )
+            raise ChangeControlError("Exécution refusée : un Change Control doit être approuvé avant d'être exécuté.")
         if user is None or (user.role not in (User.Role.APPROVER, User.Role.ADMIN) and not user.is_superuser):
             raise ChangeControlError("Droits insuffisants : seul un Approbateur ou Administrateur peut exécuter.")
 
@@ -214,9 +214,7 @@ def execute_change_control(cc: ChangeControl, user, already_started: bool = Fals
         cc.executed_at = timezone.now()
         cc.save(update_fields=["status", "executed_by", "executed_at", "updated_at"])
     elif cc.status != ChangeControl.Status.EXECUTING:
-        raise ChangeControlError(
-            "Exécution refusée : le Change Control n'est pas dans l'état 'En cours d'exécution'."
-        )
+        raise ChangeControlError("Exécution refusée : le Change Control n'est pas dans l'état 'En cours d'exécution'.")
 
     username = user.username if user is not None else "celery"
     _log_event(cc, "execution_started", f"Exécution démarrée par {username} (worker Celery).", actor=user)
@@ -320,9 +318,7 @@ def execute_change_control(cc: ChangeControl, user, already_started: bool = Fals
                 actor=user,
             )
 
-    cc.status = (
-        ChangeControl.Status.COMPLETED_WITH_ERRORS if any_failed else ChangeControl.Status.COMPLETED
-    )
+    cc.status = ChangeControl.Status.COMPLETED_WITH_ERRORS if any_failed else ChangeControl.Status.COMPLETED
     cc.save(update_fields=["status", "updated_at"])
     _log_event(
         cc,

@@ -1,47 +1,52 @@
-import { Component, CUSTOM_ELEMENTS_SCHEMA, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
-import { ClarityModule } from '@clr/angular';
-import { ApiService } from '../../services/api.service';
-import { AuthService } from '../../services/auth.service';
-import { ToastService } from '../../services/toast.service';
-import { ChangeControlSummary, TaskSummary } from '../../models/api.models';
+import { Component, CUSTOM_ELEMENTS_SCHEMA, OnInit } from "@angular/core";
+import { CommonModule } from "@angular/common";
+import { FormsModule } from "@angular/forms";
+import { Router } from "@angular/router";
+import { ClarityModule } from "@clr/angular";
+import { ApiService } from "../../services/api.service";
+import { AuthService } from "../../services/auth.service";
+import { ToastService } from "../../services/toast.service";
+import { ChangeControlSummary, TaskSummary } from "../../models/api.models";
+import { PaginationComponent } from "../../components/pagination/pagination.component";
 
 @Component({
-  selector: 'app-change-controls',
+  selector: "app-change-controls",
   standalone: true,
-  imports: [CommonModule, FormsModule, ClarityModule],
+  imports: [CommonModule, FormsModule, ClarityModule, PaginationComponent],
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
-  templateUrl: './change-controls.component.html',
+  templateUrl: "./change-controls.component.html",
 })
 export class ChangeControlsComponent implements OnInit {
   items: ChangeControlSummary[] = [];
   pendingTasks: TaskSummary[] = [];
   loading = true;
-  filterStatus = '';
+  filterStatus = "";
+  page = 1;
+  totalCount = 0;
+  hasNext = false;
+  hasPrevious = false;
 
   createOpen = false;
-  title = '';
-  description = '';
+  title = "";
+  description = "";
   selectedTaskIds = new Set<number>();
   saving = false;
 
   filters = [
-    { value: '', label: 'Tous' },
-    { value: 'draft', label: 'Brouillons' },
-    { value: 'pending_approval', label: 'En attente d\'approbation' },
-    { value: 'approved', label: 'Approuvés' },
-    { value: 'completed', label: 'Exécutés' },
-    { value: 'completed_with_errors', label: 'Avec erreurs' },
-    { value: 'rejected', label: 'Rejetés' },
+    { value: "", label: "Tous" },
+    { value: "draft", label: "Brouillons" },
+    { value: "pending_approval", label: "En attente d'approbation" },
+    { value: "approved", label: "Approuvés" },
+    { value: "completed", label: "Exécutés" },
+    { value: "completed_with_errors", label: "Avec erreurs" },
+    { value: "rejected", label: "Rejetés" },
   ];
 
   constructor(
     private api: ApiService,
     private auth: AuthService,
     private toast: ToastService,
-    private router: Router
+    private router: Router,
   ) {}
 
   get canEdit(): boolean {
@@ -54,22 +59,38 @@ export class ChangeControlsComponent implements OnInit {
 
   load(): void {
     this.loading = true;
-    this.api.getChangeControls(this.filterStatus || undefined).subscribe({
-      next: (list) => {
-        this.items = list;
-        this.loading = false;
-      },
-      error: () => (this.loading = false),
-    });
+    this.api
+      .getChangeControls(this.filterStatus || undefined, this.page)
+      .subscribe({
+        next: (res) => {
+          this.items = res.results;
+          this.totalCount = res.count;
+          this.hasNext = Boolean(res.next);
+          this.hasPrevious = Boolean(res.previous);
+          this.loading = false;
+        },
+        error: () => (this.loading = false),
+      });
+  }
+
+  setFilter(status: string): void {
+    this.filterStatus = status;
+    this.page = 1;
+    this.load();
+  }
+
+  onPageChange(page: number): void {
+    this.page = page;
+    this.load();
   }
 
   openCreateModal(): void {
-    this.title = '';
-    this.description = '';
+    this.title = "";
+    this.description = "";
     this.selectedTaskIds.clear();
     this.createOpen = true;
-    this.api.getTasks({ unassigned: '1' }).subscribe({
-      next: (list) => (this.pendingTasks = list),
+    this.api.getTasks({ unassigned: "1" }).subscribe({
+      next: (res) => (this.pendingTasks = res.results),
     });
   }
 
@@ -80,7 +101,7 @@ export class ChangeControlsComponent implements OnInit {
 
   create(): void {
     if (!this.title.trim()) {
-      this.toast.error('Le titre est requis.');
+      this.toast.error("Le titre est requis.");
       return;
     }
     this.saving = true;
@@ -95,32 +116,32 @@ export class ChangeControlsComponent implements OnInit {
           this.saving = false;
           this.createOpen = false;
           this.toast.success(`Change Control CC-${cc.id} créé.`);
-          this.router.navigate(['/change-controls', cc.id]);
+          this.router.navigate(["/change-controls", cc.id]);
         },
         error: (err) => {
           this.saving = false;
-          this.toast.error(err?.error?.detail || 'Erreur lors de la création.');
+          this.toast.error(err?.error?.detail || "Erreur lors de la création.");
         },
       });
   }
 
   openDetail(id: number): void {
-    this.router.navigate(['/change-controls', id]);
+    this.router.navigate(["/change-controls", id]);
   }
 
   statusClass(status: string): string {
     switch (status) {
-      case 'approved':
-      case 'completed':
-        return 'label-success';
-      case 'pending_approval':
-      case 'executing':
-        return 'label-warning';
-      case 'rejected':
-      case 'completed_with_errors':
-        return 'label-danger';
+      case "approved":
+      case "completed":
+        return "label-success";
+      case "pending_approval":
+      case "executing":
+        return "label-warning";
+      case "rejected":
+      case "completed_with_errors":
+        return "label-danger";
       default:
-        return 'label-info';
+        return "label-info";
     }
   }
 }

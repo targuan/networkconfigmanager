@@ -1,44 +1,49 @@
-import { Component, CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
-import { ClarityModule } from '@clr/angular';
-import { AuthService } from '../../services/auth.service';
+import { Component, CUSTOM_ELEMENTS_SCHEMA } from "@angular/core";
+import { CommonModule } from "@angular/common";
+import { FormsModule } from "@angular/forms";
+import { Router } from "@angular/router";
+import { ClarityModule } from "@clr/angular";
+import { AuthService } from "../../services/auth.service";
 
 @Component({
-  selector: 'app-login',
+  selector: "app-login",
   standalone: true,
   imports: [CommonModule, FormsModule, ClarityModule],
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
-  templateUrl: './login.component.html',
-  styleUrl: './login.component.scss',
+  templateUrl: "./login.component.html",
+  styleUrl: "./login.component.scss",
 })
 export class LoginComponent {
-  username = '';
-  password = '';
+  username = "";
+  password = "";
   loading = false;
-  error = '';
+  error = "";
 
-  constructor(private auth: AuthService, private router: Router) {}
+  constructor(
+    private auth: AuthService,
+    private router: Router,
+  ) {}
 
   fill(u: string, p: string): void {
     this.username = u;
     this.password = p;
-    this.error = '';
+    this.error = "";
   }
 
   submit(): void {
     if (!this.username || !this.password) return;
     this.loading = true;
-    this.error = '';
+    this.error = "";
     this.auth.login(this.username, this.password).subscribe({
       next: () => {
         this.loading = false;
-        this.router.navigate(['/dashboard']);
+        this.router.navigate(["/dashboard"]);
       },
       error: (err) => {
         this.loading = false;
-        this.error = err?.error?.detail || 'Identifiants invalides. Vérifiez votre compte.';
+        this.error =
+          err?.error?.detail ||
+          "Identifiants invalides. Vérifiez votre compte.";
       },
     });
   }

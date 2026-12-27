@@ -17,11 +17,16 @@ cd frontend
 npm install
 npm start          # ng serve avec proxy /api -> http://localhost:8000
 npm run build      # build de production
+npm test           # tests unitaires Vitest (specs .spec.ts)
+npm run lint       # ESLint (angular-eslint)
+npm run format:check # Prettier
 ```
 
 ## Conventions
 
-- Framework : Angular 21 standalone, UI VMware Clarity (`@clr/angular` 18.6).
+- Framework : Angular 21 standalone, UI VMware Clarity (`@clr/angular` 18.6). Builders `@angular/build` (application, dev-server, unit-test).
+- Templates et styles dans des fichiers `.component.html` / `.component.scss` distincts (templateUrl/styleUrl).
+- Listes paginées : utiliser `app-pagination` et passer `page` + filtres au serveur ; réponses `{count, next, previous, results}`.
 - Temps réel : utiliser `websocket.service.ts` pour `/ws/` ; préserver le proxy Upgrade dans `nginx.conf`.
-- Pas de tests unitaires configurés pour l'instant : valider avec `npm run build`.
+- Specs unitaires sur les services (`*.spec.ts`) ; valider avec `npm test` et `npm run build`.
 - Les modèles TypeScript des API sont dans `src/app/models/api.models.ts` : les aligner avec les serializers DRF.

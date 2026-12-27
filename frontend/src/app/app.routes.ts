@@ -1,21 +1,37 @@
-import { Routes } from '@angular/router';
-import { authGuard } from './guards/auth.guard';
-import { LoginComponent } from './pages/login/login.component';
-import { DashboardComponent } from './pages/dashboard/dashboard.component';
-import { DevicesComponent } from './pages/devices/devices.component';
-import { ConfigletsComponent } from './pages/configlets/configlets.component';
-import { TasksComponent } from './pages/tasks/tasks.component';
-import { ChangeControlsComponent } from './pages/change-controls/change-controls.component';
-import { ChangeControlDetailComponent } from './pages/change-controls/change-control-detail.component';
+import { Routes } from "@angular/router";
+import { authGuard } from "./guards/auth.guard";
+import { LoginComponent } from "./pages/login/login.component";
+import { DashboardComponent } from "./pages/dashboard/dashboard.component";
+import { DevicesComponent } from "./pages/devices/devices.component";
+import { ConfigletsComponent } from "./pages/configlets/configlets.component";
+import { TasksComponent } from "./pages/tasks/tasks.component";
+import { ChangeControlsComponent } from "./pages/change-controls/change-controls.component";
+import { ChangeControlDetailComponent } from "./pages/change-controls/change-control-detail.component";
 
 export const routes: Routes = [
-  { path: 'login', component: LoginComponent },
-  { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
-  { path: 'dashboard', component: DashboardComponent, canActivate: [authGuard] },
-  { path: 'devices', component: DevicesComponent, canActivate: [authGuard] },
-  { path: 'configlets', component: ConfigletsComponent, canActivate: [authGuard] },
-  { path: 'tasks', component: TasksComponent, canActivate: [authGuard] },
-  { path: 'change-controls', component: ChangeControlsComponent, canActivate: [authGuard] },
-  { path: 'change-controls/:id', component: ChangeControlDetailComponent, canActivate: [authGuard] },
-  { path: '**', redirectTo: 'dashboard' },
+  { path: "login", component: LoginComponent },
+  { path: "", pathMatch: "full", redirectTo: "dashboard" },
+  {
+    path: "dashboard",
+    component: DashboardComponent,
+    canActivate: [authGuard],
+  },
+  { path: "devices", component: DevicesComponent, canActivate: [authGuard] },
+  {
+    path: "configlets",
+    component: ConfigletsComponent,
+    canActivate: [authGuard],
+  },
+  { path: "tasks", component: TasksComponent, canActivate: [authGuard] },
+  {
+    path: "change-controls",
+    component: ChangeControlsComponent,
+    canActivate: [authGuard],
+  },
+  {
+    path: "change-controls/:id",
+    component: ChangeControlDetailComponent,
+    canActivate: [authGuard],
+  },
+  { path: "**", redirectTo: "dashboard" },
 ];
