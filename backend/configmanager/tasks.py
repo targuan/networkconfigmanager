@@ -4,6 +4,7 @@ from celery import shared_task
 from django.utils import timezone
 
 from .drivers.factory import get_driver
+from .metrics import TASKS_COMPLETED, TASKS_FAILED, TASKS_STARTED
 from .models import ChangeControl, Device, Task, User
 from .services.change_control_service import execute_change_control
 from .services.task_service import refresh_task_diff, update_device_sync_status
@@ -18,7 +19,12 @@ def execute_change_control_task(self, change_control_id: int, user_id: int | Non
     user = User.objects.filter(pk=user_id).first() if user_id is not None else cc.executed_by
 
     logger.info("Starting Celery execution for ChangeControl #%s (task_id=%s)", cc.id, self.request.id)
+    TASKS_STARTED.labels(task_type="change_control").inc()
     cc = execute_change_control(cc, user, already_started=True)
+    if cc.status == ChangeControl.Status.COMPLETED:
+        TASKS_COMPLETED.labels(task_type="change_control").inc()
+    else:
+        TASKS_FAILED.labels(task_type="change_control").inc()
     return {
         "change_control_id": cc.id,
         "status": cc.status,
@@ -31,8 +37,10 @@ def sync_device_running_config_task(self, device_id: int) -> dict:
     """Fetch the running-config of a device asynchronously and refresh compliance status."""
     device = Device.objects.get(pk=device_id)
     driver = get_driver(device)
+    TASKS_STARTED.labels(task_type="sync_running_config").inc()
     res = driver.get_running_config()
     if not res.success:
+        TASKS_FAILED.labels(task_type="sync_running_config").inc()
         device.status = Device.SyncStatus.UNREACHABLE
         device.save(update_fields=["status", "updated_at"])
         return {
@@ -42,6 +50,8 @@ def sync_device_running_config_task(self, device_id: int) -> dict:
             "error": res.error,
             "log": res.log,
         }
+
+    TASKS_COMPLETED.labels(task_type="sync_running_config").inc()
 
     device.running_config = res.running_config
     device.last_sync_at = timezone.now()
@@ -61,7 +71,12 @@ def sync_device_running_config_task(self, device_id: int) -> dict:
 def refresh_task_diff_task(self, task_id: int) -> dict:
     """Fetch running-config and recompute unified diff for a pending/draft task."""
     task = Task.objects.select_related("device").get(pk=task_id)
+    TASKS_STARTED.labels(task_type="refresh_diff").inc()
     task, ok, message = refresh_task_diff(task)
+    if ok:
+        TASKS_COMPLETED.labels(task_type="refresh_diff").inc()
+    else:
+        TASKS_FAILED.labels(task_type="refresh_diff").inc()
     return {
         "task_id": task.id,
         "success": ok,

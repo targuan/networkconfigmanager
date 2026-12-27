@@ -8,6 +8,7 @@ resources:
   - nfs.yaml
   - postgresql.yaml
   - redis.yaml
+  - migration-job.yaml
   - backend.yaml
   - celery-worker.yaml
   - frontend.yaml
