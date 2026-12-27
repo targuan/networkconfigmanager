@@ -74,7 +74,9 @@ services:
       ALLOW_ADMIN_SELF_APPROVAL: ${ALLOW_ADMIN_SELF_APPROVAL:-true}
 
   frontend:
-    build: ./frontend
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
     restart: unless-stopped
     depends_on:
       - backend
