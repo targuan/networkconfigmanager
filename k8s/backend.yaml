@@ -34,6 +34,11 @@ spec:
                 name: ncm-config
             - secretRef:
                 name: ncm-secrets
+          env:
+            # Migrations are run by the db-migrate Job (k8s/migration-job.yaml),
+            # not at pod startup, so the backend can be scaled safely.
+            - name: RUN_MIGRATIONS
+              value: "false"
           readinessProbe:
             httpGet:
               path: /admin/login/

@@ -1,0 +1,33 @@
+# Job Kubernetes pour les migrations de base de données.
+# Lance migrate + collectstatic avec l'image backend, puis se termine.
+# Déployer ce Job AVANT de démarrer/ scaler les pods backend
+# (les deployments backend et celery-worker ont RUN_MIGRATIONS=false).
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: db-migrate
+spec:
+  backoffLimit: 3
+  ttlSecondsAfterFinished: 3600
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: migrate
+          image: ghcr.io/targuan/networkconfigmanager-backend:latest
+          command:
+            - python
+            - manage.py
+            - migrate
+            - --noinput
+          envFrom:
+            - configMapRef:
+                name: ncm-config
+            - secretRef:
+                name: ncm-secrets
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 512Mi
