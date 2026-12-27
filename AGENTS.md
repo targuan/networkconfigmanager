@@ -1,0 +1,95 @@
+# AGENTS.md — Instructions pour agents de coding
+
+Ce fichier guide les agents de coding (Vibe, Copilot, etc.) qui contribuent à **NetCVP — Network Config Manager**.
+
+NetCVP est une réplique inspirée d'Arista CloudVision pour gérer la configuration d'équipements réseau **Arista EOS**, **Cisco IOS** et **Cisco IOS XE** : inventaire, configlets versionnés, génération de tâches/diffs, change controls avec approbation RBAC, et temps réel via WebSockets.
+
+## Structure du dépôt
+
+```
+backend/                  Application Django 6.0 (API REST, admin, ASGI/Daphne, Celery)
+  configmanager/          Module métier principal (modèles, vues, services, drivers, consumers)
+  ncm_project/            Configuration projet (settings, urls, asgi, celery)
+frontend/                 Application Angular 21 + VMware Clarity
+  src/app/                Composants, services et modèles TypeScript
+  nginx.conf              Sert le frontend, proxifie /api/, /admin/, /ws/ vers backend
+k8s/                      Manifestes de déploiement Kubernetes (PostgreSQL sur NFS)
+.github/workflows/        CI : build et publication des images Docker sur GHCR
+docs/                     Architecture et ADR (docs/adr/)
+.agents/skills/           Skills pour agents de coding
+.github/agents/           Définitions d'agents personnalisés
+```
+
+## Stack technique
+
+- **Backend** : Python 3.12, Django 6.0, Django REST Framework 3.17, SimpleJWT, Celery 5, Django Channels 4 + Daphne (ASGI/WebSockets), Redis 7, PostgreSQL 16, Netmiko, Requests
+- **Frontend** : Angular 21, VMware Clarity (`@clr/angular` 18.6), RxJS, WebSockets natifs
+- **DevOps** : Docker Compose, images Docker publiées sur GHCR, Kubernetes (PostgreSQL sur NFS)
+
+## Commandes essentielles
+
+### Backend
+
+```bash
+cd backend
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+
+# Mode SQLite pour le développement local et les tests (pas de PostgreSQL requis)
+export DJANGO_USE_SQLITE=1
+
+python manage.py migrate
+python manage.py seed_demo        # comptes de démo (operateur/approbateur/admin)
+python manage.py runserver
+
+# Tests (12 tests de workflow de bout en bout dans configmanager/tests.py)
+python manage.py test configmanager -v 2
+```
+
+### Frontend
+
+```bash
+cd frontend
+npm install
+npm start          # ng serve avec proxy /api -> http://localhost:8000
+npm run build      # build de production
+```
+
+### Docker Compose (stack complète)
+
+```bash
+cp .env.example .env
+docker compose up --build
+```
+
+### Kubernetes
+
+```bash
+# Adapter d'abord k8s/secret.yaml, k8s/nfs.yaml et le domaine dans k8s/ingress.yaml
+kubectl apply -k k8s/
+```
+
+## Conventions de contribution
+
+- **Aucun linter ni formateur n'est configuré** (pas de Ruff, ESLint ou Prettier) : suivre le style du code existant.
+- Les tests backend utilisent Django `TestCase` + DRF `APIClient`, avec `CELERY_TASK_ALWAYS_EAGER=True` et une channel layer en mémoire (`override_settings`). Suivre ce pattern pour tout nouveau test.
+- Écrire les commits et les PR en français si le dépôt l'exige ; des messages de commit courts et descriptifs sont attendus.
+- Tout changement de modèle Django exige une migration (`python manage.py makemigrations`).
+- Ouvrir une PR avec une description claire (Summary / Verification) et faire passer le CI avant de demander la revue.
+
+## Points d'attention métier
+
+- **RBAC strict** : `OPERATOR`, `APPROVER`, `ADMIN`. Un approbateur ne peut pas approuver son propre change control. Ne pas affaiblir ces permissions.
+- **Change Controls** : l'exécution est impossible tant que le change control n'est pas approuvé ; un rejet exige un commentaire.
+- **Mode simulateur** : les équipements en mode `SIMULATED` ne touchent aucun équipement réel. La ligne `__SIMULATE_ERROR__` dans un configlet simule une erreur d'exécution.
+- **Migrations au démarrage** : le entrypoint du backend lance `migrate` et `collectstatic` sauf si `RUN_MIGRATIONS=false` (worker Celery). En production, `AUTO_SEED_DEMO=false`.
+- **Fichiers statiques Django** (admin) : collectés au build de l'image frontend et servis par nginx via `/static/` (alias). Ne pas les proxifier vers le backend.
+- **WebSockets** : le frontend nginx proxifie `/ws/` vers le backend Daphne avec support Upgrade ; toute modification de ce chemin doit préserver la gestion des upgrades.
+- **Secrets** : ne jamais committer de vraies valeurs de secrets (mots de passe, clés Django). Utiliser les templates de `k8s/secret.yaml` ou un gestionnaire de secrets.
+
+## Ressources
+
+- [docs/architecture.md](docs/architecture.md) — description détaillée de l'architecture
+- [docs/adr/](docs/adr/) — decisions d'architecture (ADR)
+- [CONTRIBUTING.md](CONTRIBUTING.md) — processus de contribution
+- Skills disponibles dans [.agents/skills/](.agents/skills/) et agents personnalisés dans [.github/agents/](.github/agents/)
