@@ -1,0 +1,164 @@
+<div class="page-header">
+  <div>
+    <h1>Configlets</h1>
+    <p class="subtitle">Blocs de configuration réutilisables — toute mise à jour génère automatiquement une tâche sur les équipements associés</p>
+  </div>
+  <div class="page-actions">
+    @if (canEdit) {
+      <button class="btn btn-primary btn-sm" (click)="startCreate()">
+        <cds-icon shape="plus"></cds-icon> Nouveau configlet
+      </button>
+    }
+  </div>
+</div>
+
+<div class="configlet-layout">
+  <!-- Left List -->
+  <div class="configlet-list-panel">
+    <div style="padding:0.65rem;border-bottom:1px solid #e2e8f0;background:#f8fafc;">
+      <input
+        type="text"
+        class="clr-input w-full"
+        style="background:#fff;border:1px solid #cbd5e1;border-radius:3px;padding:0.25rem 0.55rem;"
+        placeholder="Filtrer les configlets..."
+        [(ngModel)]="search"
+      />
+    </div>
+    @if (filteredConfiglets.length === 0) {
+      <div style="padding:1.25rem;" class="muted small">Aucun configlet trouvé.</div>
+    } @else {
+      @for (c of filteredConfiglets; track c.id) {
+        <div
+          class="configlet-list-item"
+          [class.selected]="selected?.id === c.id && !creatingNew"
+          (click)="selectConfiglet(c)"
+        >
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;">
+            <strong style="font-size:0.82rem;color:#0f172a;">{{ c.name }}</strong>
+            <span class="muted small">v{{ c.version }}</span>
+          </div>
+          <div class="flex-row mt-1" style="gap:0.4rem;">
+            <span class="platform-chip" [ngClass]="'platform-' + c.platform">{{ c.platform_display }}</span>
+            <span class="muted small">{{ c.device_count }} éq.</span>
+          </div>
+        </div>
+      }
+    }
+  </div>
+
+  <!-- Right Editor -->
+  <div class="configlet-editor-panel">
+    @if (!selected && !creatingNew) {
+      <div class="empty-state" style="border:none;">
+        Sélectionnez un configlet à gauche ou créez-en un nouveau.
+      </div>
+    } @else {
+      <div class="flex-row" style="justify-content:space-between;margin-bottom:0.75rem;">
+        <div>
+          <h2 style="margin:0;font-size:1.1rem;font-weight:600;">
+            {{ creatingNew ? 'Créer un configlet' : selected?.name }}
+            @if (!creatingNew && selected) {
+              <span class="label label-info" style="margin-left:0.4rem;">v{{ selected.version }}</span>
+            }
+          </h2>
+        </div>
+        @if (!creatingNew && selected && canEdit) {
+          <button class="btn btn-sm btn-danger-outline" (click)="deleteSelected()">
+            <cds-icon shape="trash"></cds-icon> Supprimer
+          </button>
+        }
+      </div>
+
+      <clr-tabs>
+        <clr-tab>
+          <button clrTabLink>Éditeur</button>
+          <clr-tab-content *clrIfActive>
+            <div class="clr-row mt-2">
+              <div class="clr-col-md-6 clr-col-12">
+                <label class="clr-control-label">Nom du configlet *</label>
+                <input class="clr-input w-full" [(ngModel)]="form.name" [disabled]="!canEdit" placeholder="EOS-Leaf-VLANs" />
+              </div>
+              <div class="clr-col-md-6 clr-col-12">
+                <label class="clr-control-label">Plateforme cible</label>
+                <select class="clr-select w-full" [(ngModel)]="form.platform" [disabled]="!canEdit">
+                  <option value="eos">Arista EOS</option>
+                  <option value="iosxe">Cisco IOS XE</option>
+                  <option value="ios">Cisco IOS</option>
+                  <option value="any">Multi-plateforme</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="mt-2">
+              <label class="clr-control-label">Description</label>
+              <input class="clr-input w-full" [(ngModel)]="form.description" [disabled]="!canEdit" placeholder="Rôle de ce configlet..." />
+            </div>
+
+            @if (!creatingNew && selected && selected.assigned_devices.length > 0) {
+              <div class="mt-2">
+                <span class="small muted">Équipements associés (recevront une nouvelle tâche à l'enregistrement) :</span>
+                <div class="flex-row mt-1">
+                  @for (d of selected.assigned_devices; track d.id) {
+                    <span class="label" [ngClass]="d.status === 'in_sync' ? 'label-success' : 'label-warning'" style="margin:0;">
+                      {{ d.hostname }}
+                    </span>
+                  }
+                </div>
+              </div>
+            }
+
+            <div class="mt-2">
+              <label class="clr-control-label">Contenu CLI</label>
+              <textarea
+                class="mono-editor"
+                rows="16"
+                [(ngModel)]="form.content"
+                [readonly]="!canEdit"
+                placeholder="! Saisissez les commandes CLI..."
+              ></textarea>
+            </div>
+
+            @if (canEdit) {
+              <div class="clr-row mt-2" style="align-items:flex-end;">
+                <div class="clr-col-md-8 clr-col-12">
+                  <label class="clr-control-label">Note de révision (optionnelle)</label>
+                  <input class="clr-input w-full" [(ngModel)]="form.comment" placeholder="Ex: Ajout VLAN 250 et serveur NTP secondaire" />
+                </div>
+                <div class="clr-col-md-4 clr-col-12" style="text-align:right;margin-top:0.5rem;">
+                  <button class="btn btn-primary" (click)="save()" [disabled]="saving">
+                    {{ saving ? 'Sauvegarde...' : (creatingNew ? 'Créer le configlet' : 'Enregistrer & générer tâches') }}
+                  </button>
+                </div>
+              </div>
+            }
+          </clr-tab-content>
+        </clr-tab>
+
+        @if (!creatingNew && selected) {
+          <clr-tab>
+            <button clrTabLink (click)="loadRevisions(selected.id)">Historique des révisions</button>
+            <clr-tab-content *clrIfActive>
+              @if (revisions.length === 0) {
+                <div class="muted small mt-2">Aucune révision enregistrée.</div>
+              } @else {
+                <div class="mt-2">
+                  @for (rev of revisions; track rev.id) {
+                    <div class="card mb-2">
+                      <div class="card-header" style="display:flex;justify-content:space-between;align-items:center;">
+                        <span><strong>v{{ rev.version }}</strong> — {{ rev.comment || 'Mise à jour' }}</span>
+                        <span class="muted small">{{ rev.author_username || 'system' }} · {{ rev.created_at | date:'dd/MM/yyyy HH:mm' }}</span>
+                      </div>
+                      <div class="card-block" style="padding:0;">
+                        <pre class="mono-log" style="border-radius:0;">{{ rev.content }}</pre>
+                      </div>
+                    </div>
+                  }
+                </div>
+              }
+            </clr-tab-content>
+          </clr-tab>
+        }
+      </clr-tabs>
+    }
+  </div>
+</div>

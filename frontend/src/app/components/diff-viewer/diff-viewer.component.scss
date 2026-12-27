@@ -1,0 +1,96 @@
+.diff-box {
+  border: 1px solid #d2dce3;
+  border-radius: 4px;
+  background: #fff;
+  overflow: hidden;
+}
+.diff-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  padding: 0.5rem 0.75rem;
+  background: #f1f5f9;
+  border-bottom: 1px solid #d2dce3;
+}
+.diff-title {
+  font-weight: 600;
+  font-size: 0.78rem;
+  color: #1e293b;
+}
+.diff-scroll {
+  max-height: 440px;
+  overflow: auto;
+}
+.diff-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--ncm-mono);
+  font-size: 0.72rem;
+  line-height: 1.45;
+  table-layout: fixed;
+}
+.diff-table thead th {
+  position: sticky;
+  top: 0;
+  background: #e2e8f0;
+  color: #334155;
+  text-align: left;
+  padding: 0.35rem 0.5rem;
+  border-bottom: 1px solid #cbd5e1;
+  font-weight: 600;
+  z-index: 1;
+}
+.diff-table th.num-col,
+.diff-table td.num-col {
+  width: 44px;
+  text-align: right;
+  padding: 0.1rem 0.4rem;
+  color: #64748b;
+  background: #f8fafc;
+  user-select: none;
+  border-right: 1px solid #e2e8f0;
+  vertical-align: top;
+}
+.diff-table td.code-col {
+  width: calc(50% - 44px);
+  padding: 0.1rem 0.5rem;
+  border-right: 1px solid #e2e8f0;
+  vertical-align: top;
+  overflow-x: hidden;
+}
+.diff-table td.code-col pre {
+  margin: 0;
+  font-family: inherit;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.cell-del { background: #fdecec !important; color: #7f1d1d !important; }
+.num-del { background: #f9d1d1 !important; color: #7f1d1d !important; }
+.cell-add { background: #e6f6ec !important; color: #14532d !important; }
+.num-add { background: #cdebd8 !important; color: #14532d !important; }
+.unified-pane {
+  font-family: var(--ncm-mono);
+  font-size: 0.72rem;
+  line-height: 1.45;
+}
+.unified-line {
+  padding: 0.08rem 0.75rem;
+}
+.unified-line pre {
+  margin: 0;
+  font-family: inherit;
+  white-space: pre-wrap;
+}
+.u-add { background: #e6f6ec; color: #14532d; }
+.u-del { background: #fdecec; color: #7f1d1d; }
+.u-hunk { background: #e0f2fe; color: #0369a1; font-weight: 600; }
+.u-meta { background: #f1f5f9; color: #475569; font-weight: 600; }
+.diff-empty {
+  padding: 1.25rem;
+  text-align: center;
+  color: #166534;
+  background: #f0fdf4;
+  font-size: 0.78rem;
+}
