@@ -1,6 +1,6 @@
 ---
 name: frontend-angular
-description: Guide pour développer sur le frontend Angular 21 + VMware Clarity de NetCVP
+description: Guide pour développer sur le frontend Angular 21 + VMware Clarity de NetCM
 ---
 
 # Frontend Angular

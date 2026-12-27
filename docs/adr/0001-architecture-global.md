@@ -5,7 +5,7 @@
 
 ## Contexte
 
-NetCVP doit gérer la configuration d'équipements réseau Arista EOS, Cisco IOS et Cisco IOS XE de manière centralisée, inspirée d'Arista CloudVision : inventaire, configlets versionnés, génération de tâches, diffs et workflow d'approbation.
+NetCM doit gérer la configuration d'équipements réseau Arista EOS, Cisco IOS et Cisco IOS XE de manière centralisée, inspirée d'Arista CloudVision : inventaire, configlets versionnés, génération de tâches, diffs et workflow d'approbation.
 
 ## Décision
 

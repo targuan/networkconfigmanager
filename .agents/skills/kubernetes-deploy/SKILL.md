@@ -1,6 +1,6 @@
 ---
 name: kubernetes-deploy
-description: Guide pour déployer NetCVP sur Kubernetes (manifestes k8s/, PostgreSQL sur NFS)
+description: Guide pour déployer NetCM sur Kubernetes (manifestes k8s/, PostgreSQL sur NFS)
 ---
 
 # Déploiement Kubernetes

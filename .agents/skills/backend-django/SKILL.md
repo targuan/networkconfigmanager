@@ -1,6 +1,6 @@
 ---
 name: backend-django
-description: Guide pour développer sur le backend Django 6.0 (API REST, admin, ASGI/Daphne, Celery, Channels) de NetCVP
+description: Guide pour développer sur le backend Django 6.0 (API REST, admin, ASGI/Daphne, Celery, Channels) de NetCM
 ---
 
 # Backend Django

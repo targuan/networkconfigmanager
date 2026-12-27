@@ -1,6 +1,6 @@
 # Contributing — Guide de contribution
 
-Merci de contribuer à NetCVP ! Ce document décrit le processus de contribution.
+Merci de contribuer à NetCM ! Ce document décrit le processus de contribution.
 
 ## Prérequis
 
