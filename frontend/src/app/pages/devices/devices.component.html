@@ -7,9 +7,6 @@
     </p>
   </div>
   <div class="page-actions">
-    <button class="btn btn-outline btn-sm" (click)="load()">
-      <cds-icon shape="refresh"></cds-icon> Actualiser
-    </button>
     @if (canEdit) {
       <button class="btn btn-primary btn-sm" (click)="openCreateModal()">
         <cds-icon shape="plus"></cds-icon> Ajouter un équipement
@@ -22,13 +19,7 @@
   <input
     type="text"
     class="clr-input"
-    style="
-      max-width: 260px;
-      background: #fff;
-      border: 1px solid #cbd5e1;
-      border-radius: 3px;
-      padding: 0.3rem 0.6rem;
-    "
+    style="max-width: 260px"
     placeholder="Rechercher hostname, IP, site, configlet..."
     [(ngModel)]="search"
     (ngModelChange)="applyFilters()"
@@ -37,12 +28,6 @@
     class="clr-select"
     [(ngModel)]="filterPlatform"
     (ngModelChange)="applyFilters()"
-    style="
-      background: #fff;
-      border: 1px solid #cbd5e1;
-      border-radius: 3px;
-      padding: 0.3rem 0.6rem;
-    "
   >
     <option value="">Toutes plateformes</option>
     <option value="eos">Arista EOS</option>
@@ -53,12 +38,6 @@
     class="clr-select"
     [(ngModel)]="filterStatus"
     (ngModelChange)="applyFilters()"
-    style="
-      background: #fff;
-      border: 1px solid #cbd5e1;
-      border-radius: 3px;
-      padding: 0.3rem 0.6rem;
-    "
   >
     <option value="">Tous statuts</option>
     <option value="in_sync">Conforme</option>
@@ -81,9 +60,7 @@
     <clr-dg-cell>
       <strong>{{ d.hostname }}</strong>
       @if (d.site) {
-        <div class="muted small">
-          {{ d.site }} {{ d.model ? "· " + d.model : "" }}
-        </div>
+        <div class="muted small">{{ d.site }}</div>
       }
     </clr-dg-cell>
     <clr-dg-cell
@@ -93,9 +70,6 @@
       <span class="platform-chip" [ngClass]="'platform-' + d.platform">{{
         d.platform_display
       }}</span>
-      @if (d.os_version) {
-        <div class="muted small">{{ d.os_version }}</div>
-      }
     </clr-dg-cell>
     <clr-dg-cell>
       <span
@@ -127,50 +101,11 @@
       >
         {{ d.status_display }}
       </span>
-      @if (d.pending_tasks_count > 0) {
-        <div class="small" style="color: #0072a3; margin-top: 0.15rem">
-          {{ d.pending_tasks_count }} tâche(s) active(s)
-        </div>
-      }
     </clr-dg-cell>
     <clr-dg-cell>
-      <div class="flex-row" style="gap: 0.25rem">
-        @if (canEdit) {
-          <button class="btn btn-sm btn-primary" (click)="openAssignModal(d)">
-            Configlet
-          </button>
-        }
-        <button class="btn btn-sm btn-outline" (click)="openDiffModal(d)">
-          Diff
-        </button>
-        <clr-dropdown>
-          <button type="button" class="btn btn-sm btn-link" clrDropdownTrigger>
-            Plus
-          </button>
-          <clr-dropdown-menu *clrIfOpen clrPosition="bottom-right">
-            <button type="button" clrDropdownItem (click)="testConnection(d)">
-              Tester connexion
-            </button>
-            @if (canEdit) {
-              <button type="button" clrDropdownItem (click)="syncRunning(d)">
-                Synchroniser running-config
-              </button>
-              <button type="button" clrDropdownItem (click)="openEditModal(d)">
-                Modifier
-              </button>
-              <div class="dropdown-divider"></div>
-              <button
-                type="button"
-                clrDropdownItem
-                (click)="deleteDevice(d)"
-                style="color: #991b1b"
-              >
-                Supprimer
-              </button>
-            }
-          </clr-dropdown-menu>
-        </clr-dropdown>
-      </div>
+      <button class="btn btn-sm btn-primary" (click)="openDetail(d)">
+        Ouvrir
+      </button>
     </clr-dg-cell>
   </clr-dg-row>
 
@@ -185,30 +120,28 @@
   (pageChange)="onPageChange($event)"
 ></app-pagination>
 
-<!-- Create / Edit Device Modal -->
-<clr-modal [(clrModalOpen)]="deviceModalOpen" [clrModalSize]="'lg'">
-  <h3 class="modal-title">
-    {{
-      editingDevice ? "Modifier " + editingDevice.hostname : "Nouvel équipement"
-    }}
-  </h3>
+<!-- Create Device Modal -->
+<clr-modal [(clrModalOpen)]="createModalOpen" [clrModalSize]="'lg'">
+  <h3 class="modal-title">Nouvel équipement</h3>
   <div class="modal-body">
     <div class="clr-row">
       <div class="clr-col-6">
-        <label class="clr-control-label" for="field-5">Hostname *</label>
+        <label class="clr-control-label" for="create-hostname"
+          >Hostname *</label
+        >
         <input
-          id="field-5"
+          id="create-hostname"
           class="clr-input w-full"
           [(ngModel)]="form.hostname"
           placeholder="PAR-DC1-LEAF02"
         />
       </div>
       <div class="clr-col-6">
-        <label class="clr-control-label" for="field-6"
+        <label class="clr-control-label" for="create-ip"
           >Adresse IP de management *</label
         >
         <input
-          id="field-6"
+          id="create-ip"
           class="clr-input w-full"
           [(ngModel)]="form.management_ip"
           placeholder="10.255.1.12"
@@ -218,9 +151,11 @@
 
     <div class="clr-row mt-2">
       <div class="clr-col-4">
-        <label class="clr-control-label" for="field-7">Plateforme *</label>
+        <label class="clr-control-label" for="create-platform"
+          >Plateforme *</label
+        >
         <select
-          id="field-7"
+          id="create-platform"
           class="clr-select w-full"
           [(ngModel)]="form.platform"
         >
@@ -230,18 +165,18 @@
         </select>
       </div>
       <div class="clr-col-4">
-        <label class="clr-control-label" for="field-8">Modèle</label>
+        <label class="clr-control-label" for="create-model">Modèle</label>
         <input
-          id="field-8"
+          id="create-model"
           class="clr-input w-full"
           [(ngModel)]="form.model"
           placeholder="DCS-7050SX3 / C9300"
         />
       </div>
       <div class="clr-col-4">
-        <label class="clr-control-label" for="field-9">Version OS</label>
+        <label class="clr-control-label" for="create-os">Version OS</label>
         <input
-          id="field-9"
+          id="create-os"
           class="clr-input w-full"
           [(ngModel)]="form.os_version"
           placeholder="4.32.1F / 17.12.3a"
@@ -251,22 +186,22 @@
 
     <div class="clr-row mt-2">
       <div class="clr-col-4">
-        <label class="clr-control-label" for="field-10"
+        <label class="clr-control-label" for="create-site"
           >Site / Localisation</label
         >
         <input
-          id="field-10"
+          id="create-site"
           class="clr-input w-full"
           [(ngModel)]="form.site"
           placeholder="Paris DC1"
         />
       </div>
       <div class="clr-col-4">
-        <label class="clr-control-label" for="field-11"
+        <label class="clr-control-label" for="create-mode"
           >Mode de connexion</label
         >
         <select
-          id="field-11"
+          id="create-mode"
           class="clr-select w-full"
           [(ngModel)]="form.connection_mode"
           (ngModelChange)="onModeChange($event)"
@@ -276,9 +211,11 @@
         </select>
       </div>
       <div class="clr-col-4">
-        <label class="clr-control-label" for="field-12">Transport</label>
+        <label class="clr-control-label" for="create-transport"
+          >Transport</label
+        >
         <select
-          id="field-12"
+          id="create-transport"
           class="clr-select w-full"
           [(ngModel)]="form.transport"
         >
@@ -297,36 +234,44 @@
     @if (form.connection_mode === "real") {
       <div class="clr-row mt-2">
         <div class="clr-col-3">
-          <label class="clr-control-label" for="field-13">Port SSH</label>
+          <label class="clr-control-label" for="create-ssh-port"
+            >Port SSH</label
+          >
           <input
-            id="field-13"
+            id="create-ssh-port"
             class="clr-input w-full"
             type="number"
             [(ngModel)]="form.ssh_port"
           />
         </div>
         <div class="clr-col-3">
-          <label class="clr-control-label" for="field-14">Port API</label>
+          <label class="clr-control-label" for="create-api-port"
+            >Port API</label
+          >
           <input
-            id="field-14"
+            id="create-api-port"
             class="clr-input w-full"
             type="number"
             [(ngModel)]="form.api_port"
           />
         </div>
         <div class="clr-col-3">
-          <label class="clr-control-label" for="field-15">Utilisateur</label>
+          <label class="clr-control-label" for="create-username"
+            >Utilisateur</label
+          >
           <input
-            id="field-15"
+            id="create-username"
             class="clr-input w-full"
             [(ngModel)]="form.username"
             placeholder="netops"
           />
         </div>
         <div class="clr-col-3">
-          <label class="clr-control-label" for="field-16">Mot de passe</label>
+          <label class="clr-control-label" for="create-password"
+            >Mot de passe</label
+          >
           <input
-            id="field-16"
+            id="create-password"
             class="clr-input w-full"
             type="password"
             [(ngModel)]="form.password"
@@ -336,10 +281,11 @@
       </div>
     } @else {
       <div class="mt-2">
-        <label class="clr-control-label" for="field-17"
+        <label class="clr-control-label" for="create-running-config"
           >Running-config initiale (simulateur)</label
         >
         <textarea
+          id="create-running-config"
           class="mono-editor"
           rows="7"
           [(ngModel)]="form.running_config"
@@ -352,7 +298,7 @@
     <button
       type="button"
       class="btn btn-outline"
-      (click)="deviceModalOpen = false"
+      (click)="createModalOpen = false"
     >
       Annuler
     </button>
@@ -363,129 +309,6 @@
       [disabled]="saving"
     >
       {{ saving ? "Enregistrement..." : "Enregistrer" }}
-    </button>
-  </div>
-</clr-modal>
-
-<!-- Assign Configlet Modal -->
-<clr-modal [(clrModalOpen)]="assignModalOpen" [clrModalSize]="'lg'">
-  <h3 class="modal-title">
-    Associer un configlet — {{ assignTarget?.hostname }}
-  </h3>
-  <div class="modal-body">
-    @if (assignTarget) {
-      <clr-alert clrAlertType="info" [clrAlertClosable]="false">
-        <clr-alert-item>
-          <span class="alert-text">
-            L'association ou la modification du configlet créera automatiquement
-            une <strong>tâche</strong> avec le diff entre la configuration
-            active et le configlet choisi. Elle devra ensuite être ajoutée à un
-            <strong>Change Control</strong> et approuvée.
-          </span>
-        </clr-alert-item>
-      </clr-alert>
-
-      <div class="mt-2">
-        <label class="clr-control-label" for="field-17">
-          Configlet compatible ({{ assignTarget.platform_display }} ou
-          Multi-plateforme)
-        </label>
-        <select
-          id="field-17"
-          class="clr-select w-full"
-          [(ngModel)]="selectedConfigletId"
-        >
-          <option [ngValue]="null">— Aucun (détacher le configlet) —</option>
-          @for (c of compatibleConfiglets; track c.id) {
-            <option [ngValue]="c.id">
-              {{ c.name }} (v{{ c.version }} — {{ c.platform_display }})
-            </option>
-          }
-        </select>
-      </div>
-
-      @if (previewConfiglet) {
-        <div class="mt-2">
-          <div class="small muted mb-1">Aperçu du configlet sélectionné :</div>
-          <pre class="mono-log">{{ previewConfiglet.content }}</pre>
-        </div>
-      }
-    }
-  </div>
-  <div class="modal-footer">
-    <button
-      type="button"
-      class="btn btn-outline"
-      (click)="assignModalOpen = false"
-    >
-      Annuler
-    </button>
-    <button
-      type="button"
-      class="btn btn-primary"
-      (click)="confirmAssign()"
-      [disabled]="saving"
-    >
-      Associer et créer la tâche
-    </button>
-  </div>
-</clr-modal>
-
-<!-- Diff Modal -->
-<clr-modal [(clrModalOpen)]="diffModalOpen" [clrModalSize]="'xl'">
-  <h3 class="modal-title">Diff — {{ diffData?.hostname }}</h3>
-  <div class="modal-body">
-    @if (diffLoading) {
-      <span class="spinner spinner-inline"></span> Calcul du diff...
-    } @else if (diffData) {
-      <app-diff-viewer
-        [title]="
-          'Équipement : ' +
-          diffData.hostname +
-          (diffData.configlet_name ? ' vs ' + diffData.configlet_name : '')
-        "
-        [unifiedDiff]="diffData.diff_unified"
-        [rows]="diffData.diff_rows"
-        [stats]="diffData.diff_stats"
-      ></app-diff-viewer>
-    }
-  </div>
-  <div class="modal-footer">
-    <button
-      type="button"
-      class="btn btn-primary"
-      (click)="diffModalOpen = false"
-    >
-      Fermer
-    </button>
-  </div>
-</clr-modal>
-
-<!-- Connection Test Modal -->
-<clr-modal [(clrModalOpen)]="testModalOpen" [clrModalSize]="'md'">
-  <h3 class="modal-title">Test de connexion</h3>
-  <div class="modal-body">
-    @if (testOutput) {
-      <clr-alert
-        [clrAlertType]="testOutput.success ? 'success' : 'danger'"
-        [clrAlertClosable]="false"
-      >
-        <clr-alert-item
-          ><span class="alert-text">{{
-            testOutput.message
-          }}</span></clr-alert-item
-        >
-      </clr-alert>
-      <pre class="mono-log mt-2">{{ testOutput.log || testOutput.error }}</pre>
-    }
-  </div>
-  <div class="modal-footer">
-    <button
-      type="button"
-      class="btn btn-primary"
-      (click)="testModalOpen = false"
-    >
-      Fermer
     </button>
   </div>
 </clr-modal>

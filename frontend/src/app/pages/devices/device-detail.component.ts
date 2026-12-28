@@ -1,0 +1,241 @@
+import { Component, OnInit, inject } from "@angular/core";
+import { CommonModule } from "@angular/common";
+import { FormsModule } from "@angular/forms";
+import { ActivatedRoute, Router, RouterLink } from "@angular/router";
+import { ClarityModule } from "@clr/angular";
+import { ApiService } from "../../services/api.service";
+import { AuthService } from "../../services/auth.service";
+import { ToastService } from "../../services/toast.service";
+import {
+  Configlet,
+  ConnectionMode,
+  Device,
+  DeviceDiffResponse,
+  Transport,
+} from "../../models/api.models";
+import { DiffViewerComponent } from "../../components/diff-viewer/diff-viewer.component";
+
+@Component({
+  selector: "app-device-detail",
+  standalone: true,
+  imports: [
+    CommonModule,
+    FormsModule,
+    RouterLink,
+    ClarityModule,
+    DiffViewerComponent,
+  ],
+  templateUrl: "./device-detail.component.html",
+})
+export class DeviceDetailComponent implements OnInit {
+  device: Device | null = null;
+  configlets: Configlet[] = [];
+  loading = true;
+  saving = false;
+  deviceId = 0;
+
+  editModalOpen = false;
+  form: Partial<Device> = {};
+
+  assignModalOpen = false;
+  selectedConfigletId: number | null = null;
+
+  diffLoading = false;
+  diffData: DeviceDiffResponse | null = null;
+
+  testLoading = false;
+  testOutput: {
+    success: boolean;
+    message: string;
+    log: string;
+    error?: string;
+  } | null = null;
+
+  private api = inject(ApiService);
+  private auth = inject(AuthService);
+  private toast = inject(ToastService);
+  private route = inject(ActivatedRoute);
+  private router = inject(Router);
+
+  get canEdit(): boolean {
+    return Boolean(this.auth.currentUser?.can_edit_config);
+  }
+
+  get compatibleConfiglets(): Configlet[] {
+    if (!this.device) return [];
+    return this.configlets.filter(
+      (c) => c.platform === "any" || c.platform === this.device?.platform,
+    );
+  }
+
+  get previewConfiglet(): Configlet | undefined {
+    return this.configlets.find((c) => c.id === this.selectedConfigletId);
+  }
+
+  ngOnInit(): void {
+    this.deviceId = Number(this.route.snapshot.paramMap.get("id"));
+    this.load();
+    this.api.getConfiglets().subscribe({
+      next: (res) => (this.configlets = res.results),
+    });
+  }
+
+  load(): void {
+    this.loading = true;
+    this.api.getDevice(this.deviceId).subscribe({
+      next: (d) => {
+        this.device = d;
+        this.loading = false;
+      },
+      error: () => {
+        this.loading = false;
+        this.toast.error("Équipement introuvable.");
+        this.router.navigate(["/devices"]);
+      },
+    });
+    this.loadDiff();
+  }
+
+  loadDiff(): void {
+    this.diffLoading = true;
+    this.api.getDeviceDiff(this.deviceId).subscribe({
+      next: (data) => {
+        this.diffData = data;
+        this.diffLoading = false;
+      },
+      error: () => {
+        this.diffLoading = false;
+        this.toast.error("Impossible de récupérer le diff.");
+      },
+    });
+  }
+
+  openEditModal(): void {
+    if (!this.device) return;
+    const d = this.device;
+    this.form = {
+      hostname: d.hostname,
+      management_ip: d.management_ip,
+      platform: d.platform,
+      model: d.model,
+      os_version: d.os_version,
+      site: d.site,
+      connection_mode: d.connection_mode,
+      transport: d.transport,
+      ssh_port: d.ssh_port,
+      api_port: d.api_port,
+      username: d.username,
+      password: "",
+      running_config: d.running_config,
+    };
+    this.editModalOpen = true;
+  }
+
+  onModeChange(mode: ConnectionMode): void {
+    this.form.transport = mode === "simulated" ? "simulated" : "ssh_netmiko";
+  }
+
+  saveDevice(): void {
+    if (!this.form.hostname || !this.form.management_ip) {
+      this.toast.error("Hostname et IP de management sont requis.");
+      return;
+    }
+    this.saving = true;
+    this.api.updateDevice(this.deviceId, this.form).subscribe({
+      next: () => {
+        this.saving = false;
+        this.editModalOpen = false;
+        this.toast.success("Équipement mis à jour.");
+        this.load();
+      },
+      error: (err) => {
+        this.saving = false;
+        this.toast.error(err?.error?.detail || "Erreur lors de la sauvegarde.");
+      },
+    });
+  }
+
+  openAssignModal(): void {
+    if (!this.device) return;
+    this.selectedConfigletId = this.device.configlet;
+    this.assignModalOpen = true;
+  }
+
+  confirmAssign(): void {
+    this.saving = true;
+    this.api
+      .assignConfiglet(this.deviceId, this.selectedConfigletId)
+      .subscribe({
+        next: (res) => {
+          this.saving = false;
+          this.assignModalOpen = false;
+          this.toast.success(
+            `Configlet associé à ${res.device.hostname}. Tâche #${res.task.id} créée (+${res.task.diff_stats.added} / -${res.task.diff_stats.removed}).`,
+          );
+          this.load();
+        },
+        error: (err) => {
+          this.saving = false;
+          this.toast.error(
+            err?.error?.detail || "Erreur lors de l'association.",
+          );
+        },
+      });
+  }
+
+  testConnection(): void {
+    this.testLoading = true;
+    this.testOutput = null;
+    this.api.testDeviceConnection(this.deviceId).subscribe({
+      next: (res) => {
+        this.testOutput = res;
+        this.testLoading = false;
+      },
+      error: (err) => {
+        this.testOutput = {
+          success: false,
+          message: err?.error?.message || "Échec de connexion",
+          log: err?.error?.log || err?.error?.error || "Erreur inconnue",
+        };
+        this.testLoading = false;
+        this.load();
+      },
+    });
+  }
+
+  syncRunning(): void {
+    this.api.syncDeviceRunningConfig(this.deviceId).subscribe({
+      next: (res) => {
+        this.toast.success(res.message);
+        this.load();
+      },
+      error: (err) =>
+        this.toast.error(err?.error?.message || "Erreur de synchronisation."),
+    });
+  }
+
+  deleteDevice(): void {
+    if (!this.device) return;
+    if (!confirm(`Supprimer l'équipement ${this.device.hostname} ?`)) return;
+    this.api.deleteDevice(this.deviceId).subscribe({
+      next: () => {
+        this.toast.success(`${this.device?.hostname} supprimé.`);
+        this.router.navigate(["/devices"]);
+      },
+      error: () => this.toast.error("Impossible de supprimer cet équipement."),
+    });
+  }
+
+  statusBadgeClass(status: string): string {
+    switch (status) {
+      case "in_sync":
+        return "label-success";
+      case "out_of_sync":
+        return "label-warning";
+      case "unreachable":
+        return "label-danger";
+      default:
+        return "";
+    }
+  }
+}

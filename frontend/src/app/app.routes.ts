@@ -3,7 +3,9 @@ import { authGuard } from "./guards/auth.guard";
 import { LoginComponent } from "./pages/login/login.component";
 import { DashboardComponent } from "./pages/dashboard/dashboard.component";
 import { DevicesComponent } from "./pages/devices/devices.component";
+import { DeviceDetailComponent } from "./pages/devices/device-detail.component";
 import { ConfigletsComponent } from "./pages/configlets/configlets.component";
+import { ConfigletDetailComponent } from "./pages/configlets/configlet-detail.component";
 import { TasksComponent } from "./pages/tasks/tasks.component";
 import { ChangeControlsComponent } from "./pages/change-controls/change-controls.component";
 import { ChangeControlDetailComponent } from "./pages/change-controls/change-control-detail.component";
@@ -18,8 +20,23 @@ export const routes: Routes = [
   },
   { path: "devices", component: DevicesComponent, canActivate: [authGuard] },
   {
+    path: "devices/:id",
+    component: DeviceDetailComponent,
+    canActivate: [authGuard],
+  },
+  {
     path: "configlets",
     component: ConfigletsComponent,
+    canActivate: [authGuard],
+  },
+  {
+    path: "configlets/new",
+    component: ConfigletDetailComponent,
+    canActivate: [authGuard],
+  },
+  {
+    path: "configlets/:id",
+    component: ConfigletDetailComponent,
     canActivate: [authGuard],
   },
   { path: "tasks", component: TasksComponent, canActivate: [authGuard] },
