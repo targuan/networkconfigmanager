@@ -221,9 +221,6 @@ export class DeviceDetailComponent implements OnInit {
           this.toast.success(
             this.translate.instant("deviceDetail.assignedSuccess", {
               hostname: res.device.hostname,
-              taskId: res.task.id,
-              added: res.task.diff_stats.added,
-              removed: res.task.diff_stats.removed,
             }),
           );
           this.load();

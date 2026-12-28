@@ -10,9 +10,11 @@ import { ToastService } from "../../services/toast.service";
 import {
   Configlet,
   ConfigletRevision,
+  ConfigletRevisionDiffResponse,
   TargetPlatform,
 } from "../../models/api.models";
 import { BreadcrumbsComponent } from "../../components/breadcrumbs/breadcrumbs.component";
+import { DiffViewerComponent } from "../../components/diff-viewer/diff-viewer.component";
 
 @Component({
   selector: "app-configlet-detail",
@@ -22,6 +24,7 @@ import { BreadcrumbsComponent } from "../../components/breadcrumbs/breadcrumbs.c
     FormsModule,
     ClarityModule,
     BreadcrumbsComponent,
+    DiffViewerComponent,
     TranslatePipe,
   ],
   templateUrl: "./configlet-detail.component.html",
@@ -42,6 +45,16 @@ export class ConfigletDetailComponent implements OnInit {
     comment: "",
   };
 
+  revisionModalOpen = false;
+  revisionSaving = false;
+  revisionForm = { content: "", comment: "" };
+
+  diffRevision: ConfigletRevision | null = null;
+  diffBase = "running";
+  diffLoading = false;
+  diffResult: ConfigletRevisionDiffResponse | null = null;
+  diffError = "";
+
   private api = inject(ApiService);
   private auth = inject(AuthService);
   private toast = inject(ToastService);
@@ -51,6 +64,10 @@ export class ConfigletDetailComponent implements OnInit {
 
   get canEdit(): boolean {
     return Boolean(this.auth.currentUser()?.can_edit_config);
+  }
+
+  get hasAssociatedDevice(): boolean {
+    return Boolean(this.configlet?.assigned_devices.length);
   }
 
   ngOnInit(): void {
@@ -71,8 +88,8 @@ export class ConfigletDetailComponent implements OnInit {
     }
   }
 
-  load(): void {
-    this.loading = true;
+  load(silent = false): void {
+    if (!silent) this.loading = true;
     this.api.getConfiglet(this.configletId).subscribe({
       next: (c) => {
         this.configlet = c;
@@ -80,7 +97,7 @@ export class ConfigletDetailComponent implements OnInit {
           name: c.name,
           description: c.description,
           platform: c.platform,
-          content: c.content,
+          content: "",
           comment: "",
         };
         this.loading = false;
@@ -126,33 +143,149 @@ export class ConfigletDetailComponent implements OnInit {
         },
       });
     } else if (this.configlet) {
-      this.api.updateConfiglet(this.configlet.id, this.form).subscribe({
-        next: (updated) => {
-          this.saving = false;
-          const count = updated.created_tasks_count || 0;
+      this.api
+        .updateConfiglet(this.configlet.id, {
+          name: this.form.name,
+          description: this.form.description,
+          platform: this.form.platform,
+        })
+        .subscribe({
+          next: (updated) => {
+            this.saving = false;
+            this.toast.success(
+              this.translate.instant("configletDetail.updated", {
+                version: updated.version,
+              }),
+            );
+            this.configlet = updated;
+          },
+          error: (err) => {
+            this.saving = false;
+            this.toast.error(
+              err?.error?.detail ||
+                this.translate.instant("configletDetail.updateError"),
+            );
+          },
+        });
+    }
+  }
+
+  openRevisionModal(): void {
+    this.revisionForm = {
+      content: this.configlet?.intended_content || "",
+      comment: "",
+    };
+    this.revisionModalOpen = true;
+  }
+
+  createRevision(): void {
+    if (!this.revisionForm.content.trim()) {
+      this.toast.error(
+        this.translate.instant("configletDetail.revisionContentRequired"),
+      );
+      return;
+    }
+    this.revisionSaving = true;
+    this.api
+      .createConfigletRevision(this.configletId, this.revisionForm)
+      .subscribe({
+        next: (rev) => {
+          this.revisionSaving = false;
+          this.revisionModalOpen = false;
           this.toast.success(
-            count > 0
-              ? this.translate.instant("configletDetail.updatedWithTasks", {
-                  version: updated.version,
-                  count,
-                })
-              : this.translate.instant("configletDetail.updated", {
-                  version: updated.version,
-                }),
+            this.translate.instant("configletDetail.revisionCreated", {
+              version: rev.version,
+            }),
           );
-          this.configlet = updated;
-          this.form.comment = "";
           this.loadRevisions();
+          this.load(true);
         },
         error: (err) => {
-          this.saving = false;
+          this.revisionSaving = false;
           this.toast.error(
             err?.error?.detail ||
               this.translate.instant("configletDetail.updateError"),
           );
         },
       });
+  }
+
+  promote(rev: ConfigletRevision): void {
+    this.saving = true;
+    this.api.promoteConfigletRevision(this.configletId, rev.id).subscribe({
+      next: (res) => {
+        this.saving = false;
+        const count = res.created_task_ids.length;
+        this.toast.success(
+          this.translate.instant(
+            count > 0
+              ? "configletDetail.promotedWithTasks"
+              : "configletDetail.promoted",
+            { version: rev.version, count },
+          ),
+        );
+        this.configlet = res.configlet;
+        this.loadRevisions();
+      },
+      error: (err) => {
+        this.saving = false;
+        this.toast.error(
+          err?.error?.detail ||
+            this.translate.instant("configletDetail.updateError"),
+        );
+      },
+    });
+  }
+
+  openDiff(rev: ConfigletRevision): void {
+    this.diffRevision = rev;
+    this.diffResult = null;
+    this.diffError = "";
+    if (this.hasAssociatedDevice) {
+      this.diffBase = "running";
+    } else {
+      const other = this.revisions.find((r) => r.id !== rev.id);
+      this.diffBase = other ? String(other.id) : "";
     }
+    this.loadDiff();
+  }
+
+  loadDiff(): void {
+    if (!this.diffRevision || !this.diffBase) return;
+    if (this.diffBase === "running" && !this.hasAssociatedDevice) {
+      this.diffResult = null;
+      this.diffError = this.translate.instant(
+        "configletDetail.noDeviceRunning",
+      );
+      return;
+    }
+    this.diffLoading = true;
+    this.diffError = "";
+    this.api
+      .getConfigletRevisionDiff(
+        this.configletId,
+        this.diffRevision.id,
+        this.diffBase,
+      )
+      .subscribe({
+        next: (res) => {
+          this.diffResult = res;
+          this.diffLoading = false;
+        },
+        error: (err) => {
+          this.diffLoading = false;
+          this.diffResult = null;
+          this.diffError =
+            err?.error?.detail ||
+            this.translate.instant("configletDetail.diffError");
+        },
+      });
+  }
+
+  closeDiff(): void {
+    this.diffRevision = null;
+    this.diffResult = null;
+    this.diffError = "";
   }
 
   deleteConfiglet(): void {

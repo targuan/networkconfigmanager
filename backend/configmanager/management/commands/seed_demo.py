@@ -15,7 +15,7 @@ from configmanager.services.change_control_service import (
     create_change_control,
     submit_change_control,
 )
-from configmanager.services.task_service import assign_configlet_to_device
+from configmanager.services.task_service import assign_configlet_to_device, promote_revision_to_intended
 
 
 class Command(BaseCommand):
@@ -173,36 +173,44 @@ end"""
             description="Reference BGP/ECMP configuration for Arista EOS spines in the PAR-DC1 datacenter.",
             platform=Configlet.TargetPlatform.EOS,
         )
-        ConfigletRevision.objects.create(
+        revision = ConfigletRevision.objects.create(
             configlet=c_eos_spine, version=1, content=eos_spine_cfg, comment="Initial baseline", author=operator
         )
+        c_eos_spine.intended_revision = revision
+        c_eos_spine.save(update_fields=["intended_revision"])
 
         c_eos_leaf = Configlet.objects.create(
             name="EOS-Leaf-DC1-VLANs",
             description="VLANs and L3 uplink template for Arista EOS Leaf switches.",
             platform=Configlet.TargetPlatform.EOS,
         )
-        ConfigletRevision.objects.create(
+        revision = ConfigletRevision.objects.create(
             configlet=c_eos_leaf, version=1, content=eos_leaf_cfg, comment="Initial baseline", author=operator
         )
+        c_eos_leaf.intended_revision = revision
+        c_eos_leaf.save(update_fields=["intended_revision"])
 
         c_iosxe_core = Configlet.objects.create(
             name="IOSXE-Core-Campus",
             description="SSH, NTP, Syslog and VLANs security baseline for Cisco Catalyst 9500 cores (IOS XE).",
             platform=Configlet.TargetPlatform.IOSXE,
         )
-        ConfigletRevision.objects.create(
+        revision = ConfigletRevision.objects.create(
             configlet=c_iosxe_core, version=1, content=iosxe_core_cfg, comment="Initial baseline", author=operator
         )
+        c_iosxe_core.intended_revision = revision
+        c_iosxe_core.save(update_fields=["intended_revision"])
 
         c_ios_access = Configlet.objects.create(
             name="IOS-Access-Edge",
             description="Standard hardening and access VLANs for Cisco IOS 2960X switches.",
             platform=Configlet.TargetPlatform.IOS,
         )
-        ConfigletRevision.objects.create(
+        revision = ConfigletRevision.objects.create(
             configlet=c_ios_access, version=1, content=ios_access_cfg, comment="Initial baseline", author=operator
         )
+        c_ios_access.intended_revision = revision
+        c_ios_access.save(update_fields=["intended_revision"])
 
         # 3. Devices (simulated so full workflow works immediately)
         Device.objects.create(
@@ -301,11 +309,16 @@ end""",
             last_sync_at=timezone.now(),
         )
 
-        # 4. Generate realistic tasks + 1 Change Control awaiting approval
-        t_leaf = assign_configlet_to_device(d_leaf, c_eos_leaf, user=operator)
-        t_iosxe = assign_configlet_to_device(d_iosxe, c_iosxe_core, user=operator)
+        # 4. Assign configlets (linkage only), then promote intended revisions
+        # to generate the push tasks + 1 Change Control awaiting approval
+        assign_configlet_to_device(d_leaf, c_eos_leaf, user=operator)
+        assign_configlet_to_device(d_iosxe, c_iosxe_core, user=operator)
         # Keep MRS-ACC task standalone pending so operator can also practice creating a new CC
         assign_configlet_to_device(d_ios, c_ios_access, user=operator)
+
+        t_leaf = promote_revision_to_intended(c_eos_leaf, c_eos_leaf.intended_revision, user=operator)[0]
+        t_iosxe = promote_revision_to_intended(c_iosxe_core, c_iosxe_core.intended_revision, user=operator)[0]
+        promote_revision_to_intended(c_ios_access, c_ios_access.intended_revision, user=operator)
 
         cc = create_change_control(
             title="Q4 baseline deployment — PAR-DC1 & Lyon",

@@ -20,6 +20,13 @@
         <span class="label label-info" style="margin-left: 0.4rem"
           >v{{ configlet.version }}</span
         >
+        @if (configlet.intended_revision) {
+          <span class="label label-success" style="margin-left: 0.4rem"
+            >{{ "configletDetail.intendedBadge" | translate }} v{{
+              configlet.intended_version
+            }}</span
+          >
+        }
       }
     </h1>
     <p class="subtitle">{{ "configletDetail.subtitle" | translate }}</p>
@@ -110,39 +117,73 @@
           </div>
         }
 
-        <div class="mt-2">
-          <label class="clr-control-label" for="field-21">{{
-            "configletDetail.cliContent" | translate
-          }}</label>
-          <textarea
-            id="field-21"
-            class="mono-editor"
-            rows="16"
-            [(ngModel)]="form.content"
-            [readonly]="!canEdit"
-            [placeholder]="'configletDetail.cliPlaceholder' | translate"
-          ></textarea>
-        </div>
+        @if (creatingNew) {
+          <div class="mt-2">
+            <label class="clr-control-label" for="field-21">{{
+              "configletDetail.cliContent" | translate
+            }}</label>
+            <textarea
+              id="field-21"
+              class="mono-editor"
+              rows="16"
+              [(ngModel)]="form.content"
+              [readonly]="!canEdit"
+              [placeholder]="'configletDetail.cliPlaceholder' | translate"
+            ></textarea>
+          </div>
 
-        @if (canEdit) {
-          <div class="clr-row mt-2" style="align-items: flex-end">
-            <div class="clr-col-md-8 clr-col-12">
-              <label class="clr-control-label" for="revision-note">{{
-                "configletDetail.revisionNote" | translate
-              }}</label>
-              <input
-                id="revision-note"
-                class="clr-input w-full"
-                [(ngModel)]="form.comment"
-                [placeholder]="
-                  'configletDetail.revisionNotePlaceholder' | translate
-                "
-              />
+          @if (canEdit) {
+            <div class="clr-row mt-2" style="align-items: flex-end">
+              <div class="clr-col-md-8 clr-col-12">
+                <label class="clr-control-label" for="revision-note">{{
+                  "configletDetail.revisionNote" | translate
+                }}</label>
+                <input
+                  id="revision-note"
+                  class="clr-input w-full"
+                  [(ngModel)]="form.comment"
+                  [placeholder]="
+                    'configletDetail.revisionNotePlaceholder' | translate
+                  "
+                />
+              </div>
+              <div
+                class="clr-col-md-4 clr-col-12"
+                style="text-align: right; margin-top: 0.5rem"
+              >
+                <button
+                  class="btn btn-primary"
+                  (click)="save()"
+                  [disabled]="saving"
+                >
+                  {{
+                    saving
+                      ? ("common.saving" | translate)
+                      : ("configletDetail.createConfiglet" | translate)
+                  }}
+                </button>
+              </div>
             </div>
-            <div
-              class="clr-col-md-4 clr-col-12"
-              style="text-align: right; margin-top: 0.5rem"
-            >
+          }
+        } @else if (configlet) {
+          <div class="mt-2">
+            <span class="clr-control-label">
+              {{ "configletDetail.intendedConfig" | translate }}
+              @if (configlet.intended_revision) {
+                (v{{ configlet.intended_version }})
+              }
+            </span>
+            @if (configlet.intended_content) {
+              <pre class="mono-log">{{ configlet.intended_content }}</pre>
+            } @else {
+              <div class="muted small">
+                {{ "configletDetail.noIntended" | translate }}
+              </div>
+            }
+          </div>
+
+          @if (canEdit) {
+            <div class="mt-2" style="text-align: right">
               <button
                 class="btn btn-primary"
                 (click)="save()"
@@ -151,13 +192,11 @@
                 {{
                   saving
                     ? ("common.saving" | translate)
-                    : creatingNew
-                      ? ("configletDetail.createConfiglet" | translate)
-                      : ("configletDetail.saveAndGenerate" | translate)
+                    : ("common.save" | translate)
                 }}
               </button>
             </div>
-          </div>
+          }
         }
       </clr-tab-content>
     </clr-tab>
@@ -168,6 +207,98 @@
           {{ "configletDetail.revisionsTab" | translate }}
         </button>
         <clr-tab-content *clrIfActive>
+          <div class="flex-row mb-2">
+            @if (canEdit) {
+              <button
+                class="btn btn-primary btn-sm"
+                (click)="openRevisionModal()"
+              >
+                <cds-icon shape="plus"></cds-icon>
+                {{ "configletDetail.newRevision" | translate }}
+              </button>
+            }
+          </div>
+
+          @if (diffRevision) {
+            <div class="card mb-2">
+              <div
+                class="card-header"
+                style="
+                  display: flex;
+                  justify-content: space-between;
+                  align-items: center;
+                "
+              >
+                <strong>
+                  {{ "configletDetail.diff" | translate }} — v{{
+                    diffRevision.version
+                  }}
+                </strong>
+                <button class="btn btn-sm btn-link" (click)="closeDiff()">
+                  {{ "configletDetail.closeDiff" | translate }}
+                </button>
+              </div>
+              <div class="card-block">
+                <div class="flex-row mb-2" style="align-items: center">
+                  <label class="clr-control-label" for="diff-base">{{
+                    "configletDetail.compareBase" | translate
+                  }}</label>
+                  <select
+                    id="diff-base"
+                    class="clr-select"
+                    [(ngModel)]="diffBase"
+                    (ngModelChange)="loadDiff()"
+                  >
+                    @if (hasAssociatedDevice) {
+                      <option value="running">
+                        {{
+                          "configletDetail.compareRunning"
+                            | translate
+                              : {
+                                  hostname:
+                                    configlet.assigned_devices[0].hostname,
+                                }
+                        }}
+                      </option>
+                    }
+                    @for (rev of revisions; track rev.id) {
+                      @if (rev.id !== diffRevision.id) {
+                        <option [value]="rev.id">
+                          {{
+                            "configletDetail.compareRevision"
+                              | translate
+                                : {
+                                    version: rev.version,
+                                  }
+                          }}
+                        </option>
+                      }
+                    }
+                  </select>
+                </div>
+                @if (diffLoading) {
+                  <div class="muted small">
+                    <span class="spinner spinner-inline"></span>
+                    {{ "common.loading" | translate }}
+                  </div>
+                }
+                @if (diffError) {
+                  <p style="color: #c92100">{{ diffError }}</p>
+                }
+                @if (diffResult) {
+                  <app-diff-viewer
+                    [title]="'configletDetail.diff' | translate"
+                    [leftLabel]="diffResult.from_label"
+                    [rightLabel]="diffResult.to_label"
+                    [unifiedDiff]="diffResult.diff_unified"
+                    [rows]="diffResult.diff_rows"
+                    [stats]="diffResult.diff_stats"
+                  ></app-diff-viewer>
+                }
+              </div>
+            </div>
+          }
+
           @if (revisions.length === 0) {
             <div class="muted small mt-2">
               {{ "configletDetail.noRevisions" | translate }}
@@ -189,8 +320,17 @@
                       {{
                         rev.comment ||
                           ("configletDetail.updateDefault" | translate)
-                      }}</span
-                    >
+                      }}
+                      @if (rev.is_intended) {
+                        <span
+                          class="label label-success"
+                          style="margin-left: 0.4rem"
+                          >{{
+                            "configletDetail.intendedBadge" | translate
+                          }}</span
+                        >
+                      }
+                    </span>
                     <span class="muted small"
                       >{{ rev.author_username || "system" }} ·
                       {{ rev.created_at | date: "dd/MM/yyyy HH:mm" }}</span
@@ -201,6 +341,20 @@
                       rev.content
                     }}</pre>
                   </div>
+                  <div class="card-footer" style="display: flex; gap: 0.4rem">
+                    <button class="btn btn-sm btn-link" (click)="openDiff(rev)">
+                      {{ "configletDetail.diff" | translate }}
+                    </button>
+                    @if (canEdit && !rev.is_intended) {
+                      <button
+                        class="btn btn-sm btn-primary"
+                        (click)="promote(rev)"
+                        [disabled]="saving"
+                      >
+                        {{ "configletDetail.promote" | translate }}
+                      </button>
+                    }
+                  </div>
                 </div>
               }
             </div>
@@ -210,3 +364,51 @@
     }
   </clr-tabs>
 }
+
+<clr-modal [(clrModalOpen)]="revisionModalOpen" [clrModalSize]="'lg'">
+  <h3 class="modal-title">{{ "configletDetail.newRevision" | translate }}</h3>
+  <div class="modal-body">
+    <label class="clr-control-label" for="revision-content">
+      {{ "configletDetail.cliContent" | translate }} *
+    </label>
+    <textarea
+      id="revision-content"
+      class="mono-editor"
+      rows="16"
+      [(ngModel)]="revisionForm.content"
+      [placeholder]="'configletDetail.cliPlaceholder' | translate"
+    ></textarea>
+    <div class="mt-2">
+      <label class="clr-control-label" for="revision-comment">{{
+        "configletDetail.revisionNote" | translate
+      }}</label>
+      <input
+        id="revision-comment"
+        class="clr-input w-full"
+        [(ngModel)]="revisionForm.comment"
+        [placeholder]="'configletDetail.revisionNotePlaceholder' | translate"
+      />
+    </div>
+  </div>
+  <div class="modal-footer">
+    <button
+      type="button"
+      class="btn btn-outline"
+      (click)="revisionModalOpen = false"
+    >
+      {{ "common.cancel" | translate }}
+    </button>
+    <button
+      type="button"
+      class="btn btn-primary"
+      (click)="createRevision()"
+      [disabled]="revisionSaving"
+    >
+      {{
+        revisionSaving
+          ? ("common.saving" | translate)
+          : ("common.create" | translate)
+      }}
+    </button>
+  </div>
+</clr-modal>
