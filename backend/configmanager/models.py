@@ -68,6 +68,15 @@ class Configlet(models.Model):
         choices=TargetPlatform.choices,
         default=TargetPlatform.ANY,
     )
+    # The revision promoted as intended configuration. Promoting a revision
+    # triggers the push task on the associated device (see task_service).
+    intended_revision = models.ForeignKey(
+        "ConfigletRevision",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="intended_for_configlets",
+    )
 
     class Meta:
         ordering = ["name"]
@@ -88,6 +97,16 @@ class Configlet(models.Model):
     @property
     def version(self) -> int:
         revision = self.latest_revision
+        return revision.version if revision else 0
+
+    @property
+    def intended_content(self) -> str:
+        revision = self.intended_revision
+        return revision.content if revision else ""
+
+    @property
+    def intended_version(self) -> int:
+        revision = self.intended_revision
         return revision.version if revision else 0
 
     @property
@@ -340,6 +359,13 @@ class Task(models.Model):
     )
     configlet = models.ForeignKey(
         Configlet,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="tasks",
+    )
+    configlet_revision = models.ForeignKey(
+        ConfigletRevision,
         null=True,
         blank=True,
         on_delete=models.SET_NULL,

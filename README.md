@@ -9,9 +9,10 @@ Replica inspired by **Arista CloudVision** to manage the configuration of **Aris
   - **Real drivers**: **SSH via Netmiko** (EOS, IOS, IOS XE) and **Arista eAPI (JSON-RPC)**.
 - **Configlets** (one-to-one association: a device has at most one configlet, a configlet is linked to at most one device):
   - Monospace CLI editor, platform targeting (`EOS`, `IOS`, `IOS XE`, `Multi-platform`).
-  - **Versioning & complete revision history**.
+  - **Versioning & complete revision history**: create a new revision to prepare changes without pushing them.
+  - One revision is promoted as **intended configuration**; diffs can be compared against the device `running-config` or another revision.
 - **Automatic Task & Diff generation**:
-  - Assigning/modifying a configlet on a device or updating a configlet's content automatically creates a **Task** (replacing obsolete `pending` tasks).
+  - Assigning a configlet to a device is linkage only. **Promoting a revision to intended** creates the **Task** (push) on the associated device, replacing obsolete `pending` tasks. Each task references the exact promoted revision.
   - **Side-by-side and unified Diff viewer** (`+addition` / `-deletion`).
   - Diff refresh from the active `running-config` and **rollback task** creation from an executed task.
 - **Change Controls & Approval**:
@@ -109,12 +110,14 @@ To test error handling when executing a Change Control in simulated mode, add th
 - `POST /api/auth/token/` — JWT authentication
 - `GET /api/dashboard/stats/` — Dashboard metrics
 - `GET/POST /api/devices/` — Device inventory
-- `POST /api/devices/{id}/assign-configlet/` — Assigns a configlet and creates a task (rejected with `400` if the configlet is already linked to another device)
+- `POST /api/devices/{id}/assign-configlet/` — Links (or unlinks) a configlet to a device, without creating a task (rejected with `400` if the configlet is already linked to another device)
 - `POST /api/devices/{id}/test-connection/` — Tests connectivity via the driver
 - `POST /api/devices/{id}/sync-running-config/` — Retrieves the `running-config` (`?async=1` to run via Celery)
 - `GET /api/devices/{id}/diff/` — Live diff (`running` vs `intended`)
-- `GET/POST/PATCH /api/configlets/` — Configlet management (generates tasks on update)
-- `GET /api/configlets/{id}/revisions/` — Revision history
+- `GET/POST/PATCH /api/configlets/` — Configlet management (metadata only; content changes go through revisions)
+- `GET/POST /api/configlets/{id}/revisions/` — Revision history / create a new revision (no task)
+- `POST /api/configlets/{id}/promote-revision/` — Promotes a revision to intended and creates the push task(s) on associated devices
+- `GET /api/configlets/{id}/revisions/diff/?revision=<id>&compare=running|<revision_id>` — Diff of a revision against the running config or another revision
 - `GET /api/tasks/` — Task list
 - `GET /api/tasks/{id}/` — Detail and structured side-by-side / unified diff
 - `POST /api/tasks/{id}/refresh-diff/` — Recomputes the diff (`?async=1` to run via Celery)

@@ -82,10 +82,14 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
 
 class ConfigletRevisionSerializer(serializers.ModelSerializer):
     author_username = serializers.CharField(source="author.username", read_only=True, default="")
+    is_intended = serializers.SerializerMethodField()
 
     class Meta:
         model = ConfigletRevision
-        fields = ["id", "version", "content", "comment", "author_username", "created_at"]
+        fields = ["id", "version", "content", "comment", "author_username", "created_at", "is_intended"]
+
+    def get_is_intended(self, obj):
+        return obj.configlet.intended_revision_id == obj.id
 
 
 class ConfigletSerializer(serializers.ModelSerializer):
@@ -114,6 +118,9 @@ class ConfigletSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
             "comment",
+            "intended_revision",
+            "intended_version",
+            "intended_content",
         ]
         read_only_fields = [
             "id",
@@ -124,6 +131,9 @@ class ConfigletSerializer(serializers.ModelSerializer):
             "updated_by_username",
             "created_at",
             "updated_at",
+            "intended_revision",
+            "intended_version",
+            "intended_content",
         ]
 
     def get_device_count(self, obj):
@@ -143,7 +153,7 @@ class DeviceSerializer(serializers.ModelSerializer):
     status_display = serializers.CharField(source="get_status_display", read_only=True)
     vendor = serializers.CharField(read_only=True)
     configlet_name = serializers.CharField(source="configlet.name", read_only=True, default=None)
-    configlet_version = serializers.IntegerField(source="configlet.version", read_only=True, default=None)
+    configlet_version = serializers.IntegerField(source="configlet.intended_version", read_only=True, default=None)
     has_credentials = serializers.SerializerMethodField()
     pending_tasks_count = serializers.SerializerMethodField()
     password = serializers.CharField(write_only=True, required=False, allow_blank=True)

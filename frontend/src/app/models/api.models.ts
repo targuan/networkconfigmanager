@@ -83,14 +83,15 @@ export interface Configlet {
   platform_display: string;
   content: string;
   version: number;
+  intended_revision: number | null;
+  intended_version: number;
+  intended_content: string;
   device_count: number;
   assigned_devices: ConfigletDeviceRef[];
   created_by_username: string;
   updated_by_username: string;
   created_at: string;
   updated_at: string;
-  created_tasks_count?: number;
-  created_task_ids?: number[];
 }
 
 export interface ConfigletRevision {
@@ -100,6 +101,24 @@ export interface ConfigletRevision {
   comment: string;
   author_username: string;
   created_at: string;
+  is_intended: boolean;
+}
+
+export interface ConfigletRevisionDiffResponse {
+  configlet_id: number;
+  revision: ConfigletRevision;
+  compare: string;
+  from_label: string;
+  to_label: string;
+  diff_unified: string;
+  diff_stats: DiffStats;
+  diff_rows: DiffRow[];
+}
+
+export interface PromoteRevisionResponse {
+  configlet: Configlet;
+  created_task_ids: number[];
+  created_tasks: TaskDetail[];
 }
 
 export interface Device {

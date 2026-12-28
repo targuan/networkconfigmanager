@@ -6,11 +6,13 @@ import {
   ChangeControlSummary,
   Configlet,
   ConfigletRevision,
+  ConfigletRevisionDiffResponse,
   DashboardStats,
   Device,
   DeviceDiffResponse,
   DriverTestResult,
   PaginatedResponse,
+  PromoteRevisionResponse,
   Role,
   TaskDetail,
   TaskSummary,
@@ -67,8 +69,8 @@ export class ApiService {
   assignConfiglet(
     deviceId: number,
     configletId: number | null,
-  ): Observable<{ device: Device; task: TaskDetail }> {
-    return this.http.post<{ device: Device; task: TaskDetail }>(
+  ): Observable<{ device: Device }> {
+    return this.http.post<{ device: Device }>(
       `/api/devices/${deviceId}/assign-configlet/`,
       { configlet_id: configletId },
     );
@@ -164,6 +166,37 @@ export class ApiService {
   getConfigletRevisions(id: number): Observable<ConfigletRevision[]> {
     return this.http.get<ConfigletRevision[]>(
       `/api/configlets/${id}/revisions/`,
+    );
+  }
+
+  createConfigletRevision(
+    id: number,
+    payload: { content: string; comment?: string },
+  ): Observable<ConfigletRevision> {
+    return this.http.post<ConfigletRevision>(
+      `/api/configlets/${id}/revisions/`,
+      payload,
+    );
+  }
+
+  promoteConfigletRevision(
+    id: number,
+    revisionId: number,
+  ): Observable<PromoteRevisionResponse> {
+    return this.http.post<PromoteRevisionResponse>(
+      `/api/configlets/${id}/promote-revision/`,
+      { revision_id: revisionId },
+    );
+  }
+
+  getConfigletRevisionDiff(
+    id: number,
+    revisionId?: number,
+    compare: string = "running",
+  ): Observable<ConfigletRevisionDiffResponse> {
+    return this.http.get<ConfigletRevisionDiffResponse>(
+      `/api/configlets/${id}/revisions/diff/`,
+      { params: this.listParams({ revision: revisionId, compare }) },
     );
   }
 

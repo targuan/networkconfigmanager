@@ -1,19 +1,20 @@
 from django.db import transaction
 
 from configmanager.drivers.factory import get_driver
-from configmanager.models import Configlet, Device, Task
+from configmanager.models import Configlet, ConfigletRevision, Device, Task
 
 from .diff_engine import compute_diff
 from .realtime import broadcast_task_status
 
 
 def update_device_sync_status(device: Device) -> None:
-    """Recompute device intended_config and compliance status."""
+    """Recompute device intended_config and compliance status from the
+    configlet's intended revision."""
     if device.configlet is None:
         device.intended_config = ""
         device.status = Device.SyncStatus.UNASSIGNED
     else:
-        device.intended_config = device.configlet.content
+        device.intended_config = device.configlet.intended_content
         _, stats = compute_diff(device.running_config, device.intended_config)
         device.status = Device.SyncStatus.OUT_OF_SYNC if stats["has_changes"] else Device.SyncStatus.IN_SYNC
     device.save(update_fields=["intended_config", "status", "updated_at"])
@@ -36,26 +37,34 @@ def create_task_for_device(
     action: str = Task.Action.APPLY_CONFIGLET,
     description: str = "",
     proposed_override: str | None = None,
+    revision: ConfigletRevision | None = None,
 ) -> Task:
     """
     Create a deployment task for a device with computed unified diff and stats.
     Supersedes previous standalone pending tasks on the same device.
+    The proposed config is the given revision's content, the configlet's
+    intended revision content, or the explicit override.
     """
     _supersede_pending_tasks(device)
+
+    if revision is None and configlet is not None:
+        revision = configlet.intended_revision
 
     previous_config = device.running_config or ""
     if proposed_override is not None:
         proposed_config = proposed_override
-    elif configlet is not None:
-        proposed_config = configlet.content or ""
+    elif revision is not None:
+        proposed_config = revision.content
     else:
         proposed_config = ""
 
+    version = revision.version if revision is not None else None
     diff_text, diff_stats = compute_diff(
         previous_config,
         proposed_config,
         from_label=f"{device.hostname}:running-config",
-        to_label=f"{device.hostname}:{configlet.name if configlet else 'baseline'}",
+        to_label=f"{device.hostname}:{configlet.name if configlet else 'baseline'}"
+        + (f" v{version}" if version is not None else ""),
     )
 
     if not description:
@@ -63,16 +72,17 @@ def create_task_for_device(
             description = f"Remove configlet from {device.hostname}"
         elif action == Task.Action.ROLLBACK:
             description = f"Configuration rollback on {device.hostname}"
-        elif configlet:
-            description = f"Apply {configlet.name} (v{configlet.version}) on {device.hostname}"
+        elif configlet and version is not None:
+            description = f"Apply {configlet.name} (v{version}) on {device.hostname}"
         else:
             description = f"Configuration update on {device.hostname}"
 
     task = Task.objects.create(
         device=device,
         configlet=configlet,
+        configlet_revision=revision,
         configlet_name=configlet.name if configlet else "",
-        configlet_version=configlet.version if configlet else None,
+        configlet_version=version,
         action=action,
         status=Task.Status.PENDING,
         description=description,
@@ -86,8 +96,10 @@ def create_task_for_device(
 
 
 @transaction.atomic
-def assign_configlet_to_device(device: Device, configlet: Configlet | None, user=None) -> Task:
-    """Assign (or unassign) a configlet on a device and automatically create a Task.
+def assign_configlet_to_device(device: Device, configlet: Configlet | None, user=None) -> Device:
+    """Assign (or unassign) a configlet on a device. Linkage only: no task is
+    created. The push task is triggered later by promoting a revision to
+    intended (see promote_revision_to_intended).
 
     Association is one-to-one: a configlet can be linked to at most one device.
     """
@@ -107,30 +119,33 @@ def assign_configlet_to_device(device: Device, configlet: Configlet | None, user
     device.configlet = configlet
     device.save(update_fields=["configlet", "updated_at"])
     update_device_sync_status(device)
-
-    action = Task.Action.APPLY_CONFIGLET if configlet is not None else Task.Action.REMOVE_CONFIGLET
-    return create_task_for_device(device=device, configlet=configlet, user=user, action=action)
+    return device
 
 
 @transaction.atomic
-def handle_configlet_updated(configlet: Configlet, user=None, comment: str = "") -> list[Task]:
+def promote_revision_to_intended(configlet: Configlet, revision: ConfigletRevision, user=None) -> list[Task]:
+    """Promote a revision as the configlet's intended configuration.
+
+    Updates each associated device's intended config and compliance status,
+    then creates a push task per associated device. Without associated device,
+    the intended revision is simply recorded and no task is created.
     """
-    When a configlet's content is updated, create a Task with a fresh diff for every
-    device currently associated with this configlet.
-    """
-    affected_devices = list(Device.objects.filter(configlet=configlet))
+    if revision.configlet_id != configlet.id:
+        raise ValueError(f"Revision v{revision.version} does not belong to configlet '{configlet.name}'.")
+
+    configlet.intended_revision = revision
+    configlet.save(update_fields=["intended_revision"])
+
     created_tasks: list[Task] = []
-    for device in affected_devices:
+    for device in Device.objects.filter(configlet=configlet):
         update_device_sync_status(device)
-        desc = f"Configlet update {configlet.name} (v{configlet.version}) on {device.hostname}"
-        if comment:
-            desc = f"{desc} — {comment}"[:255]
         task = create_task_for_device(
             device=device,
             configlet=configlet,
+            revision=revision,
             user=user,
             action=Task.Action.APPLY_CONFIGLET,
-            description=desc,
+            description=f"Promote {configlet.name} v{revision.version} (intended) on {device.hostname}",
         )
         created_tasks.append(task)
     return created_tasks
