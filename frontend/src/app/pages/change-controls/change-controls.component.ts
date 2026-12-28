@@ -6,7 +6,7 @@ import {
 } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
-import { Router } from "@angular/router";
+import { ActivatedRoute, Router } from "@angular/router";
 import { ClarityModule } from "@clr/angular";
 import { ApiService } from "../../services/api.service";
 import { AuthService } from "../../services/auth.service";
@@ -51,12 +51,16 @@ export class ChangeControlsComponent implements OnInit {
   private auth = inject(AuthService);
   private toast = inject(ToastService);
   private router = inject(Router);
+  private route = inject(ActivatedRoute);
 
   get canEdit(): boolean {
     return Boolean(this.auth.currentUser?.can_edit_config);
   }
 
   ngOnInit(): void {
+    const qp = this.route.snapshot.queryParamMap;
+    this.page = Number(qp.get("page")) || 1;
+    this.filterStatus = qp.get("status") || "";
     this.load();
   }
 
@@ -79,12 +83,26 @@ export class ChangeControlsComponent implements OnInit {
   setFilter(status: string): void {
     this.filterStatus = status;
     this.page = 1;
+    this.updateQueryParams();
     this.load();
   }
 
   onPageChange(page: number): void {
     this.page = page;
+    this.updateQueryParams();
     this.load();
+  }
+
+  private updateQueryParams(): void {
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: {
+        page: this.page > 1 ? this.page : null,
+        status: this.filterStatus || null,
+      },
+      queryParamsHandling: "merge",
+      replaceUrl: true,
+    });
   }
 
   openCreateModal(): void {

@@ -7,7 +7,7 @@ import {
 } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
-import { Router, RouterLink } from "@angular/router";
+import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 import { ClarityModule } from "@clr/angular";
 import { Subscription } from "rxjs";
 import { ApiService } from "../../services/api.service";
@@ -67,6 +67,7 @@ export class TasksComponent implements OnInit, OnDestroy {
   private auth = inject(AuthService);
   private toast = inject(ToastService);
   private router = inject(Router);
+  private route = inject(ActivatedRoute);
   private ws = inject(WebSocketService);
 
   get canEdit(): boolean {
@@ -80,6 +81,9 @@ export class TasksComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
+    const qp = this.route.snapshot.queryParamMap;
+    this.page = Number(qp.get("page")) || 1;
+    this.filterStatus = qp.get("status") || "";
     this.load();
     this.wsSub = this.ws.connectToTasks().subscribe({
       next: (event) => this.handleWsEvent(event),
@@ -127,12 +131,26 @@ export class TasksComponent implements OnInit, OnDestroy {
     this.filterStatus = status;
     this.selectedTasks = [];
     this.page = 1;
+    this.updateQueryParams();
     this.load();
   }
 
   onPageChange(page: number): void {
     this.page = page;
+    this.updateQueryParams();
     this.load();
+  }
+
+  private updateQueryParams(): void {
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: {
+        page: this.page > 1 ? this.page : null,
+        status: this.filterStatus || null,
+      },
+      queryParamsHandling: "merge",
+      replaceUrl: true,
+    });
   }
 
   load(): void {
