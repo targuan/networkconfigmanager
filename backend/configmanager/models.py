@@ -173,6 +173,28 @@ class Device(models.Model):
         return f"{self.hostname} ({self.get_platform_display()})"
 
 
+class RunningConfigSnapshot(models.Model):
+    class Source(models.TextChoices):
+        SYNC = "sync", "Synchronisation"
+        DRIFT_DETECTION = "drift_detection", "Détection de dérive"
+        MANUAL = "manual", "Manuel"
+
+    device = models.ForeignKey(
+        Device,
+        on_delete=models.CASCADE,
+        related_name="config_snapshots",
+    )
+    content = models.TextField()
+    source = models.CharField(max_length=20, choices=Source.choices, default=Source.SYNC)
+    captured_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-captured_at"]
+
+    def __str__(self) -> str:
+        return f"{self.device.hostname} @ {self.captured_at.isoformat()}"
+
+
 class ChangeControl(models.Model):
     class Status(models.TextChoices):
         DRAFT = "draft", "Brouillon"

@@ -93,6 +93,8 @@ kubectl apply -k k8s/
 - **Change Controls** : l'exécution est impossible tant que le change control n'est pas approuvé ; un rejet exige un commentaire.
 - **Mode simulateur** : les équipements en mode `SIMULATED` ne touchent aucun équipement réel. La ligne `__SIMULATE_ERROR__` dans un configlet simule une erreur d'exécution.
 - **Migrations au démarrage** : le entrypoint du backend lance `migrate` et `collectstatic` sauf si `RUN_MIGRATIONS=false` (worker Celery). En production, `AUTO_SEED_DEMO=false`.
+- **Détection proactive de dérive** : le service `celery_beat` planifie `configmanager.detect_drift` (intervalle via `DRIFT_DETECTION_INTERVAL_SECONDS`, défaut 900s) qui resynchronise les équipements en mode réel et alerte sur les nouvelles dérives (metric `ncm_drifts_detected_total`).
+- **Archive des running-configs** : chaque synchronisation crée un `RunningConfigSnapshot` ; l'endpoint `/api/devices/{id}/config-history/` liste les snapshots et compare un snapshot avec la running-config actuelle.
 - **Fichiers statiques Django** (admin) : collectés au build de l'image frontend et servis par nginx via `/static/` (alias). Ne pas les proxifier vers le backend.
 - **WebSockets** : le frontend nginx proxifie `/ws/` vers le backend Daphne avec support Upgrade ; toute modification de ce chemin doit préserver la gestion des upgrades.
 - **Secrets** : ne jamais committer de vraies valeurs de secrets (mots de passe, clés Django). Utiliser les templates de `k8s/secret.yaml` ou un gestionnaire de secrets.

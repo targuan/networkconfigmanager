@@ -153,6 +153,15 @@ CELERY_TASK_ALWAYS_EAGER = os.environ.get("CELERY_TASK_ALWAYS_EAGER", "false").l
 CELERY_TASK_EAGER_PROPAGATES = True
 CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
 
+# Proactive drift detection: periodically sync real devices and alert on new drifts.
+# The celery beat service must be running for this schedule to be executed.
+CELERY_BEAT_SCHEDULE = {
+    "detect-drift": {
+        "task": "configmanager.detect_drift",
+        "schedule": float(os.environ.get("DRIFT_DETECTION_INTERVAL_SECONDS", "900")),
+    },
+}
+
 # ASGI & Django Channels (reuses the same Redis server as Celery by default)
 ASGI_APPLICATION = "ncm_project.asgi.application"
 CHANNELS_REDIS_URL = os.environ.get("CHANNELS_REDIS_URL", CELERY_BROKER_URL)

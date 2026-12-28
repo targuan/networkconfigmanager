@@ -4,8 +4,8 @@ from celery import shared_task
 from django.utils import timezone
 
 from .drivers.factory import get_driver
-from .metrics import TASKS_COMPLETED, TASKS_FAILED, TASKS_STARTED
-from .models import ChangeControl, Device, Task, User
+from .metrics import DRIFTS_DETECTED, TASKS_COMPLETED, TASKS_FAILED, TASKS_STARTED
+from .models import ChangeControl, Device, RunningConfigSnapshot, Task, User
 from .services.change_control_service import execute_change_control
 from .services.task_service import refresh_task_diff, update_device_sync_status
 
@@ -56,6 +56,9 @@ def sync_device_running_config_task(self, device_id: int) -> dict:
     device.running_config = res.running_config
     device.last_sync_at = timezone.now()
     device.save(update_fields=["running_config", "last_sync_at", "updated_at"])
+    RunningConfigSnapshot.objects.create(
+        device=device, content=res.running_config, source=RunningConfigSnapshot.Source.SYNC
+    )
     update_device_sync_status(device)
     device.refresh_from_db()
     return {
@@ -83,3 +86,37 @@ def refresh_task_diff_task(self, task_id: int) -> dict:
         "message": message,
         "diff_stats": task.diff_stats,
     }
+
+
+@shared_task(name="configmanager.detect_drift")
+def detect_drift_task() -> dict:
+    """Periodically sync real devices and alert on newly detected drifts."""
+    real_devices = Device.objects.filter(connection_mode=Device.ConnectionMode.REAL).select_related("configlet")
+    checked = 0
+    new_drifts = 0
+    for device in real_devices:
+        driver = get_driver(device)
+        res = driver.get_running_config()
+        if not res.success:
+            continue
+        checked += 1
+        previous_status = device.status
+        device.running_config = res.running_config
+        device.last_sync_at = timezone.now()
+        device.save(update_fields=["running_config", "last_sync_at", "updated_at"])
+        RunningConfigSnapshot.objects.create(
+            device=device,
+            content=res.running_config,
+            source=RunningConfigSnapshot.Source.DRIFT_DETECTION,
+        )
+        update_device_sync_status(device)
+        device.refresh_from_db()
+        if previous_status == Device.SyncStatus.IN_SYNC and device.status == Device.SyncStatus.OUT_OF_SYNC:
+            new_drifts += 1
+            DRIFTS_DETECTED.inc()
+            logger.warning(
+                "New drift detected on device %s (hostname=%s)",
+                device.id,
+                device.hostname,
+            )
+    return {"checked": checked, "new_drifts": new_drifts}

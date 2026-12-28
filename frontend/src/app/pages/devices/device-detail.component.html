@@ -183,6 +183,58 @@
   </div>
 }
 
+@if (device) {
+  <div class="card mt-2">
+    <div class="card-header">Historique des configurations</div>
+    <div class="card-block">
+      @if (historyLoading) {
+        <span class="spinner spinner-inline"></span> Chargement...
+      } @else if (configHistory.length === 0) {
+        <div class="muted small">
+          Aucune configuration archivée. Les snapshots sont créés à chaque
+          synchronisation de la running-config.
+        </div>
+      } @else {
+        <div class="history-list">
+          @for (snap of configHistory; track snap.id) {
+            <div class="history-item">
+              <span>
+                <strong>{{
+                  snap.captured_at | date: "dd/MM/yyyy HH:mm:ss"
+                }}</strong>
+                <span class="muted small"> · {{ snap.source_display }}</span>
+              </span>
+              <button
+                class="btn btn-sm btn-outline"
+                (click)="compareSnapshot(snap.id)"
+              >
+                Comparer avec l'actuelle
+              </button>
+            </div>
+          }
+        </div>
+      }
+      @if (historyDiffLoading) {
+        <div class="mt-2">
+          <span class="spinner spinner-inline"></span> Calcul de la
+          comparaison...
+        </div>
+      } @else if (historyDiff) {
+        <div class="mt-2">
+          <app-diff-viewer
+            [title]="
+              'Snapshot #' + selectedSnapshotId + ' vs running-config actuelle'
+            "
+            [unifiedDiff]="historyDiff.diff_unified"
+            [rows]="historyDiff.diff_rows"
+            [stats]="historyDiff.diff_stats"
+          ></app-diff-viewer>
+        </div>
+      }
+    </div>
+  </div>
+}
+
 <!-- Edit Device Modal -->
 <clr-modal [(clrModalOpen)]="editModalOpen" [clrModalSize]="'lg'">
   <h3 class="modal-title">Modifier {{ device?.hostname }}</h3>
