@@ -14,7 +14,7 @@
       </div>
       <app-global-search></app-global-search>
       <div class="header-actions">
-        @if (user) {
+        @if (auth.currentUser(); as user) {
           <clr-dropdown>
             <button
               class="nav-text"
@@ -105,7 +105,7 @@
   <router-outlet></router-outlet>
 }
 
-@if (toast) {
+@if (toastService.toast(); as toast) {
   <div class="toast-banner">
     <clr-alert
       [clrAlertType]="toast.type"

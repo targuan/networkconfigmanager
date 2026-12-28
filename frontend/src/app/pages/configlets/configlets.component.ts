@@ -1,7 +1,7 @@
 import { Component, OnInit, inject } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
-import { ActivatedRoute, Router, RouterLink } from "@angular/router";
+import { ActivatedRoute, Router } from "@angular/router";
 import { ClarityModule } from "@clr/angular";
 import { ApiService } from "../../services/api.service";
 import { AuthService } from "../../services/auth.service";
@@ -11,13 +11,7 @@ import { PaginationComponent } from "../../components/pagination/pagination.comp
 @Component({
   selector: "app-configlets",
   standalone: true,
-  imports: [
-    CommonModule,
-    FormsModule,
-    RouterLink,
-    ClarityModule,
-    PaginationComponent,
-  ],
+  imports: [CommonModule, FormsModule, ClarityModule, PaginationComponent],
   templateUrl: "./configlets.component.html",
 })
 export class ConfigletsComponent implements OnInit {
@@ -35,7 +29,7 @@ export class ConfigletsComponent implements OnInit {
   private route = inject(ActivatedRoute);
 
   get canEdit(): boolean {
-    return Boolean(this.auth.currentUser?.can_edit_config);
+    return Boolean(this.auth.currentUser()?.can_edit_config);
   }
 
   ngOnInit(): void {

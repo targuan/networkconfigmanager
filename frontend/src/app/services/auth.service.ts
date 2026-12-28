@@ -1,7 +1,7 @@
-import { Injectable, inject } from "@angular/core";
+import { Injectable, inject, signal } from "@angular/core";
 import { HttpClient } from "@angular/common/http";
 import { Router } from "@angular/router";
-import { BehaviorSubject, Observable, tap } from "rxjs";
+import { Observable, tap } from "rxjs";
 import { AuthResponse, User } from "../models/api.models";
 
 const TOKEN_KEY = "ncm_access_token";
@@ -10,10 +10,7 @@ const USER_KEY = "ncm_user";
 
 @Injectable({ providedIn: "root" })
 export class AuthService {
-  private currentUserSubject = new BehaviorSubject<User | null>(
-    this.loadStoredUser(),
-  );
-  currentUser$ = this.currentUserSubject.asObservable();
+  currentUser = signal<User | null>(this.loadStoredUser());
 
   private http = inject(HttpClient);
   private router = inject(Router);
@@ -25,10 +22,6 @@ export class AuthService {
     } catch {
       return null;
     }
-  }
-
-  get currentUser(): User | null {
-    return this.currentUserSubject.value;
   }
 
   get token(): string | null {
@@ -47,7 +40,7 @@ export class AuthService {
           localStorage.setItem(TOKEN_KEY, res.access);
           localStorage.setItem(REFRESH_KEY, res.refresh);
           localStorage.setItem(USER_KEY, JSON.stringify(res.user));
-          this.currentUserSubject.next(res.user);
+          this.currentUser.set(res.user);
         }),
       );
   }
@@ -56,7 +49,7 @@ export class AuthService {
     return this.http.get<User>("/api/auth/me/").pipe(
       tap((user) => {
         localStorage.setItem(USER_KEY, JSON.stringify(user));
-        this.currentUserSubject.next(user);
+        this.currentUser.set(user);
       }),
     );
   }
@@ -65,7 +58,7 @@ export class AuthService {
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(REFRESH_KEY);
     localStorage.removeItem(USER_KEY);
-    this.currentUserSubject.next(null);
+    this.currentUser.set(null);
     this.router.navigate(["/login"]);
   }
 }

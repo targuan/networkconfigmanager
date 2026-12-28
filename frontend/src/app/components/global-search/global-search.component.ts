@@ -7,7 +7,7 @@ import {
 } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
-import { Router, RouterLink } from "@angular/router";
+import { Router } from "@angular/router";
 import { ClarityModule } from "@clr/angular";
 import {
   Subject,
@@ -29,7 +29,7 @@ interface SearchResults {
 @Component({
   selector: "app-global-search",
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, ClarityModule],
+  imports: [CommonModule, FormsModule, ClarityModule],
   templateUrl: "./global-search.component.html",
   styleUrl: "./global-search.component.scss",
 })

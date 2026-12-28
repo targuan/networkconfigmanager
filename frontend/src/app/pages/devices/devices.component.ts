@@ -1,7 +1,7 @@
 import { Component, OnInit, inject } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
-import { ActivatedRoute, Router, RouterLink } from "@angular/router";
+import { ActivatedRoute, Router } from "@angular/router";
 import { ClarityModule } from "@clr/angular";
 import { catchError, forkJoin, map, of } from "rxjs";
 import { ApiService } from "../../services/api.service";
@@ -19,13 +19,7 @@ import { PaginationComponent } from "../../components/pagination/pagination.comp
 @Component({
   selector: "app-devices",
   standalone: true,
-  imports: [
-    CommonModule,
-    FormsModule,
-    RouterLink,
-    ClarityModule,
-    PaginationComponent,
-  ],
+  imports: [CommonModule, FormsModule, ClarityModule, PaginationComponent],
   templateUrl: "./devices.component.html",
 })
 export class DevicesComponent implements OnInit {
@@ -58,7 +52,7 @@ export class DevicesComponent implements OnInit {
   private route = inject(ActivatedRoute);
 
   get canEdit(): boolean {
-    return Boolean(this.auth.currentUser?.can_edit_config);
+    return Boolean(this.auth.currentUser()?.can_edit_config);
   }
 
   get bulkCompatibleConfiglets(): Configlet[] {

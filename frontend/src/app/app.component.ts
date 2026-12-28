@@ -13,8 +13,7 @@ import {
 } from "@angular/router";
 import { ClarityModule } from "@clr/angular";
 import { AuthService } from "./services/auth.service";
-import { ToastMessage, ToastService } from "./services/toast.service";
-import { User } from "./models/api.models";
+import { ToastService } from "./services/toast.service";
 import { GlobalSearchComponent } from "./components/global-search/global-search.component";
 
 @Component({
@@ -32,8 +31,6 @@ import { GlobalSearchComponent } from "./components/global-search/global-search.
   templateUrl: "./app.component.html",
 })
 export class AppComponent implements OnInit {
-  user: User | null = null;
-  toast: ToastMessage | null = null;
   navCollapsed = false;
 
   auth = inject(AuthService);
@@ -41,8 +38,6 @@ export class AppComponent implements OnInit {
   private router = inject(Router);
 
   ngOnInit(): void {
-    this.auth.currentUser$.subscribe((u) => (this.user = u));
-    this.toastService.toast$.subscribe((t) => (this.toast = t));
     if (this.auth.isAuthenticated) {
       this.auth.refreshMe().subscribe({ error: () => {} });
     }

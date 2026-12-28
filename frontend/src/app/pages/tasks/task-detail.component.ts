@@ -38,7 +38,7 @@ export class TaskDetailComponent implements OnInit, OnDestroy {
   private ws = inject(WebSocketService);
 
   get canEdit(): boolean {
-    return Boolean(this.auth.currentUser?.can_edit_config);
+    return Boolean(this.auth.currentUser()?.can_edit_config);
   }
 
   ngOnInit(): void {
