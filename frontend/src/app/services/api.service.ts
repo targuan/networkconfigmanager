@@ -46,6 +46,10 @@ export class ApiService {
     });
   }
 
+  getDevice(id: number): Observable<Device> {
+    return this.http.get<Device>(`/api/devices/${id}/`);
+  }
+
   createDevice(payload: Partial<Device>): Observable<Device> {
     return this.http.post<Device>("/api/devices/", payload);
   }
@@ -102,6 +106,10 @@ export class ApiService {
     return this.http.get<PaginatedResponse<Configlet>>("/api/configlets/", {
       params: this.listParams({ platform, page, search }),
     });
+  }
+
+  getConfiglet(id: number): Observable<Configlet> {
+    return this.http.get<Configlet>(`/api/configlets/${id}/`);
   }
 
   createConfiglet(

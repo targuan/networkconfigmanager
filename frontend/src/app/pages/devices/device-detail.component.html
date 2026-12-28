@@ -1,0 +1,428 @@
+<div class="page-header">
+  <div>
+    <div class="mb-1">
+      <a routerLink="/devices" class="small">← Retour aux équipements</a>
+    </div>
+    @if (loading) {
+      <h1>Équipement</h1>
+    } @else if (device) {
+      <div class="flex-row">
+        <h1 style="margin: 0">{{ device.hostname }}</h1>
+        <span
+          class="label"
+          [ngClass]="statusBadgeClass(device.status)"
+          style="margin: 0"
+          >{{ device.status_display }}</span
+        >
+        <span class="platform-chip" [ngClass]="'platform-' + device.platform">{{
+          device.platform_display
+        }}</span>
+      </div>
+      <p class="subtitle">
+        {{ device.management_ip }} · {{ device.connection_mode_display }} ·
+        {{ device.transport_display }}
+      </p>
+    }
+  </div>
+  @if (device && canEdit) {
+    <div class="page-actions">
+      <button class="btn btn-outline btn-sm" (click)="openEditModal()">
+        <cds-icon shape="edit"></cds-icon> Modifier
+      </button>
+      <button class="btn btn-primary btn-sm" (click)="openAssignModal()">
+        <cds-icon shape="code"></cds-icon> Configlet
+      </button>
+      <button class="btn btn-danger-outline btn-sm" (click)="deleteDevice()">
+        <cds-icon shape="trash"></cds-icon> Supprimer
+      </button>
+    </div>
+  }
+</div>
+
+@if (loading) {
+  <div class="empty-state">
+    <span class="spinner spinner-inline"></span> Chargement de l'équipement...
+  </div>
+} @else if (device) {
+  <div class="clr-row">
+    <div class="clr-col-lg-4 clr-col-12">
+      <div class="card">
+        <div class="card-header">Informations</div>
+        <div class="card-block">
+          <table class="table">
+            <tbody>
+              <tr>
+                <th class="left">Hostname</th>
+                <td class="left">{{ device.hostname }}</td>
+              </tr>
+              <tr>
+                <th class="left">IP de management</th>
+                <td class="left">
+                  <code>{{ device.management_ip }}</code>
+                </td>
+              </tr>
+              <tr>
+                <th class="left">Plateforme</th>
+                <td class="left">{{ device.platform_display }}</td>
+              </tr>
+              @if (device.model) {
+                <tr>
+                  <th class="left">Modèle</th>
+                  <td class="left">{{ device.model }}</td>
+                </tr>
+              }
+              @if (device.os_version) {
+                <tr>
+                  <th class="left">Version OS</th>
+                  <td class="left">{{ device.os_version }}</td>
+                </tr>
+              }
+              @if (device.site) {
+                <tr>
+                  <th class="left">Site</th>
+                  <td class="left">{{ device.site }}</td>
+                </tr>
+              }
+              <tr>
+                <th class="left">Configlet associé</th>
+                <td class="left">
+                  @if (device.configlet_name) {
+                    <strong>{{ device.configlet_name }}</strong>
+                    <span class="muted">v{{ device.configlet_version }}</span>
+                  } @else {
+                    <span class="muted small">Aucun</span>
+                  }
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card mt-2">
+        <div class="card-header">Connexion</div>
+        <div class="card-block">
+          <div class="flex-row" style="gap: 0.5rem">
+            <button
+              class="btn btn-sm btn-outline"
+              (click)="testConnection()"
+              [disabled]="testLoading"
+            >
+              @if (testLoading) {
+                <span class="spinner spinner-inline"></span>
+              } @else {
+                <cds-icon shape="world"></cds-icon>
+              }
+              Tester connexion
+            </button>
+            @if (canEdit) {
+              <button class="btn btn-sm btn-outline" (click)="syncRunning()">
+                <cds-icon shape="refresh"></cds-icon> Synchroniser
+                running-config
+              </button>
+            }
+          </div>
+          @if (testOutput) {
+            <div class="mt-2">
+              <clr-alert
+                [clrAlertType]="testOutput.success ? 'success' : 'danger'"
+                [clrAlertClosable]="false"
+              >
+                <clr-alert-item>
+                  <span class="alert-text">{{ testOutput.message }}</span>
+                </clr-alert-item>
+              </clr-alert>
+              <pre class="mono-log mt-2">{{
+                testOutput.log || testOutput.error
+              }}</pre>
+            </div>
+          }
+        </div>
+      </div>
+    </div>
+
+    <div class="clr-col-lg-8 clr-col-12">
+      <div class="card">
+        <div
+          class="card-header"
+          style="
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+          "
+        >
+          <span>Diff — running-config vs configlet</span>
+          <button class="btn btn-sm btn-outline" (click)="loadDiff()">
+            <cds-icon shape="refresh"></cds-icon> Actualiser
+          </button>
+        </div>
+        <div class="card-block">
+          @if (diffLoading) {
+            <span class="spinner spinner-inline"></span> Calcul du diff...
+          } @else if (diffData) {
+            <app-diff-viewer
+              [title]="
+                device.configlet_name
+                  ? device.configlet_name +
+                    ' (v' +
+                    device.configlet_version +
+                    ')'
+                  : 'Configuration active'
+              "
+              [unifiedDiff]="diffData.diff_unified"
+              [rows]="diffData.diff_rows"
+              [stats]="diffData.diff_stats"
+            ></app-diff-viewer>
+          }
+        </div>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Edit Device Modal -->
+<clr-modal [(clrModalOpen)]="editModalOpen" [clrModalSize]="'lg'">
+  <h3 class="modal-title">Modifier {{ device?.hostname }}</h3>
+  <div class="modal-body">
+    <div class="clr-row">
+      <div class="clr-col-6">
+        <label class="clr-control-label" for="edit-hostname">Hostname *</label>
+        <input
+          id="edit-hostname"
+          class="clr-input w-full"
+          [(ngModel)]="form.hostname"
+          placeholder="PAR-DC1-LEAF02"
+        />
+      </div>
+      <div class="clr-col-6">
+        <label class="clr-control-label" for="edit-ip"
+          >Adresse IP de management *</label
+        >
+        <input
+          id="edit-ip"
+          class="clr-input w-full"
+          [(ngModel)]="form.management_ip"
+          placeholder="10.255.1.12"
+        />
+      </div>
+    </div>
+
+    <div class="clr-row mt-2">
+      <div class="clr-col-4">
+        <label class="clr-control-label" for="edit-platform"
+          >Plateforme *</label
+        >
+        <select
+          id="edit-platform"
+          class="clr-select w-full"
+          [(ngModel)]="form.platform"
+        >
+          <option value="eos">Arista EOS</option>
+          <option value="iosxe">Cisco IOS XE</option>
+          <option value="ios">Cisco IOS</option>
+        </select>
+      </div>
+      <div class="clr-col-4">
+        <label class="clr-control-label" for="edit-model">Modèle</label>
+        <input
+          id="edit-model"
+          class="clr-input w-full"
+          [(ngModel)]="form.model"
+          placeholder="DCS-7050SX3 / C9300"
+        />
+      </div>
+      <div class="clr-col-4">
+        <label class="clr-control-label" for="edit-os">Version OS</label>
+        <input
+          id="edit-os"
+          class="clr-input w-full"
+          [(ngModel)]="form.os_version"
+          placeholder="4.32.1F / 17.12.3a"
+        />
+      </div>
+    </div>
+
+    <div class="clr-row mt-2">
+      <div class="clr-col-4">
+        <label class="clr-control-label" for="edit-site"
+          >Site / Localisation</label
+        >
+        <input
+          id="edit-site"
+          class="clr-input w-full"
+          [(ngModel)]="form.site"
+          placeholder="Paris DC1"
+        />
+      </div>
+      <div class="clr-col-4">
+        <label class="clr-control-label" for="edit-mode"
+          >Mode de connexion</label
+        >
+        <select
+          id="edit-mode"
+          class="clr-select w-full"
+          [(ngModel)]="form.connection_mode"
+          (ngModelChange)="onModeChange($event)"
+        >
+          <option value="simulated">Simulé (intégré)</option>
+          <option value="real">Réel (réseau)</option>
+        </select>
+      </div>
+      <div class="clr-col-4">
+        <label class="clr-control-label" for="edit-transport">Transport</label>
+        <select
+          id="edit-transport"
+          class="clr-select w-full"
+          [(ngModel)]="form.transport"
+        >
+          @if (form.connection_mode === "simulated") {
+            <option value="simulated">Simulateur intégré</option>
+          } @else {
+            <option value="ssh_netmiko">SSH (Netmiko)</option>
+            @if (form.platform === "eos") {
+              <option value="eapi">Arista eAPI (JSON-RPC)</option>
+            }
+          }
+        </select>
+      </div>
+    </div>
+
+    @if (form.connection_mode === "real") {
+      <div class="clr-row mt-2">
+        <div class="clr-col-3">
+          <label class="clr-control-label" for="edit-ssh-port">Port SSH</label>
+          <input
+            id="edit-ssh-port"
+            class="clr-input w-full"
+            type="number"
+            [(ngModel)]="form.ssh_port"
+          />
+        </div>
+        <div class="clr-col-3">
+          <label class="clr-control-label" for="edit-api-port">Port API</label>
+          <input
+            id="edit-api-port"
+            class="clr-input w-full"
+            type="number"
+            [(ngModel)]="form.api_port"
+          />
+        </div>
+        <div class="clr-col-3">
+          <label class="clr-control-label" for="edit-username"
+            >Utilisateur</label
+          >
+          <input
+            id="edit-username"
+            class="clr-input w-full"
+            [(ngModel)]="form.username"
+            placeholder="netops"
+          />
+        </div>
+        <div class="clr-col-3">
+          <label class="clr-control-label" for="edit-password"
+            >Mot de passe</label
+          >
+          <input
+            id="edit-password"
+            class="clr-input w-full"
+            type="password"
+            [(ngModel)]="form.password"
+            placeholder="••••••"
+          />
+        </div>
+      </div>
+    } @else {
+      <div class="mt-2">
+        <label class="clr-control-label" for="edit-running-config"
+          >Running-config initiale (simulateur)</label
+        >
+        <textarea
+          id="edit-running-config"
+          class="mono-editor"
+          rows="7"
+          [(ngModel)]="form.running_config"
+          placeholder="hostname ..."
+        ></textarea>
+      </div>
+    }
+  </div>
+  <div class="modal-footer">
+    <button
+      type="button"
+      class="btn btn-outline"
+      (click)="editModalOpen = false"
+    >
+      Annuler
+    </button>
+    <button
+      type="button"
+      class="btn btn-primary"
+      (click)="saveDevice()"
+      [disabled]="saving"
+    >
+      {{ saving ? "Enregistrement..." : "Enregistrer" }}
+    </button>
+  </div>
+</clr-modal>
+
+<!-- Assign Configlet Modal -->
+<clr-modal [(clrModalOpen)]="assignModalOpen" [clrModalSize]="'lg'">
+  <h3 class="modal-title">Associer un configlet — {{ device?.hostname }}</h3>
+  <div class="modal-body">
+    @if (device) {
+      <clr-alert clrAlertType="info" [clrAlertClosable]="false">
+        <clr-alert-item>
+          <span class="alert-text">
+            L'association ou la modification du configlet créera automatiquement
+            une <strong>tâche</strong> avec le diff entre la configuration
+            active et le configlet choisi. Elle devra ensuite être ajoutée à un
+            <strong>Change Control</strong> et approuvée.
+          </span>
+        </clr-alert-item>
+      </clr-alert>
+
+      <div class="mt-2">
+        <label class="clr-control-label" for="assign-configlet">
+          Configlet compatible ({{ device.platform_display }} ou
+          Multi-plateforme)
+        </label>
+        <select
+          id="assign-configlet"
+          class="clr-select w-full"
+          [(ngModel)]="selectedConfigletId"
+        >
+          <option [ngValue]="null">— Aucun (détacher le configlet) —</option>
+          @for (c of compatibleConfiglets; track c.id) {
+            <option [ngValue]="c.id">
+              {{ c.name }} (v{{ c.version }} — {{ c.platform_display }})
+            </option>
+          }
+        </select>
+      </div>
+
+      @if (previewConfiglet) {
+        <div class="mt-2">
+          <div class="small muted mb-1">Aperçu du configlet sélectionné :</div>
+          <pre class="mono-log">{{ previewConfiglet.content }}</pre>
+        </div>
+      }
+    }
+  </div>
+  <div class="modal-footer">
+    <button
+      type="button"
+      class="btn btn-outline"
+      (click)="assignModalOpen = false"
+    >
+      Annuler
+    </button>
+    <button
+      type="button"
+      class="btn btn-primary"
+      (click)="confirmAssign()"
+      [disabled]="saving"
+    >
+      Associer et créer la tâche
+    </button>
+  </div>
+</clr-modal>
