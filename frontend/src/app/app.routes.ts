@@ -1,59 +1,89 @@
 import { Routes } from "@angular/router";
 import { authGuard } from "./guards/auth.guard";
-import { LoginComponent } from "./pages/login/login.component";
-import { DashboardComponent } from "./pages/dashboard/dashboard.component";
-import { DevicesComponent } from "./pages/devices/devices.component";
-import { DeviceDetailComponent } from "./pages/devices/device-detail.component";
-import { ConfigletsComponent } from "./pages/configlets/configlets.component";
-import { ConfigletDetailComponent } from "./pages/configlets/configlet-detail.component";
-import { TasksComponent } from "./pages/tasks/tasks.component";
-import { TaskDetailComponent } from "./pages/tasks/task-detail.component";
-import { ChangeControlsComponent } from "./pages/change-controls/change-controls.component";
-import { ChangeControlDetailComponent } from "./pages/change-controls/change-control-detail.component";
 
 export const routes: Routes = [
-  { path: "login", component: LoginComponent },
+  {
+    path: "login",
+    loadComponent: () =>
+      import("./pages/login/login.component").then((m) => m.LoginComponent),
+  },
   { path: "", pathMatch: "full", redirectTo: "dashboard" },
   {
     path: "dashboard",
-    component: DashboardComponent,
+    loadComponent: () =>
+      import("./pages/dashboard/dashboard.component").then(
+        (m) => m.DashboardComponent,
+      ),
     canActivate: [authGuard],
   },
-  { path: "devices", component: DevicesComponent, canActivate: [authGuard] },
+  {
+    path: "devices",
+    loadComponent: () =>
+      import("./pages/devices/devices.component").then(
+        (m) => m.DevicesComponent,
+      ),
+    canActivate: [authGuard],
+  },
   {
     path: "devices/:id",
-    component: DeviceDetailComponent,
+    loadComponent: () =>
+      import("./pages/devices/device-detail.component").then(
+        (m) => m.DeviceDetailComponent,
+      ),
     canActivate: [authGuard],
   },
   {
     path: "configlets",
-    component: ConfigletsComponent,
+    loadComponent: () =>
+      import("./pages/configlets/configlets.component").then(
+        (m) => m.ConfigletsComponent,
+      ),
     canActivate: [authGuard],
   },
   {
     path: "configlets/new",
-    component: ConfigletDetailComponent,
+    loadComponent: () =>
+      import("./pages/configlets/configlet-detail.component").then(
+        (m) => m.ConfigletDetailComponent,
+      ),
     canActivate: [authGuard],
   },
   {
     path: "configlets/:id",
-    component: ConfigletDetailComponent,
+    loadComponent: () =>
+      import("./pages/configlets/configlet-detail.component").then(
+        (m) => m.ConfigletDetailComponent,
+      ),
     canActivate: [authGuard],
   },
-  { path: "tasks", component: TasksComponent, canActivate: [authGuard] },
+  {
+    path: "tasks",
+    loadComponent: () =>
+      import("./pages/tasks/tasks.component").then((m) => m.TasksComponent),
+    canActivate: [authGuard],
+  },
   {
     path: "tasks/:id",
-    component: TaskDetailComponent,
+    loadComponent: () =>
+      import("./pages/tasks/task-detail.component").then(
+        (m) => m.TaskDetailComponent,
+      ),
     canActivate: [authGuard],
   },
   {
     path: "change-controls",
-    component: ChangeControlsComponent,
+    loadComponent: () =>
+      import("./pages/change-controls/change-controls.component").then(
+        (m) => m.ChangeControlsComponent,
+      ),
     canActivate: [authGuard],
   },
   {
     path: "change-controls/:id",
-    component: ChangeControlDetailComponent,
+    loadComponent: () =>
+      import("./pages/change-controls/change-control-detail.component").then(
+        (m) => m.ChangeControlDetailComponent,
+      ),
     canActivate: [authGuard],
   },
   { path: "**", redirectTo: "dashboard" },
