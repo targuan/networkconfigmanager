@@ -223,16 +223,18 @@
       {{ selectedPendingIds.join(", ") }}
     </p>
     <div>
-      <label class="clr-control-label">Titre *</label>
+      <label class="clr-control-label" for="field-3">Titre *</label>
       <input
+        id="field-3"
         class="clr-input w-full"
         [(ngModel)]="ccTitle"
         placeholder="Ex: Déploiement VLANs datacenter"
       />
     </div>
     <div class="mt-2">
-      <label class="clr-control-label">Description</label>
+      <label class="clr-control-label" for="field-4">Description</label>
       <textarea
+        id="field-4"
         class="clr-textarea w-full"
         rows="3"
         [(ngModel)]="ccDescription"

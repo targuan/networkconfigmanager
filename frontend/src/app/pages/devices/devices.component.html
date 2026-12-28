@@ -195,16 +195,20 @@
   <div class="modal-body">
     <div class="clr-row">
       <div class="clr-col-6">
-        <label class="clr-control-label">Hostname *</label>
+        <label class="clr-control-label" for="field-5">Hostname *</label>
         <input
+          id="field-5"
           class="clr-input w-full"
           [(ngModel)]="form.hostname"
           placeholder="PAR-DC1-LEAF02"
         />
       </div>
       <div class="clr-col-6">
-        <label class="clr-control-label">Adresse IP de management *</label>
+        <label class="clr-control-label" for="field-6"
+          >Adresse IP de management *</label
+        >
         <input
+          id="field-6"
           class="clr-input w-full"
           [(ngModel)]="form.management_ip"
           placeholder="10.255.1.12"
@@ -214,24 +218,30 @@
 
     <div class="clr-row mt-2">
       <div class="clr-col-4">
-        <label class="clr-control-label">Plateforme *</label>
-        <select class="clr-select w-full" [(ngModel)]="form.platform">
+        <label class="clr-control-label" for="field-7">Plateforme *</label>
+        <select
+          id="field-7"
+          class="clr-select w-full"
+          [(ngModel)]="form.platform"
+        >
           <option value="eos">Arista EOS</option>
           <option value="iosxe">Cisco IOS XE</option>
           <option value="ios">Cisco IOS</option>
         </select>
       </div>
       <div class="clr-col-4">
-        <label class="clr-control-label">Modèle</label>
+        <label class="clr-control-label" for="field-8">Modèle</label>
         <input
+          id="field-8"
           class="clr-input w-full"
           [(ngModel)]="form.model"
           placeholder="DCS-7050SX3 / C9300"
         />
       </div>
       <div class="clr-col-4">
-        <label class="clr-control-label">Version OS</label>
+        <label class="clr-control-label" for="field-9">Version OS</label>
         <input
+          id="field-9"
           class="clr-input w-full"
           [(ngModel)]="form.os_version"
           placeholder="4.32.1F / 17.12.3a"
@@ -241,16 +251,22 @@
 
     <div class="clr-row mt-2">
       <div class="clr-col-4">
-        <label class="clr-control-label">Site / Localisation</label>
+        <label class="clr-control-label" for="field-10"
+          >Site / Localisation</label
+        >
         <input
+          id="field-10"
           class="clr-input w-full"
           [(ngModel)]="form.site"
           placeholder="Paris DC1"
         />
       </div>
       <div class="clr-col-4">
-        <label class="clr-control-label">Mode de connexion</label>
+        <label class="clr-control-label" for="field-11"
+          >Mode de connexion</label
+        >
         <select
+          id="field-11"
           class="clr-select w-full"
           [(ngModel)]="form.connection_mode"
           (ngModelChange)="onModeChange($event)"
@@ -260,8 +276,12 @@
         </select>
       </div>
       <div class="clr-col-4">
-        <label class="clr-control-label">Transport</label>
-        <select class="clr-select w-full" [(ngModel)]="form.transport">
+        <label class="clr-control-label" for="field-12">Transport</label>
+        <select
+          id="field-12"
+          class="clr-select w-full"
+          [(ngModel)]="form.transport"
+        >
           @if (form.connection_mode === "simulated") {
             <option value="simulated">Simulateur intégré</option>
           } @else {
@@ -277,32 +297,36 @@
     @if (form.connection_mode === "real") {
       <div class="clr-row mt-2">
         <div class="clr-col-3">
-          <label class="clr-control-label">Port SSH</label>
+          <label class="clr-control-label" for="field-13">Port SSH</label>
           <input
+            id="field-13"
             class="clr-input w-full"
             type="number"
             [(ngModel)]="form.ssh_port"
           />
         </div>
         <div class="clr-col-3">
-          <label class="clr-control-label">Port API</label>
+          <label class="clr-control-label" for="field-14">Port API</label>
           <input
+            id="field-14"
             class="clr-input w-full"
             type="number"
             [(ngModel)]="form.api_port"
           />
         </div>
         <div class="clr-col-3">
-          <label class="clr-control-label">Utilisateur</label>
+          <label class="clr-control-label" for="field-15">Utilisateur</label>
           <input
+            id="field-15"
             class="clr-input w-full"
             [(ngModel)]="form.username"
             placeholder="netops"
           />
         </div>
         <div class="clr-col-3">
-          <label class="clr-control-label">Mot de passe</label>
+          <label class="clr-control-label" for="field-16">Mot de passe</label>
           <input
+            id="field-16"
             class="clr-input w-full"
             type="password"
             [(ngModel)]="form.password"
@@ -312,7 +336,7 @@
       </div>
     } @else {
       <div class="mt-2">
-        <label class="clr-control-label"
+        <label class="clr-control-label" for="field-17"
           >Running-config initiale (simulateur)</label
         >
         <textarea
@@ -362,11 +386,15 @@
       </clr-alert>
 
       <div class="mt-2">
-        <label class="clr-control-label">
+        <label class="clr-control-label" for="field-17">
           Configlet compatible ({{ assignTarget.platform_display }} ou
           Multi-plateforme)
         </label>
-        <select class="clr-select w-full" [(ngModel)]="selectedConfigletId">
+        <select
+          id="field-17"
+          class="clr-select w-full"
+          [(ngModel)]="selectedConfigletId"
+        >
           <option [ngValue]="null">— Aucun (détacher le configlet) —</option>
           @for (c of compatibleConfiglets; track c.id) {
             <option [ngValue]="c.id">

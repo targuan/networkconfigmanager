@@ -3,6 +3,7 @@ import {
   CUSTOM_ELEMENTS_SCHEMA,
   OnDestroy,
   OnInit,
+  inject,
 } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
@@ -44,14 +45,12 @@ export class ChangeControlDetailComponent implements OnInit, OnDestroy {
   availableTasks: TaskSummary[] = [];
   toAddIds = new Set<number>();
 
-  constructor(
-    private route: ActivatedRoute,
-    private router: Router,
-    private api: ApiService,
-    private auth: AuthService,
-    private toast: ToastService,
-    private ws: WebSocketService,
-  ) {}
+  private route = inject(ActivatedRoute);
+  private router = inject(Router);
+  private api = inject(ApiService);
+  private auth = inject(AuthService);
+  private toast = inject(ToastService);
+  private ws = inject(WebSocketService);
 
   get canEdit(): boolean {
     return Boolean(this.auth.currentUser?.can_edit_config);

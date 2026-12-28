@@ -1,4 +1,9 @@
-import { Component, CUSTOM_ELEMENTS_SCHEMA, OnInit } from "@angular/core";
+import {
+  Component,
+  CUSTOM_ELEMENTS_SCHEMA,
+  OnInit,
+  inject,
+} from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
 import { Router } from "@angular/router";
@@ -64,12 +69,10 @@ export class DevicesComponent implements OnInit {
     error?: string;
   } | null = null;
 
-  constructor(
-    private api: ApiService,
-    private auth: AuthService,
-    private toast: ToastService,
-    private router: Router,
-  ) {}
+  private api = inject(ApiService);
+  private auth = inject(AuthService);
+  private toast = inject(ToastService);
+  private router = inject(Router);
 
   get canEdit(): boolean {
     return Boolean(this.auth.currentUser?.can_edit_config);

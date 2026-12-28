@@ -3,6 +3,7 @@ import {
   CUSTOM_ELEMENTS_SCHEMA,
   OnDestroy,
   OnInit,
+  inject,
 } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
@@ -62,13 +63,11 @@ export class TasksComponent implements OnInit, OnDestroy {
     { value: "superseded", label: "Remplacées" },
   ];
 
-  constructor(
-    private api: ApiService,
-    private auth: AuthService,
-    private toast: ToastService,
-    private router: Router,
-    private ws: WebSocketService,
-  ) {}
+  private api = inject(ApiService);
+  private auth = inject(AuthService);
+  private toast = inject(ToastService);
+  private router = inject(Router);
+  private ws = inject(WebSocketService);
 
   get canEdit(): boolean {
     return Boolean(this.auth.currentUser?.can_edit_config);

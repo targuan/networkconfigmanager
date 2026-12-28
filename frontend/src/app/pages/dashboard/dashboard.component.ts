@@ -1,4 +1,9 @@
-import { Component, CUSTOM_ELEMENTS_SCHEMA, OnInit } from "@angular/core";
+import {
+  Component,
+  CUSTOM_ELEMENTS_SCHEMA,
+  OnInit,
+  inject,
+} from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { Router, RouterLink } from "@angular/router";
 import { ClarityModule } from "@clr/angular";
@@ -16,10 +21,8 @@ export class DashboardComponent implements OnInit {
   stats: DashboardStats | null = null;
   loading = true;
 
-  constructor(
-    private api: ApiService,
-    private router: Router,
-  ) {}
+  private api = inject(ApiService);
+  private router = inject(Router);
 
   ngOnInit(): void {
     this.load();
