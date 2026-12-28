@@ -54,7 +54,7 @@ export class ChangeControlsComponent implements OnInit {
   private route = inject(ActivatedRoute);
 
   get canEdit(): boolean {
-    return Boolean(this.auth.currentUser?.can_edit_config);
+    return Boolean(this.auth.currentUser()?.can_edit_config);
   }
 
   ngOnInit(): void {

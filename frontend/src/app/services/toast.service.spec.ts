@@ -1,6 +1,6 @@
 import { TestBed } from "@angular/core/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ToastMessage, ToastService } from "./toast.service";
+import { ToastService } from "./toast.service";
 
 describe("ToastService", () => {
   let service: ToastService;
@@ -15,41 +15,37 @@ describe("ToastService", () => {
     vi.useRealTimers();
   });
 
-  it("devrait émettre un message de succès", () => {
-    const emissions: (ToastMessage | null)[] = [];
-    service.toast$.subscribe((t) => emissions.push(t));
-
+  it("devrait afficher un message de succès", () => {
     service.success("Opération réussie");
 
-    expect(emissions).toEqual([{ text: "Opération réussie", type: "success" }]);
+    expect(service.toast()).toEqual({
+      text: "Opération réussie",
+      type: "success",
+    });
   });
 
-  it("devrait émettre un message d erreur avec type danger", () => {
-    const emissions: (ToastMessage | null)[] = [];
-    service.toast$.subscribe((t) => emissions.push(t));
+  it("devrait afficher un message d erreur avec type danger", () => {
+    service.error("Erreur critique");
 
-    service.error("Erreur réseau");
-
-    expect(emissions).toEqual([{ text: "Erreur réseau", type: "danger" }]);
+    expect(service.toast()).toEqual({
+      text: "Erreur critique",
+      type: "danger",
+    });
   });
 
-  it("devrait effacer le message après le délai", () => {
-    const emissions: (ToastMessage | null)[] = [];
-    service.toast$.subscribe((t) => emissions.push(t));
+  it("devrait effacer le toast après 5 secondes", () => {
+    service.success("Temporaire");
+    expect(service.toast()).not.toBeNull();
 
-    service.show("Info", "info", 1000);
-    vi.advanceTimersByTime(1000);
+    vi.advanceTimersByTime(5000);
 
-    expect(emissions).toEqual([{ text: "Info", type: "info" }, null]);
+    expect(service.toast()).toBeNull();
   });
 
-  it("clear devrait émettre null immédiatement", () => {
-    const emissions: (ToastMessage | null)[] = [];
-    service.toast$.subscribe((t) => emissions.push(t));
-
-    service.show("Info");
+  it("devrait effacer le toast manuellement", () => {
+    service.show("Info", "info");
     service.clear();
 
-    expect(emissions).toEqual([{ text: "Info", type: "info" }, null]);
+    expect(service.toast()).toBeNull();
   });
 });

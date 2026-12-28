@@ -1,7 +1,7 @@
 import { Component, OnInit, inject } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
-import { ActivatedRoute, Router, RouterLink } from "@angular/router";
+import { ActivatedRoute, Router } from "@angular/router";
 import { ClarityModule } from "@clr/angular";
 import { ApiService } from "../../services/api.service";
 import { AuthService } from "../../services/auth.service";
@@ -16,13 +16,7 @@ import { BreadcrumbsComponent } from "../../components/breadcrumbs/breadcrumbs.c
 @Component({
   selector: "app-configlet-detail",
   standalone: true,
-  imports: [
-    CommonModule,
-    FormsModule,
-    RouterLink,
-    ClarityModule,
-    BreadcrumbsComponent,
-  ],
+  imports: [CommonModule, FormsModule, ClarityModule, BreadcrumbsComponent],
   templateUrl: "./configlet-detail.component.html",
 })
 export class ConfigletDetailComponent implements OnInit {
@@ -48,7 +42,7 @@ export class ConfigletDetailComponent implements OnInit {
   private router = inject(Router);
 
   get canEdit(): boolean {
-    return Boolean(this.auth.currentUser?.can_edit_config);
+    return Boolean(this.auth.currentUser()?.can_edit_config);
   }
 
   ngOnInit(): void {

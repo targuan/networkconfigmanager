@@ -7,7 +7,7 @@ import {
 } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
-import { ActivatedRoute, Router, RouterLink } from "@angular/router";
+import { ActivatedRoute, Router } from "@angular/router";
 import { ClarityModule } from "@clr/angular";
 import { Subscription } from "rxjs";
 import { ApiService } from "../../services/api.service";
@@ -24,7 +24,6 @@ import { BreadcrumbsComponent } from "../../components/breadcrumbs/breadcrumbs.c
   imports: [
     CommonModule,
     FormsModule,
-    RouterLink,
     ClarityModule,
     DiffViewerComponent,
     BreadcrumbsComponent,
@@ -55,11 +54,11 @@ export class ChangeControlDetailComponent implements OnInit, OnDestroy {
   private ws = inject(WebSocketService);
 
   get canEdit(): boolean {
-    return Boolean(this.auth.currentUser?.can_edit_config);
+    return Boolean(this.auth.currentUser()?.can_edit_config);
   }
 
   get canApprove(): boolean {
-    return Boolean(this.auth.currentUser?.can_approve_cc);
+    return Boolean(this.auth.currentUser()?.can_approve_cc);
   }
 
   ngOnInit(): void {

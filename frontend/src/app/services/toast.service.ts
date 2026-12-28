@@ -1,5 +1,4 @@
-import { Injectable } from "@angular/core";
-import { Subject } from "rxjs";
+import { Injectable, signal } from "@angular/core";
 
 export interface ToastMessage {
   type: "success" | "danger" | "info" | "warning";
@@ -8,8 +7,7 @@ export interface ToastMessage {
 
 @Injectable({ providedIn: "root" })
 export class ToastService {
-  private toastSubject = new Subject<ToastMessage | null>();
-  toast$ = this.toastSubject.asObservable();
+  toast = signal<ToastMessage | null>(null);
   private timer?: ReturnType<typeof setTimeout>;
 
   show(
@@ -17,9 +15,9 @@ export class ToastService {
     type: ToastMessage["type"] = "info",
     durationMs = 4500,
   ): void {
-    this.toastSubject.next({ text, type });
+    this.toast.set({ text, type });
     if (this.timer) clearTimeout(this.timer);
-    this.timer = setTimeout(() => this.toastSubject.next(null), durationMs);
+    this.timer = setTimeout(() => this.toast.set(null), durationMs);
   }
 
   success(text: string): void {
@@ -32,6 +30,6 @@ export class ToastService {
 
   clear(): void {
     if (this.timer) clearTimeout(this.timer);
-    this.toastSubject.next(null);
+    this.toast.set(null);
   }
 }
