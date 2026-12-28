@@ -79,7 +79,7 @@ kubectl apply -k k8s/
 ## Conventions de contribution
 
 - **Lint & format en place** : Ruff pour le backend (`backend/pyproject.toml`), ESLint (angular-eslint) et Prettier pour le frontend. Exécuter les checks avant de committer ; la CI les exécute aussi.
-- Certaines règles de style Angular sont en warning (`prefer-inject`, accessibilité des templates) : dette existante à traiter progressivement, elles ne bloquent pas la CI.
+- Les règles ESLint d'accessibilité et de style (`prefer-inject`, labels associés, navigation clavier) sont en `error` : ne pas les désactiver ni les repasser en warning.
 - Les tests backend utilisent Django `TestCase` + DRF `APIClient`, avec `CELERY_TASK_ALWAYS_EAGER=True` et une channel layer en mémoire (`override_settings`). Suivre ce pattern pour tout nouveau test.
 - Les tests frontend utilisent Vitest avec des specs `.spec.ts` à côté des services testés.
 - **Pagination API** : les endpoints `list` DRF sont paginés (`PageNumberPagination`, 50 éléments par page). Les réponses sont de la forme `{count, next, previous, results}` ; le frontend utilise le composant `app-pagination` et passe les filtres (`search`, `platform`, `status`, `page`) au serveur.

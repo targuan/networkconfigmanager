@@ -21,14 +21,28 @@
   </div>
 } @else if (stats) {
   <div class="kpi-grid">
-    <div class="kpi-card" (click)="go('/devices')">
+    <div
+      class="kpi-card"
+      role="button"
+      tabindex="0"
+      (click)="go('/devices')"
+      (keydown.enter)="go('/devices')"
+      (keydown.space)="go('/devices')"
+    >
       <span class="kpi-label">Équipements</span>
       <span class="kpi-value">{{ stats.totals.devices }}</span>
       <span class="kpi-foot"
         >{{ stats.totals.in_sync_devices }} conforme(s)</span
       >
     </div>
-    <div class="kpi-card" (click)="go('/devices')">
+    <div
+      class="kpi-card"
+      role="button"
+      tabindex="0"
+      (click)="go('/devices')"
+      (keydown.enter)="go('/devices')"
+      (keydown.space)="go('/devices')"
+    >
       <span class="kpi-label">Dérives détectées</span>
       <span
         class="kpi-value"
@@ -39,12 +53,26 @@
       </span>
       <span class="kpi-foot">Running ≠ Configlet</span>
     </div>
-    <div class="kpi-card" (click)="go('/configlets')">
+    <div
+      class="kpi-card"
+      role="button"
+      tabindex="0"
+      (click)="go('/configlets')"
+      (keydown.enter)="go('/configlets')"
+      (keydown.space)="go('/configlets')"
+    >
       <span class="kpi-label">Configlets</span>
       <span class="kpi-value info">{{ stats.totals.configlets }}</span>
       <span class="kpi-foot">EOS · IOS · IOS XE</span>
     </div>
-    <div class="kpi-card" (click)="go('/tasks')">
+    <div
+      class="kpi-card"
+      role="button"
+      tabindex="0"
+      (click)="go('/tasks')"
+      (keydown.enter)="go('/tasks')"
+      (keydown.space)="go('/tasks')"
+    >
       <span class="kpi-label">Tâches en attente</span>
       <span
         class="kpi-value"
@@ -53,7 +81,14 @@
       >
       <span class="kpi-foot">Prêtes à grouper en CC</span>
     </div>
-    <div class="kpi-card" (click)="go('/change-controls')">
+    <div
+      class="kpi-card"
+      role="button"
+      tabindex="0"
+      (click)="go('/change-controls')"
+      (keydown.enter)="go('/change-controls')"
+      (keydown.space)="go('/change-controls')"
+    >
       <span class="kpi-label">CC à approuver</span>
       <span
         class="kpi-value"
@@ -62,7 +97,14 @@
       >
       <span class="kpi-foot">Revue des diffs requise</span>
     </div>
-    <div class="kpi-card" (click)="go('/change-controls')">
+    <div
+      class="kpi-card"
+      role="button"
+      tabindex="0"
+      (click)="go('/change-controls')"
+      (keydown.enter)="go('/change-controls')"
+      (keydown.space)="go('/change-controls')"
+    >
       <span class="kpi-label">CC approuvés</span>
       <span class="kpi-value success">{{ stats.totals.approved_ccs }}</span>
       <span class="kpi-foot">Prêts à exécuter</span>
@@ -133,7 +175,11 @@
                 @for (cc of stats.recent_change_controls; track cc.id) {
                   <tr
                     style="cursor: pointer"
+                    role="button"
+                    tabindex="0"
                     (click)="go('/change-controls/' + cc.id)"
+                    (keydown.enter)="go('/change-controls/' + cc.id)"
+                    (keydown.space)="go('/change-controls/' + cc.id)"
                   >
                     <td class="left">
                       <strong>CC-{{ cc.id }}</strong>

@@ -1,4 +1,4 @@
-import { Component, CUSTOM_ELEMENTS_SCHEMA } from "@angular/core";
+import { Component, CUSTOM_ELEMENTS_SCHEMA, inject } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
 import { Router } from "@angular/router";
@@ -19,10 +19,8 @@ export class LoginComponent {
   loading = false;
   error = "";
 
-  constructor(
-    private auth: AuthService,
-    private router: Router,
-  ) {}
+  private auth = inject(AuthService);
+  private router = inject(Router);
 
   fill(u: string, p: string): void {
     this.username = u;

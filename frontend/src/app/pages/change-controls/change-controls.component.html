@@ -103,24 +103,28 @@
   <h3 class="modal-title">Créer un Change Control</h3>
   <div class="modal-body">
     <div>
-      <label class="clr-control-label">Titre *</label>
+      <label class="clr-control-label" for="field-22">Titre *</label>
       <input
+        id="field-22"
         class="clr-input w-full"
         [(ngModel)]="title"
         placeholder="Ex: Fenêtre de maintenance datacenter PAR-DC1"
       />
     </div>
     <div class="mt-2">
-      <label class="clr-control-label">Description / Plan d'intervention</label>
+      <label class="clr-control-label" for="field-23"
+        >Description / Plan d'intervention</label
+      >
       <textarea
+        id="field-23"
         class="clr-textarea w-full"
         rows="2"
         [(ngModel)]="description"
       ></textarea>
     </div>
 
-    <div class="mt-2">
-      <label class="clr-control-label">Tâches en attente à inclure</label>
+    <fieldset class="mt-2" style="border: none; margin: 0; padding: 0">
+      <legend class="clr-control-label">Tâches en attente à inclure</legend>
       @if (pendingTasks.length === 0) {
         <div class="muted small mt-1">
           Aucune tâche en attente disponible. Vous pouvez créer le brouillon et
@@ -165,7 +169,7 @@
           }
         </div>
       }
-    </div>
+    </fieldset>
   </div>
   <div class="modal-footer">
     <button type="button" class="btn btn-outline" (click)="createOpen = false">

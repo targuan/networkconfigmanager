@@ -1,4 +1,9 @@
-import { Component, CUSTOM_ELEMENTS_SCHEMA, OnInit } from "@angular/core";
+import {
+  Component,
+  CUSTOM_ELEMENTS_SCHEMA,
+  OnInit,
+  inject,
+} from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
 import { ClarityModule } from "@clr/angular";
@@ -39,11 +44,9 @@ export class ConfigletsComponent implements OnInit {
     comment: "",
   };
 
-  constructor(
-    private api: ApiService,
-    private auth: AuthService,
-    private toast: ToastService,
-  ) {}
+  private api = inject(ApiService);
+  private auth = inject(AuthService);
+  private toast = inject(ToastService);
 
   get canEdit(): boolean {
     return Boolean(this.auth.currentUser?.can_edit_config);

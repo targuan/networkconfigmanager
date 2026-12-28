@@ -12,8 +12,9 @@
 
     <div class="login-group">
       <clr-input-container>
-        <label>Identifiant</label>
+        <label for="field-1">Identifiant</label>
         <input
+          id="field-1"
           clrInput
           type="text"
           name="username"
@@ -25,8 +26,9 @@
       </clr-input-container>
 
       <clr-password-container>
-        <label>Mot de passe</label>
+        <label for="field-2">Mot de passe</label>
         <input
+          id="field-2"
           clrPassword
           name="password"
           [(ngModel)]="password"

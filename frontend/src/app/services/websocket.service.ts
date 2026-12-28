@@ -1,4 +1,4 @@
-import { Injectable } from "@angular/core";
+import { Injectable, inject } from "@angular/core";
 import { Observable } from "rxjs";
 import { AuthService } from "./auth.service";
 import {
@@ -43,7 +43,7 @@ export type WsEvent = WsTaskStatusEvent | WsTaskLogEvent | WsChangeControlEvent;
 
 @Injectable({ providedIn: "root" })
 export class WebSocketService {
-  constructor(private auth: AuthService) {}
+  private auth = inject(AuthService);
 
   private buildUrl(path: string): string {
     const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";

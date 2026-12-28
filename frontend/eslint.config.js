@@ -20,17 +20,15 @@ module.exports = [
         'error',
         { type: 'element', prefix: 'app', style: 'kebab-case' },
       ],
-      // Dette existante : migration progressive, ces règles restent en warning
-      // pour ne pas bloquer la CI.
-      '@angular-eslint/prefer-inject': 'warn',
+      '@angular-eslint/prefer-inject': 'error',
     },
   },
   {
     files: ['**/*.html'],
     rules: {
-      '@angular-eslint/template/label-has-associated-control': 'warn',
-      '@angular-eslint/template/click-events-have-key-events': 'warn',
-      '@angular-eslint/template/interactive-supports-focus': 'warn',
+      '@angular-eslint/template/label-has-associated-control': 'error',
+      '@angular-eslint/template/click-events-have-key-events': 'error',
+      '@angular-eslint/template/interactive-supports-focus': 'error',
     },
   },
 ];

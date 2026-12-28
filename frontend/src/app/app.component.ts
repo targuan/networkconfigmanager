@@ -1,4 +1,9 @@
-import { Component, CUSTOM_ELEMENTS_SCHEMA, OnInit } from "@angular/core";
+import {
+  Component,
+  CUSTOM_ELEMENTS_SCHEMA,
+  OnInit,
+  inject,
+} from "@angular/core";
 import { CommonModule } from "@angular/common";
 import {
   Router,
@@ -29,11 +34,9 @@ export class AppComponent implements OnInit {
   toast: ToastMessage | null = null;
   navCollapsed = false;
 
-  constructor(
-    public auth: AuthService,
-    public toastService: ToastService,
-    private router: Router,
-  ) {}
+  auth = inject(AuthService);
+  toastService = inject(ToastService);
+  private router = inject(Router);
 
   ngOnInit(): void {
     this.auth.currentUser$.subscribe((u) => (this.user = u));
