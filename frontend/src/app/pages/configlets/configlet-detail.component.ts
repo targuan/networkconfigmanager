@@ -11,11 +11,18 @@ import {
   ConfigletRevision,
   TargetPlatform,
 } from "../../models/api.models";
+import { BreadcrumbsComponent } from "../../components/breadcrumbs/breadcrumbs.component";
 
 @Component({
   selector: "app-configlet-detail",
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, ClarityModule],
+  imports: [
+    CommonModule,
+    FormsModule,
+    RouterLink,
+    ClarityModule,
+    BreadcrumbsComponent,
+  ],
   templateUrl: "./configlet-detail.component.html",
 })
 export class ConfigletDetailComponent implements OnInit {

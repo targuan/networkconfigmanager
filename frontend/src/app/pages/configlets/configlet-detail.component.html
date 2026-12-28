@@ -1,8 +1,15 @@
 <div class="page-header">
   <div>
-    <div class="mb-1">
-      <a routerLink="/configlets" class="small">← Retour aux configlets</a>
-    </div>
+    <app-breadcrumbs
+      [items]="[
+        { label: 'Configlets', link: '/configlets' },
+        {
+          label: creatingNew
+            ? 'Nouveau configlet'
+            : configlet?.name || 'Détail configlet',
+        },
+      ]"
+    ></app-breadcrumbs>
     <h1>
       {{ creatingNew ? "Nouveau configlet" : configlet?.name || "Configlet" }}
       @if (!creatingNew && configlet) {

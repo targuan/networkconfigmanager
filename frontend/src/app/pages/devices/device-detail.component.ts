@@ -14,6 +14,7 @@ import {
   Transport,
 } from "../../models/api.models";
 import { DiffViewerComponent } from "../../components/diff-viewer/diff-viewer.component";
+import { BreadcrumbsComponent } from "../../components/breadcrumbs/breadcrumbs.component";
 
 @Component({
   selector: "app-device-detail",
@@ -24,6 +25,7 @@ import { DiffViewerComponent } from "../../components/diff-viewer/diff-viewer.co
     RouterLink,
     ClarityModule,
     DiffViewerComponent,
+    BreadcrumbsComponent,
   ],
   templateUrl: "./device-detail.component.html",
 })
