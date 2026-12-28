@@ -1,0 +1,102 @@
+<app-breadcrumbs
+  [items]="[{ label: 'Tâches', link: '/tasks' }, { label: 'Tâche #' + taskId }]"
+></app-breadcrumbs>
+
+@if (loading) {
+  <div class="empty-state">
+    <span class="spinner spinner-inline"></span> Chargement de la tâche...
+  </div>
+} @else if (task) {
+  <div class="page-header">
+    <div>
+      <div class="flex-row">
+        <h1 style="margin: 0">
+          Tâche #{{ task.id }} — {{ task.device_hostname }}
+        </h1>
+        <span
+          class="label"
+          [ngClass]="statusBadgeClass(task.status)"
+          style="margin: 0"
+          >{{ task.status_display }}</span
+        >
+        <span
+          class="platform-chip"
+          [ngClass]="'platform-' + task.device_platform"
+          >{{ task.device_platform_display }}</span
+        >
+        @if (wsConnected) {
+          <span
+            class="label label-success"
+            style="margin: 0"
+            title="Flux WebSocket connecté"
+            >Temps réel</span
+          >
+        }
+      </div>
+      <p class="subtitle">
+        {{ task.description }} · {{ task.action_display }}
+        @if (task.change_control) {
+          · Change Control
+          <a [routerLink]="['/change-controls', task.change_control]"
+            >CC-{{ task.change_control }}</a
+          >
+        }
+      </p>
+    </div>
+    @if (canEdit) {
+      <div class="page-actions">
+        @if (task.status === "pending" || task.status === "in_change_control") {
+          <button class="btn btn-sm btn-outline" (click)="refreshDiff()">
+            <cds-icon shape="refresh"></cds-icon> Rafraîchir diff
+          </button>
+        }
+        @if (task.status === "pending") {
+          <button class="btn btn-sm btn-danger-outline" (click)="cancelTask()">
+            Annuler la tâche
+          </button>
+        }
+        @if (task.status === "completed") {
+          <button
+            class="btn btn-sm btn-warning-outline"
+            (click)="createRollback()"
+          >
+            <cds-icon shape="undo"></cds-icon> Créer rollback
+          </button>
+        }
+      </div>
+    }
+  </div>
+
+  <div class="card mb-2">
+    <div class="card-header">Diff</div>
+    <div class="card-block">
+      <app-diff-viewer
+        [title]="
+          task.configlet_name
+            ? task.configlet_name + ' (v' + task.configlet_version + ')'
+            : task.action_display
+        "
+        [unifiedDiff]="task.diff_unified"
+        [rows]="task.diff_rows"
+        [stats]="task.diff_stats"
+      ></app-diff-viewer>
+    </div>
+  </div>
+
+  @if (task.error_message) {
+    <clr-alert clrAlertType="danger" [clrAlertClosable]="false" class="mb-2">
+      <clr-alert-item>
+        <span class="alert-text">{{ task.error_message }}</span>
+      </clr-alert-item>
+    </clr-alert>
+  }
+
+  @if (task.execution_log) {
+    <div class="card">
+      <div class="card-header">Journal d'exécution</div>
+      <div class="card-block">
+        <pre class="mono-log">{{ task.execution_log }}</pre>
+      </div>
+    </div>
+  }
+}

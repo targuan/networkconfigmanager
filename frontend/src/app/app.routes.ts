@@ -7,6 +7,7 @@ import { DeviceDetailComponent } from "./pages/devices/device-detail.component";
 import { ConfigletsComponent } from "./pages/configlets/configlets.component";
 import { ConfigletDetailComponent } from "./pages/configlets/configlet-detail.component";
 import { TasksComponent } from "./pages/tasks/tasks.component";
+import { TaskDetailComponent } from "./pages/tasks/task-detail.component";
 import { ChangeControlsComponent } from "./pages/change-controls/change-controls.component";
 import { ChangeControlDetailComponent } from "./pages/change-controls/change-control-detail.component";
 
@@ -40,6 +41,11 @@ export const routes: Routes = [
     canActivate: [authGuard],
   },
   { path: "tasks", component: TasksComponent, canActivate: [authGuard] },
+  {
+    path: "tasks/:id",
+    component: TaskDetailComponent,
+    canActivate: [authGuard],
+  },
   {
     path: "change-controls",
     component: ChangeControlsComponent,

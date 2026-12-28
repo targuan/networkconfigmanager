@@ -15,7 +15,6 @@ import { AuthService } from "../../services/auth.service";
 import { ToastService } from "../../services/toast.service";
 import { WebSocketService, WsEvent } from "../../services/websocket.service";
 import { TaskDetail, TaskSummary } from "../../models/api.models";
-import { DiffViewerComponent } from "../../components/diff-viewer/diff-viewer.component";
 import { PaginationComponent } from "../../components/pagination/pagination.component";
 
 @Component({
@@ -26,7 +25,6 @@ import { PaginationComponent } from "../../components/pagination/pagination.comp
     FormsModule,
     RouterLink,
     ClarityModule,
-    DiffViewerComponent,
     PaginationComponent,
   ],
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
@@ -42,10 +40,6 @@ export class TasksComponent implements OnInit, OnDestroy {
   hasNext = false;
   hasPrevious = false;
   private wsSub: Subscription | null = null;
-
-  detailModalOpen = false;
-  detailLoading = false;
-  activeTask: TaskDetail | null = null;
 
   ccModalOpen = false;
   ccTitle = "";
@@ -110,21 +104,6 @@ export class TasksComponent implements OnInit, OnDestroy {
       if (event.executed_at) row.executed_at = event.executed_at;
       if (event.diff_stats) row.diff_stats = event.diff_stats;
     }
-
-    if (this.activeTask && this.activeTask.id === event.task_id) {
-      if (event.type === "task_status") {
-        this.activeTask.status = event.status;
-        this.activeTask.status_display = event.status_display;
-        this.activeTask.error_message = event.error_message;
-        if (event.execution_log)
-          this.activeTask.execution_log = event.execution_log;
-        if (event.executed_at) this.activeTask.executed_at = event.executed_at;
-      } else if (event.type === "task_log") {
-        this.activeTask.execution_log = event.execution_log
-          ? event.execution_log
-          : `${this.activeTask.execution_log || ""}\n${event.log_chunk}`.trim();
-      }
-    }
   }
 
   setFilter(status: string): void {
@@ -170,62 +149,7 @@ export class TasksComponent implements OnInit, OnDestroy {
   }
 
   openDetail(t: TaskSummary): void {
-    this.detailModalOpen = true;
-    this.detailLoading = true;
-    this.activeTask = null;
-    this.api.getTask(t.id).subscribe({
-      next: (detail) => {
-        this.activeTask = detail;
-        this.detailLoading = false;
-      },
-      error: () => {
-        this.detailLoading = false;
-        this.toast.error("Impossible de charger le détail de la tâche.");
-      },
-    });
-  }
-
-  refreshDiff(t: TaskDetail): void {
-    this.api.refreshTaskDiff(t.id).subscribe({
-      next: (updated) => {
-        this.activeTask = updated;
-        this.toast.success("Diff recalculé depuis la configuration active.");
-        this.load();
-      },
-      error: (err) =>
-        this.toast.error(
-          err?.error?.detail || "Erreur lors du rafraîchissement.",
-        ),
-    });
-  }
-
-  cancelTask(t: TaskDetail): void {
-    if (!confirm(`Annuler la tâche #${t.id} ?`)) return;
-    this.api.cancelTask(t.id).subscribe({
-      next: (updated) => {
-        this.activeTask = updated;
-        this.toast.success("Tâche annulée.");
-        this.load();
-      },
-      error: (err) =>
-        this.toast.error(err?.error?.detail || "Impossible d'annuler."),
-    });
-  }
-
-  createRollback(t: TaskDetail): void {
-    this.api.rollbackTask(t.id).subscribe({
-      next: (rb) => {
-        this.toast.success(
-          `Tâche de rollback #${rb.id} créée pour ${rb.device_hostname}.`,
-        );
-        this.detailModalOpen = false;
-        this.load();
-      },
-      error: (err) =>
-        this.toast.error(
-          err?.error?.detail || "Erreur lors de la création du rollback.",
-        ),
-    });
+    this.router.navigate(["/tasks", t.id]);
   }
 
   openCreateCCModal(): void {
