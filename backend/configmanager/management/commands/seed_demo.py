@@ -61,9 +61,7 @@ class Command(BaseCommand):
         approver.save()
 
         if Device.objects.exists():
-            self.stdout.write(
-                self.style.WARNING("Devices already exist — seed skipped to avoid duplicates.")
-            )
+            self.stdout.write(self.style.WARNING("Devices already exist — seed skipped to avoid duplicates."))
             return
 
         # 2. Configlets
