@@ -6,9 +6,20 @@ test.describe("Critical workflow", () => {
     await forceEnglish(page);
   });
 
-  test("assign a configlet to a device creates a task", async ({ page }) => {
+  test("create a configlet and assign it to a device", async ({ page }) => {
     await login(page, "operator", "operator123");
 
+    // Create a new configlet through the UI
+    await page.goto("/configlets/new");
+    await page.locator("#field-18").fill("E2E-Test-Configlet");
+    await page.locator("#field-19").selectOption("eos");
+    await page
+      .locator("#field-21")
+      .fill("hostname E2E\nvlan 999\n   name E2E\n");
+    await page.getByRole("button", { name: "Create configlet" }).click();
+    await page.waitForURL("**/configlets/*");
+
+    // Assign it to a device
     await page.goto("/devices");
     const row = page
       .getByRole("row")
@@ -18,14 +29,20 @@ test.describe("Critical workflow", () => {
     await page.waitForURL("**/devices/*");
 
     await page.getByRole("button", { name: "Configlet", exact: true }).click();
-    await page
-      .locator("#assign-configlet")
-      .selectOption({ label: "EOS-Spine-DC1-Standard (v1 \u2014 Arista EOS)" });
+    // Configlets already linked to another device are not offered (one-to-one)
+    await expect(
+      page.locator("#assign-configlet option", {
+        hasText: "EOS-Spine-DC1-Standard",
+      }),
+    ).toHaveCount(0);
+    await page.locator("#assign-configlet").selectOption({
+      label: "E2E-Test-Configlet (v1 \u2014 Arista EOS)",
+    });
     await page.getByRole("button", { name: "Assign and create task" }).click();
 
     await expect(page.locator(".modal-footer")).toBeHidden();
     await expect(
-      page.getByText("EOS-Spine-DC1-Standard", { exact: false }).first(),
+      page.getByText("E2E-Test-Configlet", { exact: false }).first(),
     ).toBeVisible();
   });
 

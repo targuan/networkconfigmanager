@@ -4,15 +4,6 @@
     <p class="subtitle">{{ "devices.subtitle" | translate }}</p>
   </div>
   <div class="page-actions">
-    @if (canEdit && selectedDevices.length > 0) {
-      <button class="btn btn-primary btn-sm" (click)="openBulkAssignModal()">
-        <cds-icon shape="code"></cds-icon>
-        {{
-          "devices.assignConfiglet"
-            | translate: { count: selectedDevices.length }
-        }}
-      </button>
-    }
     @if (canEdit) {
       <button class="btn btn-primary btn-sm" (click)="openCreateModal()">
         <cds-icon shape="plus"></cds-icon> {{ "devices.add" | translate }}
@@ -82,11 +73,7 @@
 </div>
 
 @if (view === "table") {
-  <clr-datagrid
-    [clrDgLoading]="loading"
-    [clrDgSelectionType]="'multi'"
-    [(clrDgSelected)]="selectedDevices"
-  >
+  <clr-datagrid [clrDgLoading]="loading">
     <clr-dg-column>Hostname</clr-dg-column>
     <clr-dg-column>{{ "devices.ipMgmt" | translate }}</clr-dg-column>
     <clr-dg-column>{{ "common.platform" | translate }}</clr-dg-column>
@@ -97,11 +84,7 @@
     <clr-dg-column>{{ "devices.compliance" | translate }}</clr-dg-column>
     <clr-dg-column>{{ "common.actions" | translate }}</clr-dg-column>
 
-    <clr-dg-row
-      *clrDgItems="let d of devices"
-      [clrDgItem]="d"
-      [clrDgSelectable]="canEdit"
-    >
+    <clr-dg-row *clrDgItems="let d of devices" [clrDgItem]="d">
       <clr-dg-cell>
         <strong>{{ d.hostname }}</strong>
         @if (d.site) {
@@ -221,89 +204,6 @@
   [hasPrevious]="hasPrevious"
   (pageChange)="onPageChange($event)"
 ></app-pagination>
-
-<!-- Bulk Assign Configlet Modal -->
-<clr-modal [(clrModalOpen)]="bulkAssignOpen" [clrModalSize]="'lg'">
-  <h3 class="modal-title">
-    {{
-      "devices.bulkAssignTitle" | translate: { count: selectedDevices.length }
-    }}
-  </h3>
-  <div class="modal-body">
-    <clr-alert clrAlertType="info" [clrAlertClosable]="false">
-      <clr-alert-item>
-        <span class="alert-text">{{ "devices.bulkInfo" | translate }}</span>
-      </clr-alert-item>
-    </clr-alert>
-
-    <div class="mt-2">
-      <div class="small muted mb-1">
-        {{ "devices.selectedDevices" | translate }}
-      </div>
-      <div class="flex-row" style="gap: 0.25rem; flex-wrap: wrap">
-        @for (d of selectedDevices; track d.id) {
-          <span class="label" style="margin: 0">{{ d.hostname }}</span>
-        }
-      </div>
-    </div>
-
-    <div class="mt-2">
-      <label class="clr-control-label" for="bulk-configlet">{{
-        "devices.configletRequired" | translate
-      }}</label>
-      <select
-        id="bulk-configlet"
-        class="clr-select w-full"
-        [(ngModel)]="bulkConfigletId"
-      >
-        <option [ngValue]="null">
-          {{ "devices.selectConfiglet" | translate }}
-        </option>
-        @for (c of bulkCompatibleConfiglets; track c.id) {
-          <option [ngValue]="c.id">
-            {{ c.name }} (v{{ c.version }} —
-            {{ "platform." + c.platform | translate }})
-          </option>
-        }
-      </select>
-      @if (bulkCompatibleConfiglets.length === 0) {
-        <div class="muted small mt-1">
-          {{ "devices.noCompatibleConfiglet" | translate }}
-        </div>
-      }
-    </div>
-
-    @if (bulkPreviewConfiglet) {
-      <div class="mt-2">
-        <div class="small muted mb-1">
-          {{ "devices.previewConfiglet" | translate }}
-        </div>
-        <pre class="mono-log">{{ bulkPreviewConfiglet.content }}</pre>
-      </div>
-    }
-  </div>
-  <div class="modal-footer">
-    <button
-      type="button"
-      class="btn btn-outline"
-      (click)="bulkAssignOpen = false"
-    >
-      {{ "common.cancel" | translate }}
-    </button>
-    <button
-      type="button"
-      class="btn btn-primary"
-      (click)="confirmBulkAssign()"
-      [disabled]="bulkSaving || bulkConfigletId === null"
-    >
-      {{
-        bulkSaving
-          ? ("devices.associating" | translate)
-          : ("devices.assignAll" | translate)
-      }}
-    </button>
-  </div>
-</clr-modal>
 
 <!-- Create Device Modal -->
 <clr-modal [(clrModalOpen)]="createModalOpen" [clrModalSize]="'lg'">

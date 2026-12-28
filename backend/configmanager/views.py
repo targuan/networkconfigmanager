@@ -144,7 +144,7 @@ class UserViewSet(viewsets.ModelViewSet):
 
 
 class ConfigletViewSet(viewsets.ModelViewSet):
-    queryset = Configlet.objects.prefetch_related("devices").select_related("created_by", "updated_by")
+    queryset = Configlet.objects.prefetch_related("device").select_related("created_by", "updated_by")
     serializer_class = ConfigletSerializer
     permission_classes = [IsOperatorOrAdminOrReadOnly]
     filterset_fields = ["platform"]
@@ -229,7 +229,7 @@ class DeviceViewSet(viewsets.ModelViewSet):
             try:
                 configlet = Configlet.objects.get(pk=configlet_id)
             except Configlet.DoesNotExist:
-                return Response({"detail": "Configlet introuvable."}, status=status.HTTP_404_NOT_FOUND)
+                return Response({"detail": "Configlet not found."}, status=status.HTTP_404_NOT_FOUND)
 
         try:
             task = assign_configlet_to_device(device, configlet, user=request.user)
@@ -334,7 +334,7 @@ class DeviceViewSet(viewsets.ModelViewSet):
                 snap = device.config_snapshots.get(pk=snapshot_id)
             except RunningConfigSnapshot.DoesNotExist:
                 return Response(
-                    {"detail": "Snapshot introuvable."},
+                    {"detail": "Snapshot not found."},
                     status=status.HTTP_404_NOT_FOUND,
                 )
             other_content = device.running_config
@@ -345,7 +345,7 @@ class DeviceViewSet(viewsets.ModelViewSet):
                     other = device.config_snapshots.get(pk=compare_with)
                 except RunningConfigSnapshot.DoesNotExist:
                     return Response(
-                        {"detail": "Snapshot de comparaison introuvable."},
+                        {"detail": "Comparison snapshot not found."},
                         status=status.HTTP_404_NOT_FOUND,
                     )
                 other_content = other.content
@@ -487,7 +487,7 @@ class ChangeControlViewSet(viewsets.ModelViewSet):
             )
         title = (request.data.get("title") or "").strip()
         if not title:
-            return Response({"detail": "Le titre du Change Control est requis."}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({"detail": "Change Control title is required."}, status=status.HTTP_400_BAD_REQUEST)
         description = request.data.get("description", "")
         task_ids = request.data.get("task_ids") or []
         if not isinstance(task_ids, list):

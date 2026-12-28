@@ -78,9 +78,14 @@ export class DeviceDetailComponent implements OnInit {
 
   get compatibleConfiglets(): Configlet[] {
     if (!this.device) return [];
-    return this.configlets.filter(
-      (c) => c.platform === "any" || c.platform === this.device?.platform,
-    );
+    return this.configlets.filter((c) => {
+      if (c.platform !== "any" && c.platform !== this.device?.platform)
+        return false;
+      return (
+        c.assigned_devices.length === 0 ||
+        c.assigned_devices.some((d) => d.id === this.device?.id)
+      );
+    });
   }
 
   get previewConfiglet(): Configlet | undefined {

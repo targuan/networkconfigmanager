@@ -141,13 +141,13 @@ class Device(models.Model):
     enable_secret = models.CharField(max_length=255, blank=True, default="")
     verify_ssl = models.BooleanField(default=False)
 
-    # One primary configlet per device (simplified CloudVision model)
-    configlet = models.ForeignKey(
+    # One-to-one: a device has at most one configlet, a configlet is linked to at most one device.
+    configlet = models.OneToOneField(
         Configlet,
         null=True,
         blank=True,
         on_delete=models.SET_NULL,
-        related_name="devices",
+        related_name="device",
     )
     running_config = models.TextField(blank=True, default="")
     intended_config = models.TextField(blank=True, default="")

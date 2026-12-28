@@ -106,7 +106,7 @@ class ConfigletSerializer(serializers.ModelSerializer):
     def get_assigned_devices(self, obj):
         return [
             {"id": d.id, "hostname": d.hostname, "platform": d.platform, "status": d.status}
-            for d in obj.devices.all().order_by("hostname")
+            for d in Device.objects.filter(configlet=obj).order_by("hostname")
         ]
 
 

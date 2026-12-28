@@ -7,7 +7,7 @@ Replica inspired by **Arista CloudVision** to manage the configuration of **Aris
 - **Device inventory** (EOS, IOS, IOS XE) with **hybrid mode**:
   - **Built-in simulator**: lets you test the entire workflow without physical devices (generates realistic EOS/IOS/IOS XE CLI transcripts and updates the `running-config`).
   - **Real drivers**: **SSH via Netmiko** (EOS, IOS, IOS XE) and **Arista eAPI (JSON-RPC)**.
-- **Configlets** (1 primary configlet per device):
+- **Configlets** (one-to-one association: a device has at most one configlet, a configlet is linked to at most one device):
   - Monospace CLI editor, platform targeting (`EOS`, `IOS`, `IOS XE`, `Multi-platform`).
   - **Versioning & complete revision history**.
 - **Automatic Task & Diff generation**:
@@ -107,7 +107,7 @@ To test error handling when executing a Change Control in simulated mode, add th
 - `POST /api/auth/token/` — JWT authentication
 - `GET /api/dashboard/stats/` — Dashboard metrics
 - `GET/POST /api/devices/` — Device inventory
-- `POST /api/devices/{id}/assign-configlet/` — Assigns a configlet and creates a task
+- `POST /api/devices/{id}/assign-configlet/` — Assigns a configlet and creates a task (rejected with `400` if the configlet is already linked to another device)
 - `POST /api/devices/{id}/test-connection/` — Tests connectivity via the driver
 - `POST /api/devices/{id}/sync-running-config/` — Retrieves the `running-config` (`?async=1` to run via Celery)
 - `GET /api/devices/{id}/diff/` — Live diff (`running` vs `intended`)

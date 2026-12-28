@@ -87,12 +87,22 @@ def create_task_for_device(
 
 @transaction.atomic
 def assign_configlet_to_device(device: Device, configlet: Configlet | None, user=None) -> Task:
-    """Assign (or unassign) a configlet on a device and automatically create a Task."""
+    """Assign (or unassign) a configlet on a device and automatically create a Task.
+
+    Association is one-to-one: a configlet can be linked to at most one device.
+    """
     if configlet is not None and configlet.platform not in (Configlet.TargetPlatform.ANY, device.platform):
         raise ValueError(
             f"Configlet '{configlet.name}' ({configlet.get_platform_display()}) "
             f"is incompatible with device '{device.hostname}' ({device.get_platform_display()})."
         )
+    if configlet is not None:
+        already_assigned = Device.objects.filter(configlet=configlet).exclude(pk=device.pk).first()
+        if already_assigned is not None:
+            raise ValueError(
+                f"Configlet '{configlet.name}' is already assigned to device "
+                f"'{already_assigned.hostname}'. Unassign it there first."
+            )
 
     device.configlet = configlet
     device.save(update_fields=["configlet", "updated_at"])
@@ -108,7 +118,7 @@ def handle_configlet_updated(configlet: Configlet, user=None, comment: str = "")
     When a configlet's content is updated, create a Task with a fresh diff for every
     device currently associated with this configlet.
     """
-    affected_devices = list(configlet.devices.all())
+    affected_devices = list(Device.objects.filter(configlet=configlet))
     created_tasks: list[Task] = []
     for device in affected_devices:
         update_device_sync_status(device)

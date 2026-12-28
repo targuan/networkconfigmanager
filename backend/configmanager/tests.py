@@ -193,6 +193,45 @@ class NetworkConfigManagerWorkflowTests(TestCase):
         )
         self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
 
+    def test_assign_configlet_already_assigned_is_rejected(self):
+        self._auth(self.operator)
+        other_eos = Device.objects.create(
+            hostname="LEAF-02",
+            management_ip="10.0.0.3",
+            platform=PlatformChoices.EOS,
+            connection_mode=Device.ConnectionMode.SIMULATED,
+            transport=Device.Transport.SIMULATED,
+            running_config="hostname LEAF-02\n",
+        )
+        res = self.client.post(
+            f"/api/devices/{self.eos_device.id}/assign-configlet/",
+            {"configlet_id": self.eos_configlet.id},
+            format="json",
+        )
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+
+        res = self.client.post(
+            f"/api/devices/{other_eos.id}/assign-configlet/",
+            {"configlet_id": self.eos_configlet.id},
+            format="json",
+        )
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("already assigned", res.data["detail"])
+        other_eos.refresh_from_db()
+        self.assertIsNone(other_eos.configlet)
+
+    def test_assign_same_configlet_to_same_device_is_idempotent(self):
+        self._auth(self.operator)
+        for _ in range(2):
+            res = self.client.post(
+                f"/api/devices/{self.eos_device.id}/assign-configlet/",
+                {"configlet_id": self.eos_configlet.id},
+                format="json",
+            )
+            self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.eos_device.refresh_from_db()
+        self.assertEqual(self.eos_device.configlet, self.eos_configlet)
+
     def test_configlet_update_supersedes_old_task_and_creates_new(self):
         self._auth(self.operator)
         r1 = self.client.post(
@@ -206,7 +245,7 @@ class NetworkConfigManagerWorkflowTests(TestCase):
             f"/api/configlets/{self.eos_configlet.id}/",
             {
                 "content": "hostname LEAF-01\nvlan 30\n   name V30\n",
-                "comment": "Ajout VLAN 30",
+                "comment": "Add VLAN 30",
             },
             format="json",
         )
