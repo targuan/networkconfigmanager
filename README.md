@@ -50,6 +50,8 @@ docker compose up --build
 | Approver | `approver` | `approver123` |
 | Administrator | `admin` | `admin123` |
 
+Users can hold **multiple roles**; permissions are the union of the assigned roles. Administrators can manage accounts (creation, roles, activation/deactivation, password reset) from the **Users** page, restricted to the admin role.
+
 ## Local development
 
 ### Backend

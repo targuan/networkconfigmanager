@@ -37,11 +37,29 @@ export interface User {
   email: string;
   first_name: string;
   last_name: string;
-  role: UserRole;
+  roles: UserRole[];
   role_display: string;
   can_edit_config: boolean;
   can_approve_cc: boolean;
+  is_admin: boolean;
   is_active: boolean;
+  date_joined: string;
+}
+
+export interface Role {
+  id: number;
+  name: UserRole;
+  name_display: string;
+}
+
+export interface UserFormPayload {
+  username?: string;
+  email?: string;
+  first_name?: string;
+  last_name?: string;
+  password?: string;
+  roles?: UserRole[];
+  is_active?: boolean;
 }
 
 export interface AuthResponse {

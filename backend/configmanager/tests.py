@@ -13,6 +13,7 @@ from .models import (
     ConfigletRevision,
     Device,
     PlatformChoices,
+    Role,
     RunningConfigSnapshot,
     Task,
     User,
@@ -25,9 +26,12 @@ from .models import (
 )
 class NetworkConfigManagerWorkflowTests(TestCase):
     def setUp(self):
-        self.operator = User.objects.create_user(username="op1", password="password123", role=User.Role.OPERATOR)
-        self.approver = User.objects.create_user(username="app1", password="password123", role=User.Role.APPROVER)
-        self.admin = User.objects.create_user(username="adm1", password="password123", role=User.Role.ADMIN)
+        self.operator = User.objects.create_user(username="op1", password="password123")
+        self.operator.roles.add(Role.objects.get_or_create(name=Role.Name.OPERATOR)[0])
+        self.approver = User.objects.create_user(username="app1", password="password123")
+        self.approver.roles.add(Role.objects.get_or_create(name=Role.Name.APPROVER)[0])
+        self.admin = User.objects.create_user(username="adm1", password="password123")
+        self.admin.roles.add(Role.objects.get_or_create(name=Role.Name.ADMIN)[0])
 
         self.client = APIClient()
 
@@ -455,7 +459,8 @@ class NetworkConfigManagerWorkflowTests(TestCase):
 )
 class WebSocketRealtimeTests(TestCase):
     def setUp(self):
-        self.operator = User.objects.create_user(username="ws_op", password="password123", role=User.Role.OPERATOR)
+        self.operator = User.objects.create_user(username="ws_op", password="password123")
+        self.operator.roles.add(Role.objects.get_or_create(name=Role.Name.OPERATOR)[0])
         self.device = Device.objects.create(
             hostname="WS-LEAF-01",
             management_ip="10.0.0.50",
@@ -515,3 +520,101 @@ class WebSocketRealtimeTests(TestCase):
             await comm.disconnect()
 
         async_to_sync(run)()
+
+
+@override_settings(
+    CELERY_TASK_ALWAYS_EAGER=True,
+    CHANNEL_LAYERS={"default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}},
+)
+class UserManagementTests(TestCase):
+    def setUp(self):
+        self.operator = User.objects.create_user(username="op1", password="password123")
+        self.operator.roles.add(Role.objects.get_or_create(name=Role.Name.OPERATOR)[0])
+        self.admin = User.objects.create_user(username="adm1", password="password123")
+        self.admin.roles.add(Role.objects.get_or_create(name=Role.Name.ADMIN)[0])
+        self.client = APIClient()
+
+    def _auth(self, user):
+        self.client.force_authenticate(user=user)
+
+    def test_non_admin_cannot_list_users(self):
+        self._auth(self.operator)
+        res = self.client.get("/api/users/")
+        self.assertEqual(res.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_non_admin_cannot_list_roles(self):
+        self._auth(self.operator)
+        res = self.client.get("/api/roles/")
+        self.assertEqual(res.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_admin_can_list_users_and_roles(self):
+        self._auth(self.admin)
+        res = self.client.get("/api/users/")
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        usernames = [u["username"] for u in res.data["results"]]
+        self.assertIn("op1", usernames)
+
+        res = self.client.get("/api/roles/")
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        names = [r["name"] for r in res.data]
+        self.assertEqual(names, ["admin", "approver", "operator"])
+
+    def test_admin_can_create_user_with_multiple_roles(self):
+        self._auth(self.admin)
+        res = self.client.post(
+            "/api/users/",
+            {
+                "username": "multi1",
+                "password": "password123",
+                "email": "multi@ncm.local",
+                "roles": ["operator", "approver"],
+            },
+            format="json",
+        )
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED)
+        user = User.objects.get(username="multi1")
+        self.assertTrue(user.can_edit_config)
+        self.assertTrue(user.can_approve_cc)
+        self.assertFalse(user.is_admin)
+        self.assertTrue(user.check_password("password123"))
+
+    def test_admin_can_update_roles_active_and_password(self):
+        self._auth(self.admin)
+        res = self.client.patch(
+            f"/api/users/{self.operator.id}/",
+            {"roles": ["approver"], "is_active": False},
+            format="json",
+        )
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.operator.refresh_from_db()
+        self.assertFalse(self.operator.can_edit_config)
+        self.assertTrue(self.operator.can_approve_cc)
+        self.assertFalse(self.operator.is_active)
+
+        res = self.client.patch(
+            f"/api/users/{self.operator.id}/",
+            {"password": "newpassword123"},
+            format="json",
+        )
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.operator.refresh_from_db()
+        self.assertTrue(self.operator.check_password("newpassword123"))
+
+    def test_combined_roles_grant_union_of_permissions(self):
+        user = User.objects.create_user(username="combo1", password="password123")
+        user.roles.add(Role.objects.get(name=Role.Name.OPERATOR))
+        user.roles.add(Role.objects.get(name=Role.Name.APPROVER))
+        self.assertTrue(user.can_edit_config)
+        self.assertTrue(user.can_approve_cc)
+        self.assertFalse(user.is_admin)
+
+        self._auth(self.admin)
+        res = self.client.patch(
+            f"/api/users/{user.id}/",
+            {"roles": ["operator"]},
+            format="json",
+        )
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        user.refresh_from_db()
+        self.assertTrue(user.can_edit_config)
+        self.assertFalse(user.can_approve_cc)

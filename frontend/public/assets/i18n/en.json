@@ -6,7 +6,8 @@
     "tasks": "Tasks & Diffs",
     "changeControls": "Change Controls",
     "logout": "Sign out",
-    "role": "Role"
+    "role": "Role",
+    "users": "Users"
   },
   "common": {
     "loading": "Loading...",
@@ -389,5 +390,31 @@
     "rejectReasonRequired": "Please provide a rejection reason.",
     "rejectError": "Error during rejection.",
     "cancelError": "Error during cancellation."
+  },
+  "users": {
+    "title": "User management",
+    "subtitle": "Manage user accounts and roles (administrators only)",
+    "add": "Add user",
+    "searchPlaceholder": "Search username, name, email...",
+    "username": "Username",
+    "fullName": "Full name",
+    "email": "Email",
+    "firstName": "First name",
+    "lastName": "Last name",
+    "roles": "Roles",
+    "noRoles": "No role",
+    "active": "Active",
+    "inactive": "Inactive",
+    "dateJoined": "Date joined",
+    "newUser": "New user",
+    "editUser": "Edit user",
+    "password": "Password",
+    "passwordHintCreate": "Minimum 6 characters",
+    "passwordHintEdit": "Leave empty to keep the current password",
+    "requiredFields": "Username and password are required.",
+    "passwordTooShort": "Password must be at least 6 characters.",
+    "saveError": "Failed to save user.",
+    "created": "User created.",
+    "updated": "User updated."
   }
 }

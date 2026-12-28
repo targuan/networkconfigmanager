@@ -7,6 +7,7 @@ from configmanager.models import (
     ConfigletRevision,
     Device,
     PlatformChoices,
+    Role,
     Task,
     User,
 )
@@ -28,13 +29,13 @@ class Command(BaseCommand):
                 "email": "admin@ncm.local",
                 "first_name": "Admin",
                 "last_name": "Network",
-                "role": User.Role.ADMIN,
                 "is_staff": True,
                 "is_superuser": True,
             },
         )
         admin.set_password("admin123")
         admin.save()
+        admin.roles.add(Role.objects.get_or_create(name=Role.Name.ADMIN)[0])
 
         operator, _ = User.objects.get_or_create(
             username="operator",
@@ -42,11 +43,11 @@ class Command(BaseCommand):
                 "email": "operator@ncm.local",
                 "first_name": "Camille",
                 "last_name": "Laurent",
-                "role": User.Role.OPERATOR,
             },
         )
         operator.set_password("operator123")
         operator.save()
+        operator.roles.add(Role.objects.get_or_create(name=Role.Name.OPERATOR)[0])
 
         approver, _ = User.objects.get_or_create(
             username="approver",
@@ -54,11 +55,11 @@ class Command(BaseCommand):
                 "email": "approver@ncm.local",
                 "first_name": "Thomas",
                 "last_name": "Bernard",
-                "role": User.Role.APPROVER,
             },
         )
         approver.set_password("approver123")
         approver.save()
+        approver.roles.add(Role.objects.get_or_create(name=Role.Name.APPROVER)[0])
 
         if Device.objects.exists():
             self.stdout.write(self.style.WARNING("Devices already exist — seed skipped to avoid duplicates."))

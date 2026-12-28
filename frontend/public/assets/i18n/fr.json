@@ -6,7 +6,8 @@
     "tasks": "Tâches & Diffs",
     "changeControls": "Change Controls",
     "logout": "Se déconnecter",
-    "role": "Rôle"
+    "role": "Rôle",
+    "users": "Utilisateurs"
   },
   "common": {
     "loading": "Chargement...",
@@ -389,5 +390,31 @@
     "rejectReasonRequired": "Veuillez indiquer un motif de rejet.",
     "rejectError": "Erreur lors du rejet.",
     "cancelError": "Erreur lors de l'annulation."
+  },
+  "users": {
+    "title": "Gestion des utilisateurs",
+    "subtitle": "Gérer les comptes utilisateurs et les rôles (réservé aux administrateurs)",
+    "add": "Ajouter un utilisateur",
+    "searchPlaceholder": "Rechercher username, nom, email...",
+    "username": "Nom d'utilisateur",
+    "fullName": "Nom complet",
+    "email": "Email",
+    "firstName": "Prénom",
+    "lastName": "Nom",
+    "roles": "Rôles",
+    "noRoles": "Aucun rôle",
+    "active": "Actif",
+    "inactive": "Inactif",
+    "dateJoined": "Date de création",
+    "newUser": "Nouvel utilisateur",
+    "editUser": "Modifier l'utilisateur",
+    "password": "Mot de passe",
+    "passwordHintCreate": "6 caractères minimum",
+    "passwordHintEdit": "Laisser vide pour conserver le mot de passe actuel",
+    "requiredFields": "Le nom d'utilisateur et le mot de passe sont requis.",
+    "passwordTooShort": "Le mot de passe doit faire au moins 6 caractères.",
+    "saveError": "Échec de l'enregistrement de l'utilisateur.",
+    "created": "Utilisateur créé.",
+    "updated": "Utilisateur mis à jour."
   }
 }
