@@ -50,15 +50,11 @@ class NetworkConfigManagerWorkflowTests(TestCase):
         self.eos_configlet = Configlet.objects.create(
             name="EOS-Leaf-Base",
             platform=Configlet.TargetPlatform.EOS,
-            content="hostname LEAF-01\nvlan 10\n   name NEW\nvlan 20\n   name PROD\n",
-            version=1,
-            created_by=self.operator,
-            updated_by=self.operator,
         )
         ConfigletRevision.objects.create(
             configlet=self.eos_configlet,
             version=1,
-            content=self.eos_configlet.content,
+            content="hostname LEAF-01\nvlan 10\n   name NEW\nvlan 20\n   name PROD\n",
             comment="Initial",
             author=self.operator,
         )
@@ -115,8 +111,13 @@ class NetworkConfigManagerWorkflowTests(TestCase):
         configlet = Configlet.objects.create(
             name="EOS-Real",
             platform=Configlet.TargetPlatform.EOS,
-            content="hostname REAL-01\nvlan 99\n",
+        )
+        ConfigletRevision.objects.create(
+            configlet=configlet,
             version=1,
+            content="hostname REAL-01\nvlan 99\n",
+            comment="Initial",
+            author=self.operator,
         )
         device = Device.objects.create(
             hostname="REAL-01",
@@ -356,7 +357,13 @@ class NetworkConfigManagerWorkflowTests(TestCase):
         bad_cfg = Configlet.objects.create(
             name="EOS-Bad",
             platform=Configlet.TargetPlatform.EOS,
+        )
+        ConfigletRevision.objects.create(
+            configlet=bad_cfg,
+            version=1,
             content="hostname LEAF-01\n__SIMULATE_ERROR__\n",
+            comment="Initial",
+            author=self.operator,
         )
         self._auth(self.operator)
         r_assign = self.client.post(

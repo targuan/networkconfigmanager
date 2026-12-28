@@ -171,10 +171,6 @@ end"""
             name="EOS-Spine-DC1-Standard",
             description="Reference BGP/ECMP configuration for Arista EOS spines in the PAR-DC1 datacenter.",
             platform=Configlet.TargetPlatform.EOS,
-            content=eos_spine_cfg,
-            version=1,
-            created_by=operator,
-            updated_by=operator,
         )
         ConfigletRevision.objects.create(
             configlet=c_eos_spine, version=1, content=eos_spine_cfg, comment="Initial baseline", author=operator
@@ -184,10 +180,6 @@ end"""
             name="EOS-Leaf-DC1-VLANs",
             description="VLANs and L3 uplink template for Arista EOS Leaf switches.",
             platform=Configlet.TargetPlatform.EOS,
-            content=eos_leaf_cfg,
-            version=1,
-            created_by=operator,
-            updated_by=operator,
         )
         ConfigletRevision.objects.create(
             configlet=c_eos_leaf, version=1, content=eos_leaf_cfg, comment="Initial baseline", author=operator
@@ -197,10 +189,6 @@ end"""
             name="IOSXE-Core-Campus",
             description="SSH, NTP, Syslog and VLANs security baseline for Cisco Catalyst 9500 cores (IOS XE).",
             platform=Configlet.TargetPlatform.IOSXE,
-            content=iosxe_core_cfg,
-            version=1,
-            created_by=operator,
-            updated_by=operator,
         )
         ConfigletRevision.objects.create(
             configlet=c_iosxe_core, version=1, content=iosxe_core_cfg, comment="Initial baseline", author=operator
@@ -210,10 +198,6 @@ end"""
             name="IOS-Access-Edge",
             description="Standard hardening and access VLANs for Cisco IOS 2960X switches.",
             platform=Configlet.TargetPlatform.IOS,
-            content=ios_access_cfg,
-            version=1,
-            created_by=operator,
-            updated_by=operator,
         )
         ConfigletRevision.objects.create(
             configlet=c_ios_access, version=1, content=ios_access_cfg, comment="Initial baseline", author=operator
