@@ -97,6 +97,7 @@ kubectl apply -k k8s/
 ## Business attention points
 
 - **Strict RBAC**: `OPERATOR`, `APPROVER`, `ADMIN`. An approver cannot approve their own change control. Do not weaken these permissions.
+- **One-to-one configlet association**: a configlet can be linked to at most one device (`Device.configlet` is a `OneToOneField`). Assigning an already-used configlet is rejected with `400`; the device assign modal only offers free configlets. The devices bulk-assign feature was removed.
 - **Change Controls**: execution is impossible while the change control is not approved; a rejection requires a comment.
 - **Simulator mode**: devices in `SIMULATED` mode never touch real equipment. The `__SIMULATE_ERROR__` line in a configlet simulates an execution error.
 - **Migrations at startup**: the backend entrypoint runs `migrate` and `collectstatic` unless `RUN_MIGRATIONS=false` (Celery worker). In production, `AUTO_SEED_DEMO=false`.

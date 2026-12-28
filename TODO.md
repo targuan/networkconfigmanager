@@ -46,7 +46,6 @@ Improvement ideas for NetCM, organized by category. Already completed items are 
 - Lists and details separated, filters/pagination persisted in URL
 - Breadcrumbs on detail pages
 - Task detail page
-- Bulk configlet assignment from the devices datagrid
 - Global search in the header + card view for inventory
 - Proactive drift detection and running-config history archive
 - State management migration to Angular signals
