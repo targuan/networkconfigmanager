@@ -12,38 +12,7 @@
           >
         </a>
       </div>
-      <div class="header-nav">
-        <a
-          routerLink="/dashboard"
-          routerLinkActive="active"
-          class="nav-link nav-text"
-          >Vue d'ensemble</a
-        >
-        <a
-          routerLink="/devices"
-          routerLinkActive="active"
-          class="nav-link nav-text"
-          >Équipements</a
-        >
-        <a
-          routerLink="/configlets"
-          routerLinkActive="active"
-          class="nav-link nav-text"
-          >Configlets</a
-        >
-        <a
-          routerLink="/tasks"
-          routerLinkActive="active"
-          class="nav-link nav-text"
-          >Tâches</a
-        >
-        <a
-          routerLink="/change-controls"
-          routerLinkActive="active"
-          class="nav-link nav-text"
-          >Change Controls</a
-        >
-      </div>
+      <app-global-search></app-global-search>
       <div class="header-actions">
         @if (user) {
           <clr-dropdown>

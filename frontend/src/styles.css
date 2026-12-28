@@ -391,3 +391,15 @@ body {
 .clr-modal-body .clr-form-control {
   margin-top: 0.75rem;
 }
+
+/* Cards grid view for device inventory */
+.cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 1rem;
+  margin-top: 0.5rem;
+}
+
+.device-card .card-block {
+  padding: 0.75rem;
+}

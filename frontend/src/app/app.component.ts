@@ -15,6 +15,7 @@ import { ClarityModule } from "@clr/angular";
 import { AuthService } from "./services/auth.service";
 import { ToastMessage, ToastService } from "./services/toast.service";
 import { User } from "./models/api.models";
+import { GlobalSearchComponent } from "./components/global-search/global-search.component";
 
 @Component({
   selector: "app-root",
@@ -25,6 +26,7 @@ import { User } from "./models/api.models";
     RouterLink,
     RouterLinkActive,
     ClarityModule,
+    GlobalSearchComponent,
   ],
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
   templateUrl: "./app.component.html",

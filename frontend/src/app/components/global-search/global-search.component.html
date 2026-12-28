@@ -1,0 +1,71 @@
+<div class="global-search">
+  <input
+    type="text"
+    class="search-input"
+    placeholder="Rechercher..."
+    aria-label="Recherche globale"
+    [(ngModel)]="term"
+    (ngModelChange)="onTermChange()"
+    (focus)="opened = true"
+  />
+  @if (opened && term.trim().length >= 2) {
+    <div class="search-dropdown">
+      @if (loading) {
+        <div class="search-status">
+          <span class="spinner spinner-inline"></span> Recherche...
+        </div>
+      } @else if (!hasResults) {
+        <div class="search-status muted">Aucun résultat.</div>
+      } @else {
+        @if (results.devices.length > 0) {
+          <div class="search-group-label">Équipements</div>
+          @for (d of results.devices; track d.id) {
+            <button
+              type="button"
+              class="search-item"
+              (click)="go(['/devices', d.id])"
+            >
+              <strong>{{ d.hostname }}</strong>
+            </button>
+          }
+        }
+        @if (results.configlets.length > 0) {
+          <div class="search-group-label">Configlets</div>
+          @for (c of results.configlets; track c.id) {
+            <button
+              type="button"
+              class="search-item"
+              (click)="go(['/configlets', c.id])"
+            >
+              <strong>{{ c.name }}</strong>
+            </button>
+          }
+        }
+        @if (results.tasks.length > 0) {
+          <div class="search-group-label">Tâches</div>
+          @for (t of results.tasks; track t.id) {
+            <button
+              type="button"
+              class="search-item"
+              (click)="go(['/tasks', t.id])"
+            >
+              <strong>#{{ t.id }}</strong> {{ t.device_hostname }}
+            </button>
+          }
+        }
+        @if (results.changeControls.length > 0) {
+          <div class="search-group-label">Change Controls</div>
+          @for (cc of results.changeControls; track cc.id) {
+            <button
+              type="button"
+              class="search-item"
+              (click)="go(['/change-controls', cc.id])"
+            >
+              <strong>CC-{{ cc.id }}</strong> {{ cc.title }}
+            </button>
+          }
+        }
+      }
+    </div>
+  }
+</div>

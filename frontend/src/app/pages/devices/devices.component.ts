@@ -36,6 +36,7 @@ export class DevicesComponent implements OnInit {
   search = "";
   filterPlatform = "";
   filterStatus = "";
+  view: "table" | "cards" = "table";
   page = 1;
   totalCount = 0;
   hasNext = false;
@@ -79,6 +80,7 @@ export class DevicesComponent implements OnInit {
     this.search = qp.get("search") || "";
     this.filterPlatform = qp.get("platform") || "";
     this.filterStatus = qp.get("status") || "";
+    this.view = qp.get("view") === "cards" ? "cards" : "table";
     this.load();
     this.api.getConfiglets().subscribe({
       next: (res) => (this.configlets = res.results),
@@ -105,6 +107,7 @@ export class DevicesComponent implements OnInit {
         search: this.search || null,
         platform: this.filterPlatform || null,
         status: this.filterStatus || null,
+        view: this.view === "cards" ? "cards" : null,
       },
       queryParamsHandling: "merge",
       replaceUrl: true,
@@ -135,6 +138,11 @@ export class DevicesComponent implements OnInit {
 
   openDetail(d: Device): void {
     this.router.navigate(["/devices", d.id]);
+  }
+
+  setView(view: "table" | "cards"): void {
+    this.view = view;
+    this.updateQueryParams();
   }
 
   openBulkAssignModal(): void {
