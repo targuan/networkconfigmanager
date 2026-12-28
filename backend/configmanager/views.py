@@ -144,22 +144,23 @@ class UserViewSet(viewsets.ModelViewSet):
 
 
 class ConfigletViewSet(viewsets.ModelViewSet):
-    queryset = Configlet.objects.prefetch_related("device").select_related("created_by", "updated_by")
+    queryset = Configlet.objects.all()
     serializer_class = ConfigletSerializer
     permission_classes = [IsOperatorOrAdminOrReadOnly]
     filterset_fields = ["platform"]
-    search_fields = ["name", "description", "content", "platform"]
-    ordering_fields = ["name", "updated_at", "version"]
+    search_fields = ["name", "description", "platform", "revisions__content"]
+    ordering_fields = ["name"]
 
     def create(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         comment = serializer.validated_data.pop("comment", "Initial creation")
-        configlet = serializer.save(created_by=request.user, updated_by=request.user, version=1)
+        content = serializer.validated_data.pop("content", "")
+        configlet = serializer.save()
         ConfigletRevision.objects.create(
             configlet=configlet,
             version=1,
-            content=configlet.content,
+            content=content,
             comment=comment or "Initial creation",
             author=request.user,
         )
@@ -174,21 +175,19 @@ class ConfigletViewSet(viewsets.ModelViewSet):
         serializer = self.get_serializer(instance, data=request.data, partial=partial)
         serializer.is_valid(raise_exception=True)
         comment = serializer.validated_data.pop("comment", "")
-
-        new_content = serializer.validated_data.get("content", old_content)
+        new_content = serializer.validated_data.pop("content", old_content)
         content_changed = new_content != old_content
 
-        if content_changed:
-            instance.version += 1
-        configlet = serializer.save(updated_by=request.user, version=instance.version)
+        configlet = serializer.save()
 
         created_tasks = []
         if content_changed:
+            new_version = configlet.version + 1
             ConfigletRevision.objects.create(
                 configlet=configlet,
-                version=configlet.version,
-                content=configlet.content,
-                comment=comment or f"Update v{configlet.version}",
+                version=new_version,
+                content=new_content,
+                comment=comment or f"Update v{new_version}",
                 author=request.user,
             )
             created_tasks = handle_configlet_updated(configlet, user=request.user, comment=comment)

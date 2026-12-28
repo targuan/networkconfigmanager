@@ -47,27 +47,47 @@ class Configlet(models.Model):
         choices=TargetPlatform.choices,
         default=TargetPlatform.ANY,
     )
-    content = models.TextField(blank=True, default="")
-    version = models.PositiveIntegerField(default=1)
-    created_by = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
-        null=True,
-        blank=True,
-        on_delete=models.SET_NULL,
-        related_name="created_configlets",
-    )
-    updated_by = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
-        null=True,
-        blank=True,
-        on_delete=models.SET_NULL,
-        related_name="updated_configlets",
-    )
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         ordering = ["name"]
+
+    @property
+    def first_revision(self) -> "ConfigletRevision | None":
+        return self.revisions.order_by("version").first()
+
+    @property
+    def latest_revision(self) -> "ConfigletRevision | None":
+        return self.revisions.order_by("-version").first()
+
+    @property
+    def content(self) -> str:
+        revision = self.latest_revision
+        return revision.content if revision else ""
+
+    @property
+    def version(self) -> int:
+        revision = self.latest_revision
+        return revision.version if revision else 0
+
+    @property
+    def created_by(self):
+        revision = self.first_revision
+        return revision.author if revision else None
+
+    @property
+    def updated_by(self):
+        revision = self.latest_revision
+        return revision.author if revision else None
+
+    @property
+    def created_at(self):
+        revision = self.first_revision
+        return revision.created_at if revision else None
+
+    @property
+    def updated_at(self):
+        revision = self.latest_revision
+        return revision.created_at if revision else None
 
     def __str__(self) -> str:
         return f"{self.name} (v{self.version})"

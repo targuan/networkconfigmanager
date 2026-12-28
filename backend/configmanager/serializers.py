@@ -68,7 +68,8 @@ class ConfigletRevisionSerializer(serializers.ModelSerializer):
 
 class ConfigletSerializer(serializers.ModelSerializer):
     platform_display = serializers.CharField(source="get_platform_display", read_only=True)
-    device_count = serializers.IntegerField(source="devices.count", read_only=True)
+    content = serializers.CharField(required=False, allow_blank=True)
+    device_count = serializers.SerializerMethodField()
     assigned_devices = serializers.SerializerMethodField()
     created_by_username = serializers.CharField(source="created_by.username", read_only=True, default="")
     updated_by_username = serializers.CharField(source="updated_by.username", read_only=True, default="")
@@ -102,6 +103,9 @@ class ConfigletSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
         ]
+
+    def get_device_count(self, obj):
+        return Device.objects.filter(configlet=obj).count()
 
     def get_assigned_devices(self, obj):
         return [
