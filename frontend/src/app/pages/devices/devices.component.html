@@ -52,76 +52,147 @@
     <option value="unassigned">Sans configlet</option>
     <option value="unreachable">Injoignable</option>
   </select>
+  <div class="btn-group btn-sm" role="group" aria-label="Vue">
+    <button
+      type="button"
+      class="btn"
+      [class.btn-primary]="view === 'table'"
+      (click)="setView('table')"
+    >
+      Liste
+    </button>
+    <button
+      type="button"
+      class="btn"
+      [class.btn-primary]="view === 'cards'"
+      (click)="setView('cards')"
+    >
+      Cartes
+    </button>
+  </div>
 </div>
 
-<clr-datagrid [clrDgLoading]="loading" [(clrDgSelected)]="selectedDevices">
-  <clr-dg-column>Hostname</clr-dg-column>
-  <clr-dg-column>IP Mgmt</clr-dg-column>
-  <clr-dg-column>Plateforme</clr-dg-column>
-  <clr-dg-column>Mode / Transport</clr-dg-column>
-  <clr-dg-column>Configlet associé</clr-dg-column>
-  <clr-dg-column>Conformité</clr-dg-column>
-  <clr-dg-column>Actions</clr-dg-column>
+@if (view === "table") {
+  <clr-datagrid [clrDgLoading]="loading" [(clrDgSelected)]="selectedDevices">
+    <clr-dg-column>Hostname</clr-dg-column>
+    <clr-dg-column>IP Mgmt</clr-dg-column>
+    <clr-dg-column>Plateforme</clr-dg-column>
+    <clr-dg-column>Mode / Transport</clr-dg-column>
+    <clr-dg-column>Configlet associé</clr-dg-column>
+    <clr-dg-column>Conformité</clr-dg-column>
+    <clr-dg-column>Actions</clr-dg-column>
 
-  <clr-dg-row
-    *clrDgItems="let d of devices"
-    [clrDgItem]="d"
-    [clrDgSelectable]="canEdit"
-  >
-    <clr-dg-cell>
-      <strong>{{ d.hostname }}</strong>
-      @if (d.site) {
-        <div class="muted small">{{ d.site }}</div>
-      }
-    </clr-dg-cell>
-    <clr-dg-cell
-      ><code>{{ d.management_ip }}</code></clr-dg-cell
+    <clr-dg-row
+      *clrDgItems="let d of devices"
+      [clrDgItem]="d"
+      [clrDgSelectable]="canEdit"
     >
-    <clr-dg-cell>
-      <span class="platform-chip" [ngClass]="'platform-' + d.platform">{{
-        d.platform_display
-      }}</span>
-    </clr-dg-cell>
-    <clr-dg-cell>
-      <span
-        class="label"
-        [ngClass]="
-          d.connection_mode === 'real' ? 'label-warning' : 'label-info'
-        "
-        style="margin: 0"
+      <clr-dg-cell>
+        <strong>{{ d.hostname }}</strong>
+        @if (d.site) {
+          <div class="muted small">{{ d.site }}</div>
+        }
+      </clr-dg-cell>
+      <clr-dg-cell
+        ><code>{{ d.management_ip }}</code></clr-dg-cell
       >
-        {{ d.connection_mode_display }}
-      </span>
-      <div class="muted small">{{ d.transport_display }}</div>
-    </clr-dg-cell>
-    <clr-dg-cell>
-      @if (d.configlet_name) {
-        <span class="small"
-          ><strong>{{ d.configlet_name }}</strong>
-          <span class="muted">v{{ d.configlet_version }}</span></span
+      <clr-dg-cell>
+        <span class="platform-chip" [ngClass]="'platform-' + d.platform">{{
+          d.platform_display
+        }}</span>
+      </clr-dg-cell>
+      <clr-dg-cell>
+        <span
+          class="label"
+          [ngClass]="
+            d.connection_mode === 'real' ? 'label-warning' : 'label-info'
+          "
+          style="margin: 0"
         >
-      } @else {
-        <span class="muted small">Aucun</span>
-      }
-    </clr-dg-cell>
-    <clr-dg-cell>
-      <span
-        class="label"
-        [ngClass]="statusBadgeClass(d.status)"
-        style="margin: 0"
-      >
-        {{ d.status_display }}
-      </span>
-    </clr-dg-cell>
-    <clr-dg-cell>
-      <button class="btn btn-sm btn-primary" (click)="openDetail(d)">
-        Ouvrir
-      </button>
-    </clr-dg-cell>
-  </clr-dg-row>
+          {{ d.connection_mode_display }}
+        </span>
+        <div class="muted small">{{ d.transport_display }}</div>
+      </clr-dg-cell>
+      <clr-dg-cell>
+        @if (d.configlet_name) {
+          <span class="small"
+            ><strong>{{ d.configlet_name }}</strong>
+            <span class="muted">v{{ d.configlet_version }}</span></span
+          >
+        } @else {
+          <span class="muted small">Aucun</span>
+        }
+      </clr-dg-cell>
+      <clr-dg-cell>
+        <span
+          class="label"
+          [ngClass]="statusBadgeClass(d.status)"
+          style="margin: 0"
+        >
+          {{ d.status_display }}
+        </span>
+      </clr-dg-cell>
+      <clr-dg-cell>
+        <button class="btn btn-sm btn-primary" (click)="openDetail(d)">
+          Ouvrir
+        </button>
+      </clr-dg-cell>
+    </clr-dg-row>
 
-  <clr-dg-footer>{{ totalCount }} équipement(s)</clr-dg-footer>
-</clr-datagrid>
+    <clr-dg-footer>{{ totalCount }} équipement(s)</clr-dg-footer>
+  </clr-datagrid>
+} @else {
+  @if (loading) {
+    <div class="empty-state">
+      <span class="spinner spinner-inline"></span> Chargement...
+    </div>
+  } @else if (devices.length === 0) {
+    <div class="empty-state muted">Aucun équipement trouvé.</div>
+  } @else {
+    <div class="cards-grid">
+      @for (d of devices; track d.id) {
+        <div class="card device-card">
+          <div class="card-block">
+            <div
+              class="flex-row"
+              style="justify-content: space-between; align-items: center"
+            >
+              <strong>{{ d.hostname }}</strong>
+              <span
+                class="label"
+                [ngClass]="statusBadgeClass(d.status)"
+                style="margin: 0"
+                >{{ d.status_display }}</span
+              >
+            </div>
+            <div class="muted small mt-1">
+              <code>{{ d.management_ip }}</code>
+            </div>
+            <div class="mt-1">
+              <span
+                class="platform-chip"
+                [ngClass]="'platform-' + d.platform"
+                >{{ d.platform_display }}</span
+              >
+            </div>
+            <div class="small muted mt-1">
+              @if (d.configlet_name) {
+                {{ d.configlet_name }} (v{{ d.configlet_version }})
+              } @else {
+                Aucun configlet
+              }
+            </div>
+            <div class="mt-2">
+              <button class="btn btn-sm btn-primary" (click)="openDetail(d)">
+                Ouvrir
+              </button>
+            </div>
+          </div>
+        </div>
+      }
+    </div>
+  }
+}
 
 <app-pagination
   [page]="page"

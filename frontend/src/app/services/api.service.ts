@@ -164,11 +164,12 @@ export class ApiService {
   getChangeControls(
     status?: string,
     page?: number,
+    search?: string,
   ): Observable<PaginatedResponse<ChangeControlSummary>> {
     return this.http.get<PaginatedResponse<ChangeControlSummary>>(
       "/api/change-controls/",
       {
-        params: this.listParams({ status, page }),
+        params: this.listParams({ status, page, search }),
       },
     );
   }
