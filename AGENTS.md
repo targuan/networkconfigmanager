@@ -61,6 +61,7 @@ npm install
 npm start          # ng serve with /api -> http://localhost:8000 proxy
 npm run build      # production build
 npm test           # unit tests (Vitest via @angular/build:unit-test)
+npm run test:e2e   # E2E tests (Playwright, starts backend + frontend automatically)
 npm run lint       # ESLint (angular-eslint)
 npm run format:check # Prettier --check
 ```
@@ -85,6 +86,8 @@ kubectl apply -k k8s/
 - Accessibility and style ESLint rules (`prefer-inject`, associated labels, keyboard navigation) are set to `error`: do not disable them or downgrade them to warnings.
 - Backend tests use Django `TestCase` + DRF `APIClient`, with `CELERY_TASK_ALWAYS_EAGER=True` and an in-memory channel layer (`override_settings`). Follow this pattern for any new test.
 - Frontend tests use Vitest with `.spec.ts` files next to the tested services.
+- E2E tests use Playwright (`frontend/e2e/`, config `frontend/playwright.config.ts`): they start the backend (SQLite + `CELERY_TASK_ALWAYS_EAGER=1` + in-memory channel layer, no Redis needed) and the Angular dev server automatically. Cover critical flows (login, configlet assignment, change control approval/execution). Run with `npm run test:e2e` (first run: `npx playwright install --with-deps chromium`).
+- Clarity datagrid selection requires `[clrDgSelectionType]="'multi'"` on `clr-datagrid` ; binding `clrDgSelected` alone renders no checkboxes.
 - **API pagination**: DRF `list` endpoints are paginated (`PageNumberPagination`, 50 items per page). Responses have the shape `{count, next, previous, results}`; the frontend uses the `app-pagination` component and passes filters (`search`, `platform`, `status`, `page`) to the server.
 - **i18n**: any new UI text must be added as a key in both `frontend/public/assets/i18n/fr.json` and `en.json` (keys must stay in sync). Use the `translate` pipe in templates and `translate.instant()` in TypeScript.
 - Write commits and PRs in English; short, descriptive commit messages are expected.

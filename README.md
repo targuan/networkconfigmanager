@@ -74,13 +74,25 @@ cd backend
 DJANGO_USE_SQLITE=1 python manage.py test configmanager -v 2
 ```
 
-### Frontend
+### Frontend tests
 
 ```bash
 cd frontend
 npm install
 npm start   # proxy /api -> http://localhost:8000
 ```
+
+### End-to-end tests (Playwright)
+
+The E2E suite covers the critical flows: login, configlet assignment, change control creation/submission and approval/execution. It runs against a real backend (SQLite, simulated devices, eager Celery, in-memory channel layer) and the Angular dev server, both started automatically by Playwright.
+
+```bash
+cd frontend
+npm run test:e2e
+# First run only: npx playwright install --with-deps chromium
+```
+
+Tests live in `frontend/e2e/`, configuration in `frontend/playwright.config.ts`. The suite also runs in CI (``E2E tests (Playwright)`` job).
 
 ### Translations
 

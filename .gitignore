@@ -18,3 +18,7 @@ frontend/.angular/
 .idea/
 .DS_Store
 *.log
+
+# Playwright
+frontend/test-results/
+frontend/playwright-report/
