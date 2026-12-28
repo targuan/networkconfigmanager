@@ -1,8 +1,11 @@
 <div class="page-header">
   <div>
-    <div class="mb-1">
-      <a routerLink="/devices" class="small">← Retour aux équipements</a>
-    </div>
+    <app-breadcrumbs
+      [items]="[
+        { label: 'Équipements', link: '/devices' },
+        { label: device?.hostname || 'Détail équipement' },
+      ]"
+    ></app-breadcrumbs>
     @if (loading) {
       <h1>Équipement</h1>
     } @else if (device) {

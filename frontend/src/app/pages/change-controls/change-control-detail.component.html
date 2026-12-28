@@ -1,8 +1,9 @@
-<div class="mb-1">
-  <a routerLink="/change-controls" class="small"
-    >← Retour aux Change Controls</a
-  >
-</div>
+<app-breadcrumbs
+  [items]="[
+    { label: 'Change Controls', link: '/change-controls' },
+    { label: 'CC-' + ccId },
+  ]"
+></app-breadcrumbs>
 
 @if (loading) {
   <div class="empty-state">

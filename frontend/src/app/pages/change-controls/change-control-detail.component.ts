@@ -16,6 +16,7 @@ import { ToastService } from "../../services/toast.service";
 import { WebSocketService, WsEvent } from "../../services/websocket.service";
 import { ChangeControlDetail, TaskSummary } from "../../models/api.models";
 import { DiffViewerComponent } from "../../components/diff-viewer/diff-viewer.component";
+import { BreadcrumbsComponent } from "../../components/breadcrumbs/breadcrumbs.component";
 
 @Component({
   selector: "app-change-control-detail",
@@ -26,6 +27,7 @@ import { DiffViewerComponent } from "../../components/diff-viewer/diff-viewer.co
     RouterLink,
     ClarityModule,
     DiffViewerComponent,
+    BreadcrumbsComponent,
   ],
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
   templateUrl: "./change-control-detail.component.html",
