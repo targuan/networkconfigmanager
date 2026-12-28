@@ -51,12 +51,14 @@
             >
               <cds-icon shape="user" size="18"></cds-icon>
               <span>{{ user.username }}</span>
-              <span
-                class="label"
-                [ngClass]="roleBadgeClass(user.role)"
-                style="margin: 0"
-                >{{ "role." + user.role | translate }}</span
-              >
+              @for (role of user.roles; track role) {
+                <span
+                  class="label"
+                  [ngClass]="roleBadgeClass(role)"
+                  style="margin: 0"
+                  >{{ "role." + role | translate }}</span
+                >
+              }
             </button>
             <clr-dropdown-menu *clrIfOpen clrPosition="bottom-right">
               <div class="dropdown-header">
@@ -67,7 +69,11 @@
                 style="pointer-events: none; color: #64748b; font-size: 0.72rem"
               >
                 {{ "nav.role" | translate }} :
-                {{ "role." + user.role | translate }}
+                @for (role of user.roles; track role) {
+                  <span style="margin-right: 0.25rem">{{
+                    "role." + role | translate
+                  }}</span>
+                }
               </div>
               <div class="dropdown-divider"></div>
               <button type="button" clrDropdownItem (click)="logout()">
@@ -114,6 +120,13 @@
           <cds-icon clrVerticalNavIcon shape="shield-check"></cds-icon>
           {{ "nav.changeControls" | translate }}
         </a>
+        @if (auth.currentUser()?.is_admin) {
+          <div class="nav-divider"></div>
+          <a clrVerticalNavLink routerLink="/users" routerLinkActive="active">
+            <cds-icon clrVerticalNavIcon shape="user-group"></cds-icon>
+            {{ "nav.users" | translate }}
+          </a>
+        }
       </clr-vertical-nav>
 
       <main class="content-area">

@@ -1,4 +1,5 @@
 import { Routes } from "@angular/router";
+import { adminGuard } from "./guards/admin.guard";
 import { authGuard } from "./guards/auth.guard";
 
 export const routes: Routes = [
@@ -85,6 +86,12 @@ export const routes: Routes = [
         (m) => m.ChangeControlDetailComponent,
       ),
     canActivate: [authGuard],
+  },
+  {
+    path: "users",
+    loadComponent: () =>
+      import("./pages/users/users.component").then((m) => m.UsersComponent),
+    canActivate: [authGuard, adminGuard],
   },
   { path: "**", redirectTo: "dashboard" },
 ];

@@ -13,6 +13,7 @@ from .models import (
     Configlet,
     ConfigletRevision,
     Device,
+    Role,
     RunningConfigSnapshot,
     Task,
     User,
@@ -30,9 +31,9 @@ from .serializers import (
     ConfigletSerializer,
     CustomTokenObtainPairSerializer,
     DeviceSerializer,
+    RoleSerializer,
     TaskDetailSerializer,
     TaskListSerializer,
-    UserCreateSerializer,
     UserSerializer,
 )
 from .services.change_control_service import (
@@ -135,12 +136,17 @@ def dashboard_stats(request):
 
 class UserViewSet(viewsets.ModelViewSet):
     queryset = User.objects.all().order_by("username")
+    serializer_class = UserSerializer
     permission_classes = [IsAdminRole]
+    http_method_names = ["get", "post", "patch", "head", "options"]
+    search_fields = ["username", "email", "first_name", "last_name"]
 
-    def get_serializer_class(self):
-        if self.action == "create":
-            return UserCreateSerializer
-        return UserSerializer
+
+class RoleViewSet(viewsets.ReadOnlyModelViewSet):
+    queryset = Role.objects.all()
+    serializer_class = RoleSerializer
+    permission_classes = [IsAdminRole]
+    pagination_class = None
 
 
 class ConfigletViewSet(viewsets.ModelViewSet):
@@ -479,7 +485,7 @@ class ChangeControlViewSet(viewsets.ModelViewSet):
         return ChangeControlListSerializer
 
     def create(self, request, *args, **kwargs):
-        if request.user.role not in (User.Role.OPERATOR, User.Role.ADMIN) and not request.user.is_superuser:
+        if not request.user.can_edit_config:
             return Response(
                 {"detail": "Only an Operator or Administrator can create a Change Control."},
                 status=status.HTTP_403_FORBIDDEN,
@@ -584,13 +590,10 @@ class ChangeControlViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=["post"], permission_classes=[IsAuthenticated])
     def cancel(self, request, pk=None):
         cc = self.get_object()
-        if (
-            request.user.role == User.Role.OPERATOR
-            and cc.created_by_id != request.user.id
-            and not request.user.is_superuser
-        ):
+        operator_only = request.user.has_role("operator") and not request.user.has_role("approver", "admin")
+        if operator_only and cc.created_by_id != request.user.id:
             return Response(
-                {"detail": "Vous ne pouvez annuler que vos propres Change Controls."},
+                {"detail": "You can only cancel your own Change Controls."},
                 status=status.HTTP_403_FORBIDDEN,
             )
         try:

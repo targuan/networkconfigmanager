@@ -3,28 +3,49 @@ from django.contrib.auth.models import AbstractUser
 from django.db import models
 
 
-class User(AbstractUser):
-    class Role(models.TextChoices):
+class Role(models.Model):
+    class Name(models.TextChoices):
         OPERATOR = "operator", "Operator"
         APPROVER = "approver", "Approver"
         ADMIN = "admin", "Administrator"
 
-    role = models.CharField(
-        max_length=20,
-        choices=Role.choices,
-        default=Role.OPERATOR,
-    )
+    name = models.CharField(max_length=20, choices=Name.choices, unique=True)
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self) -> str:
+        return self.get_name_display()
+
+
+class User(AbstractUser):
+    roles = models.ManyToManyField(Role, related_name="users", blank=True)
+
+    def has_role(self, *names: str) -> bool:
+        """Check combined roles: superusers always pass, otherwise at least
+        one of the given roles must be assigned."""
+        if self.is_superuser:
+            return True
+        return self.roles.filter(name__in=names).exists()
 
     @property
     def can_edit_config(self) -> bool:
-        return self.role in (self.Role.OPERATOR, self.Role.ADMIN)
+        return self.has_role(Role.Name.OPERATOR, Role.Name.ADMIN)
 
     @property
     def can_approve_cc(self) -> bool:
-        return self.role in (self.Role.APPROVER, self.Role.ADMIN)
+        return self.has_role(Role.Name.APPROVER, Role.Name.ADMIN)
+
+    @property
+    def is_admin(self) -> bool:
+        return self.has_role(Role.Name.ADMIN)
+
+    @property
+    def role_display(self) -> str:
+        return ", ".join(role.get_name_display() for role in self.roles.all()) or "—"
 
     def __str__(self) -> str:
-        return f"{self.username} ({self.get_role_display()})"
+        return f"{self.username} ({self.role_display})"
 
 
 class PlatformChoices(models.TextChoices):

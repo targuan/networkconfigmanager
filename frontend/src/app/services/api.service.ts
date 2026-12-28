@@ -11,9 +11,11 @@ import {
   DeviceDiffResponse,
   DriverTestResult,
   PaginatedResponse,
+  Role,
   TaskDetail,
   TaskSummary,
   User,
+  UserFormPayload,
 } from "../models/api.models";
 
 @Injectable({ providedIn: "root" })
@@ -275,9 +277,25 @@ export class ApiService {
   }
 
   // Users (admin)
-  getUsers(page?: number): Observable<PaginatedResponse<User>> {
+  getUsers(
+    page?: number,
+    search?: string,
+  ): Observable<PaginatedResponse<User>> {
     return this.http.get<PaginatedResponse<User>>("/api/users/", {
-      params: this.listParams({ page }),
+      params: this.listParams({ page, search }),
     });
+  }
+
+  createUser(payload: UserFormPayload): Observable<User> {
+    return this.http.post<User>("/api/users/", payload);
+  }
+
+  updateUser(id: number, payload: UserFormPayload): Observable<User> {
+    return this.http.patch<User>(`/api/users/${id}/`, payload);
+  }
+
+  // Roles (admin)
+  getRoles(): Observable<Role[]> {
+    return this.http.get<Role[]>("/api/roles/");
   }
 }

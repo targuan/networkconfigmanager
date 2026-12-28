@@ -1,0 +1,195 @@
+<div class="page-header">
+  <div>
+    <h1>{{ "users.title" | translate }}</h1>
+    <p class="subtitle">{{ "users.subtitle" | translate }}</p>
+  </div>
+  <div class="page-actions">
+    <button class="btn btn-primary btn-sm" (click)="openCreateModal()">
+      <cds-icon shape="plus"></cds-icon> {{ "users.add" | translate }}
+    </button>
+  </div>
+</div>
+
+<div class="flex-row mb-2">
+  <input
+    type="text"
+    class="clr-input"
+    style="max-width: 260px"
+    [placeholder]="'users.searchPlaceholder' | translate"
+    [(ngModel)]="search"
+    (ngModelChange)="applyFilters()"
+  />
+</div>
+
+<clr-datagrid [clrDgLoading]="loading">
+  <clr-dg-column>{{ "users.username" | translate }}</clr-dg-column>
+  <clr-dg-column>{{ "users.fullName" | translate }}</clr-dg-column>
+  <clr-dg-column>{{ "users.email" | translate }}</clr-dg-column>
+  <clr-dg-column>{{ "users.roles" | translate }}</clr-dg-column>
+  <clr-dg-column>{{ "common.status" | translate }}</clr-dg-column>
+  <clr-dg-column>{{ "users.dateJoined" | translate }}</clr-dg-column>
+  <clr-dg-column>{{ "common.actions" | translate }}</clr-dg-column>
+
+  <clr-dg-row *clrDgItems="let u of users" [clrDgItem]="u">
+    <clr-dg-cell>
+      <strong>{{ u.username }}</strong>
+    </clr-dg-cell>
+    <clr-dg-cell>{{ u.first_name }} {{ u.last_name }}</clr-dg-cell>
+    <clr-dg-cell>{{ u.email }}</clr-dg-cell>
+    <clr-dg-cell>
+      @for (role of u.roles; track role) {
+        <span
+          class="label"
+          [ngClass]="roleBadgeClass(role)"
+          style="margin: 0 0.25rem 0.25rem 0"
+          >{{ "role." + role | translate }}</span
+        >
+      } @empty {
+        <span class="muted">{{ "users.noRoles" | translate }}</span>
+      }
+    </clr-dg-cell>
+    <clr-dg-cell>
+      <span
+        class="label"
+        [ngClass]="u.is_active ? 'label-success' : 'label-danger'"
+        style="margin: 0"
+      >
+        {{ (u.is_active ? "users.active" : "users.inactive") | translate }}
+      </span>
+    </clr-dg-cell>
+    <clr-dg-cell>{{ u.date_joined | date: "mediumDate" }}</clr-dg-cell>
+    <clr-dg-cell>
+      <button class="btn btn-sm btn-link" (click)="openEditModal(u)">
+        <cds-icon shape="pencil"></cds-icon> {{ "common.edit" | translate }}
+      </button>
+    </clr-dg-cell>
+  </clr-dg-row>
+</clr-datagrid>
+
+<app-pagination
+  [page]="page"
+  [totalCount]="totalCount"
+  [hasNext]="hasNext"
+  [hasPrevious]="hasPrevious"
+  (pageChange)="onPageChange($event)"
+></app-pagination>
+
+<clr-modal [(clrModalOpen)]="modalOpen" [clrModalSize]="'lg'">
+  <h3 class="modal-title">
+    {{ (editingUser ? "users.editUser" : "users.newUser") | translate }}
+  </h3>
+  <div class="modal-body">
+    <div class="clr-row">
+      <div class="clr-col-6">
+        <label class="clr-control-label" for="user-username">
+          {{ "users.username" | translate }}{{ editingUser ? "" : " *" }}
+        </label>
+        <input
+          id="user-username"
+          class="clr-input w-full"
+          [(ngModel)]="form.username"
+          [disabled]="!!editingUser"
+        />
+      </div>
+      <div class="clr-col-6">
+        <label class="clr-control-label" for="user-email">{{
+          "users.email" | translate
+        }}</label>
+        <input
+          id="user-email"
+          type="email"
+          class="clr-input w-full"
+          [(ngModel)]="form.email"
+        />
+      </div>
+    </div>
+
+    <div class="clr-row mt-2">
+      <div class="clr-col-6">
+        <label class="clr-control-label" for="user-first-name">{{
+          "users.firstName" | translate
+        }}</label>
+        <input
+          id="user-first-name"
+          class="clr-input w-full"
+          [(ngModel)]="form.first_name"
+        />
+      </div>
+      <div class="clr-col-6">
+        <label class="clr-control-label" for="user-last-name">{{
+          "users.lastName" | translate
+        }}</label>
+        <input
+          id="user-last-name"
+          class="clr-input w-full"
+          [(ngModel)]="form.last_name"
+        />
+      </div>
+    </div>
+
+    <div class="clr-row mt-2">
+      <div class="clr-col-6">
+        <label class="clr-control-label" for="user-password">
+          {{ "users.password" | translate }}{{ editingUser ? "" : " *" }}
+        </label>
+        <input
+          id="user-password"
+          type="password"
+          class="clr-input w-full"
+          [(ngModel)]="form.password"
+          [placeholder]="
+            (editingUser
+              ? 'users.passwordHintEdit'
+              : 'users.passwordHintCreate'
+            ) | translate
+          "
+        />
+      </div>
+      <div class="clr-col-6">
+        <span class="clr-control-label">{{ "common.status" | translate }}</span>
+        <div class="clr-checkbox-wrapper">
+          <input
+            id="user-active"
+            type="checkbox"
+            class="clr-checkbox"
+            [(ngModel)]="form.is_active"
+          />
+          <label for="user-active">{{ "users.active" | translate }}</label>
+        </div>
+      </div>
+    </div>
+
+    <div class="clr-row mt-2">
+      <div class="clr-col-12">
+        <span class="clr-control-label">{{ "users.roles" | translate }}</span>
+        @for (role of roles; track role.name) {
+          <div class="clr-checkbox-wrapper">
+            <input
+              [id]="'role-' + role.name"
+              type="checkbox"
+              class="clr-checkbox"
+              [checked]="form.roles.includes(role.name)"
+              (change)="toggleRole(role.name)"
+            />
+            <label [for]="'role-' + role.name">{{
+              "role." + role.name | translate
+            }}</label>
+          </div>
+        }
+      </div>
+    </div>
+  </div>
+  <div class="modal-footer">
+    <button type="button" class="btn btn-outline" (click)="modalOpen = false">
+      {{ "common.cancel" | translate }}
+    </button>
+    <button
+      type="button"
+      class="btn btn-primary"
+      (click)="saveUser()"
+      [disabled]="saving"
+    >
+      {{ saving ? ("common.saving" | translate) : ("common.save" | translate) }}
+    </button>
+  </div>
+</clr-modal>

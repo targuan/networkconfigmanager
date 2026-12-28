@@ -7,6 +7,7 @@ from .models import (
     Configlet,
     ConfigletRevision,
     Device,
+    Role,
     Task,
     User,
 )
@@ -14,9 +15,12 @@ from .services.diff_engine import compute_side_by_side
 
 
 class UserSerializer(serializers.ModelSerializer):
-    role_display = serializers.CharField(source="get_role_display", read_only=True)
+    password = serializers.CharField(write_only=True, required=False, min_length=6)
+    roles = serializers.SlugRelatedField(many=True, slug_field="name", queryset=Role.objects.all())
+    role_display = serializers.CharField(read_only=True)
     can_edit_config = serializers.BooleanField(read_only=True)
     can_approve_cc = serializers.BooleanField(read_only=True)
+    is_admin = serializers.BooleanField(read_only=True)
 
     class Meta:
         model = User
@@ -26,29 +30,47 @@ class UserSerializer(serializers.ModelSerializer):
             "email",
             "first_name",
             "last_name",
-            "role",
+            "roles",
             "role_display",
             "can_edit_config",
             "can_approve_cc",
+            "is_admin",
             "is_active",
             "date_joined",
+            "password",
         ]
-        read_only_fields = ["id", "date_joined", "role_display", "can_edit_config", "can_approve_cc"]
-
-
-class UserCreateSerializer(serializers.ModelSerializer):
-    password = serializers.CharField(write_only=True, min_length=6)
-
-    class Meta:
-        model = User
-        fields = ["id", "username", "email", "first_name", "last_name", "role", "password"]
+        read_only_fields = ["id", "date_joined", "role_display", "can_edit_config", "can_approve_cc", "is_admin"]
+        extra_kwargs = {"username": {"required": True}}
 
     def create(self, validated_data):
-        password = validated_data.pop("password")
+        password = validated_data.pop("password", None)
+        roles = validated_data.pop("roles", [])
         user = User(**validated_data)
-        user.set_password(password)
+        if password:
+            user.set_password(password)
         user.save()
+        user.roles.set(roles)
         return user
+
+    def update(self, instance, validated_data):
+        password = validated_data.pop("password", None)
+        roles = validated_data.pop("roles", None)
+        for attr, value in validated_data.items():
+            setattr(instance, attr, value)
+        if password:
+            instance.set_password(password)
+        instance.save()
+        if roles is not None:
+            instance.roles.set(roles)
+        return instance
+
+
+class RoleSerializer(serializers.ModelSerializer):
+    name_display = serializers.CharField(source="get_name_display", read_only=True)
+
+    class Meta:
+        model = Role
+        fields = ["id", "name", "name_display"]
 
 
 class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
@@ -319,11 +341,11 @@ class ChangeControlDetailSerializer(ChangeControlListSerializer):
         user = request.user
         if obj.status != ChangeControl.Status.PENDING_APPROVAL:
             return False
-        if user.role not in (User.Role.APPROVER, User.Role.ADMIN) and not user.is_superuser:
+        if not user.can_approve_cc:
             return False
         from django.conf import settings
 
         is_own = obj.created_by_id == user.id or obj.submitted_by_id == user.id
-        if is_own and not ((user.role == User.Role.ADMIN or user.is_superuser) and settings.ALLOW_ADMIN_SELF_APPROVAL):
+        if is_own and not (user.is_admin and settings.ALLOW_ADMIN_SELF_APPROVAL):
             return False
         return True

@@ -7,6 +7,7 @@ from .models import (
     Configlet,
     ConfigletRevision,
     Device,
+    Role,
     Task,
     User,
 )
@@ -14,8 +15,13 @@ from .models import (
 
 @admin.register(User)
 class UserAdmin(BaseUserAdmin):
-    fieldsets = BaseUserAdmin.fieldsets + (("NCM Role", {"fields": ("role",)}),)
-    list_display = ("username", "email", "role", "is_staff", "is_active")
+    fieldsets = BaseUserAdmin.fieldsets + (("NCM Roles", {"fields": ("roles",)}),)
+    list_display = ("username", "email", "role_display", "is_staff", "is_active")
+
+
+@admin.register(Role)
+class RoleAdmin(admin.ModelAdmin):
+    list_display = ("name",)
 
 
 @admin.register(Configlet)

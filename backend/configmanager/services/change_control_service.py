@@ -8,7 +8,6 @@ from configmanager.models import (
     ChangeControlEvent,
     Device,
     Task,
-    User,
 )
 
 from .diff_engine import compute_diff
@@ -107,11 +106,11 @@ def approve_change_control(cc: ChangeControl, user, comment: str = "") -> Change
     if cc.status != ChangeControl.Status.PENDING_APPROVAL:
         raise ChangeControlError("Only a Change Control pending approval can be approved.")
 
-    if user.role not in (User.Role.APPROVER, User.Role.ADMIN) and not user.is_superuser:
+    if not user.can_approve_cc:
         raise ChangeControlError("Insufficient rights: only an Approver or Administrator can approve.")
 
     is_own_cc = cc.created_by_id == user.id or cc.submitted_by_id == user.id
-    if is_own_cc and not ((user.role == User.Role.ADMIN or user.is_superuser) and settings.ALLOW_ADMIN_SELF_APPROVAL):
+    if is_own_cc and not (user.is_admin and settings.ALLOW_ADMIN_SELF_APPROVAL):
         raise ChangeControlError(
             "Separation of duties: you cannot approve a Change Control that you created or submitted yourself."
         )
@@ -131,7 +130,7 @@ def approve_change_control(cc: ChangeControl, user, comment: str = "") -> Change
 def reject_change_control(cc: ChangeControl, user, comment: str = "") -> ChangeControl:
     if cc.status != ChangeControl.Status.PENDING_APPROVAL:
         raise ChangeControlError("Only a Change Control pending approval can be rejected.")
-    if user.role not in (User.Role.APPROVER, User.Role.ADMIN) and not user.is_superuser:
+    if not user.can_approve_cc:
         raise ChangeControlError("Insufficient rights: only an Approver or Administrator can reject.")
     if not (comment or "").strip():
         raise ChangeControlError("A justification comment is required to reject a Change Control.")
@@ -178,7 +177,7 @@ def queue_change_control_execution(cc: ChangeControl, user) -> ChangeControl:
     """
     if cc.status != ChangeControl.Status.APPROVED:
         raise ChangeControlError("Execution refused: a Change Control must be approved before it can be executed.")
-    if user.role not in (User.Role.APPROVER, User.Role.ADMIN) and not user.is_superuser:
+    if not user.can_approve_cc:
         raise ChangeControlError("Insufficient rights: only an Approver or Administrator can execute.")
 
     cc.status = ChangeControl.Status.EXECUTING
@@ -206,7 +205,7 @@ def execute_change_control(cc: ChangeControl, user, already_started: bool = Fals
     if not already_started:
         if cc.status != ChangeControl.Status.APPROVED:
             raise ChangeControlError("Execution refused: a Change Control must be approved before it can be executed.")
-        if user is None or (user.role not in (User.Role.APPROVER, User.Role.ADMIN) and not user.is_superuser):
+        if user is None or not user.can_approve_cc:
             raise ChangeControlError("Insufficient rights: only an Approver or Administrator can execute.")
 
         cc.status = ChangeControl.Status.EXECUTING
