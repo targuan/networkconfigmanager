@@ -1,13 +1,14 @@
 <app-breadcrumbs
   [items]="[
-    { label: 'Change Controls', link: '/change-controls' },
+    { label: 'nav.changeControls', link: '/change-controls' },
     { label: 'CC-' + ccId },
   ]"
 ></app-breadcrumbs>
 
 @if (loading) {
   <div class="empty-state">
-    <span class="spinner spinner-inline"></span> Chargement du Change Control...
+    <span class="spinner spinner-inline"></span>
+    {{ "ccDetail.loading" | translate }}
   </div>
 } @else if (cc) {
   <div class="page-header">
@@ -18,42 +19,46 @@
           class="label"
           [ngClass]="statusClass(cc.status)"
           style="margin: 0"
-          >{{ cc.status_display }}</span
+          >{{ "ccStatus." + cc.status | translate }}</span
         >
         @if (wsConnected) {
           <span
             class="label label-success"
             style="margin: 0"
-            title="Flux WebSocket connecté"
-            >Temps réel</span
+            [attr.title]="'taskDetail.wsConnectedTitle' | translate"
+            >{{ "taskDetail.realtime" | translate }}</span
           >
         }
       </div>
       <p class="subtitle">
-        {{ cc.description || "Aucune description" }}
-        · Créé par <strong>{{ cc.created_by_username }}</strong>
+        {{ cc.description || ("ccDetail.noDescription" | translate) }}
+        · {{ "ccDetail.createdBy" | translate }}
+        <strong>{{ cc.created_by_username }}</strong>
         @if (cc.reviewed_by_username) {
-          · Revu par <strong>{{ cc.reviewed_by_username }}</strong>
+          · {{ "ccDetail.reviewedBy" | translate }}
+          <strong>{{ cc.reviewed_by_username }}</strong>
         }
         @if (cc.executed_by_username) {
-          · Exécuté par <strong>{{ cc.executed_by_username }}</strong>
+          · {{ "ccDetail.executedBy" | translate }}
+          <strong>{{ cc.executed_by_username }}</strong>
         }
       </p>
     </div>
     <div class="page-actions">
       <button class="btn btn-outline btn-sm" (click)="load()">
-        <cds-icon shape="refresh"></cds-icon> Actualiser
+        <cds-icon shape="refresh"></cds-icon> {{ "common.refresh" | translate }}
       </button>
       @if (cc.status === "draft" && canEdit) {
         <button class="btn btn-outline btn-sm" (click)="openAddTasksModal()">
-          <cds-icon shape="plus"></cds-icon> Ajouter des tâches
+          <cds-icon shape="plus"></cds-icon>
+          {{ "ccDetail.addTasks" | translate }}
         </button>
         <button
           class="btn btn-primary btn-sm"
           (click)="submitForApproval()"
           [disabled]="actionBusy || cc.tasks.length === 0"
         >
-          Soumettre pour approbation
+          {{ "ccDetail.submitForApproval" | translate }}
         </button>
       }
       @if (cc.status === "approved" && canApprove) {
@@ -63,7 +68,11 @@
           [disabled]="actionBusy"
         >
           <cds-icon shape="play"></cds-icon>
-          {{ actionBusy ? "Exécution..." : "Exécuter le Change Control" }}
+          {{
+            actionBusy
+              ? ("ccDetail.executing" | translate)
+              : ("ccDetail.execute" | translate)
+          }}
         </button>
       }
       @if (
@@ -76,7 +85,7 @@
           (click)="cancel()"
           [disabled]="actionBusy"
         >
-          Annuler
+          {{ "common.cancel" | translate }}
         </button>
       }
     </div>
@@ -86,19 +95,21 @@
   <div class="cc-stepper">
     <div class="cc-step" [ngClass]="stepClass(1)">
       <span class="step-dot">1</span>
-      <span>Brouillon ({{ cc.tasks.length }} tâche(s))</span>
+      <span>{{
+        "ccDetail.stepDraft" | translate: { count: cc.tasks.length }
+      }}</span>
     </div>
     <div class="cc-step" [ngClass]="stepClass(2)">
       <span class="step-dot">2</span>
-      <span>Revue &amp; Approbation</span>
+      <span>{{ "ccDetail.stepReview" | translate }}</span>
     </div>
     <div class="cc-step" [ngClass]="stepClass(3)">
       <span class="step-dot">3</span>
-      <span>Approuvé</span>
+      <span>{{ "ccDetail.stepApproved" | translate }}</span>
     </div>
     <div class="cc-step" [ngClass]="stepClass(4)">
       <span class="step-dot">4</span>
-      <span>Exécuté</span>
+      <span>{{ "ccDetail.stepExecuted" | translate }}</span>
     </div>
   </div>
 
@@ -109,7 +120,7 @@
         class="card-header"
         style="background: #fef3c7; color: #92400e; font-weight: 600"
       >
-        Revue des diffs &amp; Décision d'approbation
+        {{ "ccDetail.reviewTitle" | translate }}
       </div>
       <div class="card-block">
         @if (cc.can_approve) {
@@ -124,19 +135,18 @@
             "
           >
             <input type="checkbox" [(ngModel)]="diffsReviewed" />
-            J'ai revu l'ensemble des diffs ci-dessous et valide leur application
-            sur les équipements cibles.
+            {{ "ccDetail.reviewConfirm" | translate }}
           </label>
           <div class="mt-2">
-            <label class="clr-control-label" for="review-comment"
-              >Commentaire de revue (obligatoire en cas de rejet)</label
-            >
+            <label class="clr-control-label" for="review-comment">{{
+              "ccDetail.reviewCommentLabel" | translate
+            }}</label>
             <textarea
               id="review-comment"
               class="clr-textarea w-full"
               rows="2"
               [(ngModel)]="reviewComment"
-              placeholder="Diffs vérifiés, fenêtre de changement validée..."
+              [placeholder]="'ccDetail.reviewCommentPlaceholder' | translate"
             ></textarea>
           </div>
           <div class="flex-row mt-2">
@@ -145,24 +155,24 @@
               (click)="approve()"
               [disabled]="!diffsReviewed || actionBusy"
             >
-              <cds-icon shape="check-circle"></cds-icon> Approuver
+              <cds-icon shape="check-circle"></cds-icon>
+              {{ "ccDetail.approve" | translate }}
             </button>
             <button
               class="btn btn-danger-outline"
               (click)="reject()"
               [disabled]="actionBusy"
             >
-              <cds-icon shape="times-circle"></cds-icon> Rejeter
+              <cds-icon shape="times-circle"></cds-icon>
+              {{ "ccDetail.reject" | translate }}
             </button>
           </div>
         } @else {
           <div class="small" style="color: #92400e">
             @if (!canApprove) {
-              En attente de revue par un utilisateur ayant le rôle
-              <strong>Approbateur</strong> ou <strong>Administrateur</strong>.
+              {{ "ccDetail.awaitingReview" | translate }}
             } @else {
-              Séparation des tâches : vous ne pouvez pas approuver un Change
-              Control que vous avez vous-même créé ou soumis.
+              {{ "ccDetail.separationOfDuties" | translate }}
             }
           </div>
         }
@@ -175,11 +185,12 @@
       <clr-alert-item>
         <span class="alert-text">
           <span class="spinner spinner-inline"></span>
-          Exécution en cours par le worker Celery
+          {{ "ccDetail.executionInProgress" | translate }}
           @if (cc.celery_task_id) {
-            (job <code>{{ cc.celery_task_id }}</code>)
+            ({{ "ccDetail.job" | translate }}
+            <code>{{ cc.celery_task_id }}</code>)
           }
-          … La page se met à jour automatiquement.
+          {{ "ccDetail.pageAutoUpdate" | translate }}
         </span>
       </clr-alert-item>
     </clr-alert>
@@ -199,7 +210,10 @@
     >
       <clr-alert-item>
         <span class="alert-text">
-          <strong>Commentaire de {{ cc.reviewed_by_username }} :</strong>
+          <strong>{{
+            "ccDetail.reviewCommentFrom"
+              | translate: { user: cc.reviewed_by_username }
+          }}</strong>
           {{ cc.review_comment }}
         </span>
       </clr-alert-item>
@@ -208,11 +222,11 @@
 
   <!-- Tasks & Diff Review -->
   <h2 style="font-size: 1.05rem; font-weight: 600; margin: 1rem 0 0.75rem">
-    Tâches &amp; diffs associés ({{ cc.tasks.length }})
+    {{ "ccDetail.associatedTasks" | translate: { count: cc.tasks.length } }}
   </h2>
 
   @if (cc.tasks.length === 0) {
-    <div class="empty-state">Aucune tâche dans ce Change Control.</div>
+    <div class="empty-state">{{ "ccDetail.noTasks" | translate }}</div>
   } @else {
     @for (t of cc.tasks; track t.id) {
       <div class="card mb-2">
@@ -227,17 +241,22 @@
           "
         >
           <div class="flex-row">
-            <strong>Tâche #{{ t.id }} — {{ t.device_hostname }}</strong>
+            <strong>
+              {{
+                "taskDetail.title"
+                  | translate: { id: t.id, hostname: t.device_hostname }
+              }}
+            </strong>
             <span
               class="platform-chip"
               [ngClass]="'platform-' + t.device_platform"
-              >{{ t.device_platform_display }}</span
+              >{{ "platform." + t.device_platform | translate }}</span
             >
             <span
               class="label"
               [ngClass]="taskStatusClass(t.status)"
               style="margin: 0"
-              >{{ t.status_display }}</span
+              >{{ "taskStatus." + t.status | translate }}</span
             >
             <span class="muted small">{{ t.description }}</span>
           </div>
@@ -250,7 +269,7 @@
                 style="color: #991b1b"
                 (click)="removeTask(t.id)"
               >
-                Retirer
+                {{ "ccDetail.remove" | translate }}
               </button>
             }
           </div>
@@ -283,7 +302,9 @@
 
           @if (t.execution_log) {
             <div class="mt-2">
-              <div class="small muted mb-1">Journal d'exécution :</div>
+              <div class="small muted mb-1">
+                {{ "common.executionLog" | translate }} :
+              </div>
               <pre class="mono-log">{{ t.execution_log }}</pre>
             </div>
           }
@@ -294,7 +315,7 @@
 
   <!-- Audit Timeline -->
   <div class="card mt-2">
-    <div class="card-header">Journal d'audit</div>
+    <div class="card-header">{{ "ccDetail.auditLog" | translate }}</div>
     <div class="card-block">
       <ul class="timeline-list">
         @for (ev of cc.events; track ev.id) {
@@ -314,10 +335,10 @@
 
 <!-- Add Tasks Modal -->
 <clr-modal [(clrModalOpen)]="addModalOpen" [clrModalSize]="'lg'">
-  <h3 class="modal-title">Ajouter des tâches en attente</h3>
+  <h3 class="modal-title">{{ "ccDetail.addPendingTasks" | translate }}</h3>
   <div class="modal-body">
     @if (availableTasks.length === 0) {
-      <div class="muted small">Aucune tâche en attente disponible.</div>
+      <div class="muted small">{{ "ccDetail.noPendingTasks" | translate }}</div>
     } @else {
       <div
         style="
@@ -361,7 +382,7 @@
       class="btn btn-outline"
       (click)="addModalOpen = false"
     >
-      Annuler
+      {{ "common.cancel" | translate }}
     </button>
     <button
       type="button"
@@ -369,7 +390,7 @@
       (click)="confirmAddTasks()"
       [disabled]="toAddIds.size === 0"
     >
-      Ajouter ({{ toAddIds.size }})
+      {{ "ccDetail.addCount" | translate: { count: toAddIds.size } }}
     </button>
   </div>
 </clr-modal>

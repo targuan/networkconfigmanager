@@ -1,23 +1,23 @@
 <div class="page-header">
   <div>
-    <h1>Vue d'ensemble</h1>
-    <p class="subtitle">
-      Supervision des équipements réseau, configlets, tâches et Change Controls
-    </p>
+    <h1>{{ "nav.overview" | translate }}</h1>
+    <p class="subtitle">{{ "dashboard.subtitle" | translate }}</p>
   </div>
   <div class="page-actions">
     <button class="btn btn-outline btn-sm" (click)="load()">
-      <cds-icon shape="refresh"></cds-icon> Actualiser
+      <cds-icon shape="refresh"></cds-icon> {{ "common.refresh" | translate }}
     </button>
     <a routerLink="/devices" class="btn btn-primary btn-sm">
-      <cds-icon shape="switch"></cds-icon> Gérer les équipements
+      <cds-icon shape="switch"></cds-icon>
+      {{ "dashboard.manageDevices" | translate }}
     </a>
   </div>
 </div>
 
 @if (loading) {
   <div class="empty-state">
-    <span class="spinner spinner-inline"></span> Chargement des indicateurs...
+    <span class="spinner spinner-inline"></span>
+    {{ "dashboard.loadingStats" | translate }}
   </div>
 } @else if (stats) {
   <div class="kpi-grid">
@@ -29,11 +29,12 @@
       (keydown.enter)="go('/devices')"
       (keydown.space)="go('/devices')"
     >
-      <span class="kpi-label">Équipements</span>
+      <span class="kpi-label">{{ "nav.devices" | translate }}</span>
       <span class="kpi-value">{{ stats.totals.devices }}</span>
-      <span class="kpi-foot"
-        >{{ stats.totals.in_sync_devices }} conforme(s)</span
-      >
+      <span class="kpi-foot">{{
+        "dashboard.compliantCount"
+          | translate: { count: stats.totals.in_sync_devices }
+      }}</span>
     </div>
     <div
       class="kpi-card"
@@ -43,7 +44,9 @@
       (keydown.enter)="go('/devices')"
       (keydown.space)="go('/devices')"
     >
-      <span class="kpi-label">Dérives détectées</span>
+      <span class="kpi-label">{{
+        "dashboard.detectedDrifts" | translate
+      }}</span>
       <span
         class="kpi-value"
         [class.warning]="stats.totals.out_of_sync_devices > 0"
@@ -61,7 +64,7 @@
       (keydown.enter)="go('/configlets')"
       (keydown.space)="go('/configlets')"
     >
-      <span class="kpi-label">Configlets</span>
+      <span class="kpi-label">{{ "nav.configlets" | translate }}</span>
       <span class="kpi-value info">{{ stats.totals.configlets }}</span>
       <span class="kpi-foot">EOS · IOS · IOS XE</span>
     </div>
@@ -73,13 +76,13 @@
       (keydown.enter)="go('/tasks')"
       (keydown.space)="go('/tasks')"
     >
-      <span class="kpi-label">Tâches en attente</span>
+      <span class="kpi-label">{{ "dashboard.pendingTasks" | translate }}</span>
       <span
         class="kpi-value"
         [class.warning]="stats.totals.pending_tasks > 0"
         >{{ stats.totals.pending_tasks }}</span
       >
-      <span class="kpi-foot">Prêtes à grouper en CC</span>
+      <span class="kpi-foot">{{ "dashboard.readyToGroup" | translate }}</span>
     </div>
     <div
       class="kpi-card"
@@ -89,13 +92,13 @@
       (keydown.enter)="go('/change-controls')"
       (keydown.space)="go('/change-controls')"
     >
-      <span class="kpi-label">CC à approuver</span>
+      <span class="kpi-label">{{ "dashboard.ccToApprove" | translate }}</span>
       <span
         class="kpi-value"
         [class.danger]="stats.totals.pending_approval_ccs > 0"
         >{{ stats.totals.pending_approval_ccs }}</span
       >
-      <span class="kpi-foot">Revue des diffs requise</span>
+      <span class="kpi-foot">{{ "dashboard.reviewRequired" | translate }}</span>
     </div>
     <div
       class="kpi-card"
@@ -105,16 +108,18 @@
       (keydown.enter)="go('/change-controls')"
       (keydown.space)="go('/change-controls')"
     >
-      <span class="kpi-label">CC approuvés</span>
+      <span class="kpi-label">{{ "dashboard.approvedCc" | translate }}</span>
       <span class="kpi-value success">{{ stats.totals.approved_ccs }}</span>
-      <span class="kpi-foot">Prêts à exécuter</span>
+      <span class="kpi-foot">{{ "dashboard.readyToExecute" | translate }}</span>
     </div>
   </div>
 
   <div class="clr-row">
     <div class="clr-col-lg-4 clr-col-12">
       <div class="card">
-        <div class="card-header">Répartition par plateforme</div>
+        <div class="card-header">
+          {{ "dashboard.platformDistribution" | translate }}
+        </div>
         <div class="card-block">
           @for (item of platformRows; track item.key) {
             <div class="mb-2">
@@ -131,7 +136,9 @@
                   [ngClass]="'platform-' + item.key"
                   >{{ item.label }}</span
                 >
-                <strong class="small">{{ item.count }} équipement(s)</strong>
+                <strong class="small">{{
+                  "dashboard.deviceCount" | translate: { count: item.count }
+                }}</strong>
               </div>
               <div class="progress">
                 <progress [value]="item.pct" max="100"></progress>
@@ -152,23 +159,25 @@
             align-items: center;
           "
         >
-          <span>Change Controls récents</span>
-          <a routerLink="/change-controls" class="small">Voir tout →</a>
+          <span>{{ "dashboard.recentCC" | translate }}</span>
+          <a routerLink="/change-controls" class="small">{{
+            "dashboard.viewAll" | translate
+          }}</a>
         </div>
         <div class="card-block" style="padding: 0">
           @if (stats.recent_change_controls.length === 0) {
             <div style="padding: 1rem" class="muted small">
-              Aucun Change Control pour le moment.
+              {{ "dashboard.noCC" | translate }}
             </div>
           } @else {
             <table class="table" style="margin: 0">
               <thead>
                 <tr>
                   <th class="left">ID</th>
-                  <th class="left">Titre</th>
-                  <th class="left">Tâches</th>
-                  <th class="left">Statut</th>
-                  <th class="left">Créé par</th>
+                  <th class="left">{{ "common.title" | translate }}</th>
+                  <th class="left">{{ "common.tasks" | translate }}</th>
+                  <th class="left">{{ "common.status" | translate }}</th>
+                  <th class="left">{{ "dashboard.createdBy" | translate }}</th>
                 </tr>
               </thead>
               <tbody>
@@ -191,7 +200,7 @@
                         class="label"
                         [ngClass]="ccStatusClass(cc.status)"
                         style="margin: 0"
-                        >{{ cc.status_display }}</span
+                        >{{ "ccStatus." + cc.status | translate }}</span
                       >
                     </td>
                     <td class="left muted">{{ cc.created_by_username }}</td>
@@ -210,24 +219,26 @@
       class="card-header"
       style="display: flex; justify-content: space-between; align-items: center"
     >
-      <span>Dernières tâches générées</span>
-      <a routerLink="/tasks" class="small">Voir toutes les tâches →</a>
+      <span>{{ "dashboard.latestTasks" | translate }}</span>
+      <a routerLink="/tasks" class="small">{{
+        "dashboard.viewAllTasks" | translate
+      }}</a>
     </div>
     <div class="card-block" style="padding: 0">
       @if (stats.recent_tasks.length === 0) {
         <div style="padding: 1rem" class="muted small">
-          Aucune tâche générée pour le moment.
+          {{ "dashboard.noTasks" | translate }}
         </div>
       } @else {
         <table class="table" style="margin: 0">
           <thead>
             <tr>
-              <th class="left">Tâche</th>
-              <th class="left">Équipement</th>
-              <th class="left">Plateforme</th>
-              <th class="left">Configlet</th>
-              <th class="left">Diff</th>
-              <th class="left">Statut</th>
+              <th class="left">{{ "dashboard.task" | translate }}</th>
+              <th class="left">{{ "tasks.device" | translate }}</th>
+              <th class="left">{{ "common.platform" | translate }}</th>
+              <th class="left">{{ "common.configlet" | translate }}</th>
+              <th class="left">{{ "common.diff" | translate }}</th>
+              <th class="left">{{ "common.status" | translate }}</th>
             </tr>
           </thead>
           <tbody>
@@ -241,7 +252,7 @@
                   <span
                     class="platform-chip"
                     [ngClass]="'platform-' + t.device_platform"
-                    >{{ t.device_platform_display }}</span
+                    >{{ "platform." + t.device_platform | translate }}</span
                   >
                 </td>
                 <td class="left">
@@ -264,7 +275,7 @@
                     class="label"
                     [ngClass]="taskStatusClass(t.status)"
                     style="margin: 0"
-                    >{{ t.status_display }}</span
+                    >{{ "taskStatus." + t.status | translate }}</span
                   >
                 </td>
               </tr>

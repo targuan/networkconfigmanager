@@ -15,26 +15,23 @@ describe("ToastService", () => {
     vi.useRealTimers();
   });
 
-  it("devrait afficher un message de succès", () => {
-    service.success("Opération réussie");
+  it("should display a success message", () => {
+    service.success("Operation successful");
 
     expect(service.toast()).toEqual({
-      text: "Opération réussie",
+      text: "Operation successful",
       type: "success",
     });
   });
 
-  it("devrait afficher un message d erreur avec type danger", () => {
-    service.error("Erreur critique");
+  it("should display an error message with danger type", () => {
+    service.error("Critical error");
 
-    expect(service.toast()).toEqual({
-      text: "Erreur critique",
-      type: "danger",
-    });
+    expect(service.toast()).toEqual({ text: "Critical error", type: "danger" });
   });
 
-  it("devrait effacer le toast après 5 secondes", () => {
-    service.success("Temporaire");
+  it("should clear the toast after 5 seconds", () => {
+    service.success("Temporary");
     expect(service.toast()).not.toBeNull();
 
     vi.advanceTimersByTime(5000);
@@ -42,7 +39,7 @@ describe("ToastService", () => {
     expect(service.toast()).toBeNull();
   });
 
-  it("devrait effacer le toast manuellement", () => {
+  it("should clear the toast manually", () => {
     service.show("Info", "info");
     service.clear();
 

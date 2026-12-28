@@ -235,7 +235,7 @@ class NetworkConfigManagerWorkflowTests(TestCase):
         # Create draft CC
         r_cc = self.client.post(
             "/api/change-controls/",
-            {"title": "CC Test EOS", "description": "Déploiement LEAF-01", "task_ids": [task_id]},
+            {"title": "CC Test EOS", "description": "LEAF-01 deployment", "task_ids": [task_id]},
             format="json",
         )
         self.assertEqual(r_cc.status_code, status.HTTP_201_CREATED)
@@ -259,7 +259,7 @@ class NetworkConfigManagerWorkflowTests(TestCase):
         # Approver approves operator's CC
         r_app = self.client.post(
             f"/api/change-controls/{cc_id}/approve/",
-            {"comment": "Diff revu et validé"},
+            {"comment": "Diff reviewed and validated"},
             format="json",
         )
         self.assertEqual(r_app.status_code, status.HTTP_200_OK)

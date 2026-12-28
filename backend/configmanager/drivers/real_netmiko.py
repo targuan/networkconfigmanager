@@ -18,7 +18,7 @@ class NetmikoDriver(NetworkDriver):
     def _connection_params(self) -> dict:
         device_type = NETMIKO_PLATFORM_MAP.get(self.device.platform)
         if not device_type:
-            raise ValueError(f"Plateforme non supportée par Netmiko : {self.device.platform}")
+            raise ValueError(f"Platform not supported by Netmiko: {self.device.platform}")
 
         params = {
             "device_type": device_type,
@@ -39,7 +39,7 @@ class NetmikoDriver(NetworkDriver):
         except ImportError as exc:
             return DriverResult(
                 success=False,
-                message="Netmiko n'est pas installé dans cet environnement.",
+                message="Netmiko is not installed in this environment.",
                 error=str(exc),
             )
 
@@ -51,15 +51,15 @@ class NetmikoDriver(NetworkDriver):
                 output = conn.send_command("show version | include Software|Arista|Version", read_timeout=15)
             return DriverResult(
                 success=True,
-                message=f"Connexion SSH réussie vers {self.device.hostname}",
+                message=f"SSH connection successful to {self.device.hostname}",
                 log=f"[{ts}] [NETMIKO] Prompt: {prompt}\n{output}",
             )
         except Exception as exc:
             return DriverResult(
                 success=False,
-                message=f"Échec de connexion SSH vers {self.device.hostname}",
+                message=f"SSH connection failed to {self.device.hostname}",
                 error=str(exc),
-                log=f"[{ts}] [NETMIKO] ERREUR: {exc}",
+                log=f"[{ts}] [NETMIKO] ERROR: {exc}",
             )
 
     def get_running_config(self) -> DriverResult:
@@ -69,7 +69,7 @@ class NetmikoDriver(NetworkDriver):
         except ImportError as exc:
             return DriverResult(
                 success=False,
-                message="Netmiko n'est pas installé dans cet environnement.",
+                message="Netmiko is not installed in this environment.",
                 error=str(exc),
             )
 
@@ -80,16 +80,16 @@ class NetmikoDriver(NetworkDriver):
                 running = conn.send_command("show running-config", read_timeout=30)
             return DriverResult(
                 success=True,
-                message=f"Configuration récupérée via SSH depuis {self.device.hostname}",
+                message=f"Configuration retrieved via SSH from {self.device.hostname}",
                 running_config=running,
-                log=f"[{ts}] [NETMIKO] show running-config ({len(running.splitlines())} lignes)",
+                log=f"[{ts}] [NETMIKO] show running-config ({len(running.splitlines())} lines)",
             )
         except Exception as exc:
             return DriverResult(
                 success=False,
-                message=f"Impossible de récupérer la configuration de {self.device.hostname}",
+                message=f"Unable to retrieve configuration from {self.device.hostname}",
                 error=str(exc),
-                log=f"[{ts}] [NETMIKO] ERREUR: {exc}",
+                log=f"[{ts}] [NETMIKO] ERROR: {exc}",
             )
 
     def apply_config(self, config_text: str) -> DriverResult:
@@ -99,7 +99,7 @@ class NetmikoDriver(NetworkDriver):
         except ImportError as exc:
             return DriverResult(
                 success=False,
-                message="Netmiko n'est pas installé dans cet environnement.",
+                message="Netmiko is not installed in this environment.",
                 error=str(exc),
             )
 
@@ -117,22 +117,22 @@ class NetmikoDriver(NetworkDriver):
                 save_output = conn.save_config()
                 running = conn.send_command("show running-config", read_timeout=30)
             log = (
-                f"[{ts}] [NETMIKO] Connexion SSH vers {self.device.management_ip}:{self.device.ssh_port}\n"
+                f"[{ts}] [NETMIKO] SSH connection to {self.device.management_ip}:{self.device.ssh_port}\n"
                 f"{push_output}\n"
-                f"[{ts}] [NETMIKO] Sauvegarde...\n{save_output}"
+                f"[{ts}] [NETMIKO] Saving...\n{save_output}"
             )
             return DriverResult(
                 success=True,
-                message=f"Configuration appliquée et sauvegardée sur {self.device.hostname}",
+                message=f"Configuration applied and saved on {self.device.hostname}",
                 running_config=running,
                 log=log,
             )
         except Exception as exc:
             return DriverResult(
                 success=False,
-                message=f"Échec du déploiement SSH sur {self.device.hostname}",
+                message=f"SSH deployment failed on {self.device.hostname}",
                 error=str(exc),
-                log=f"[{ts}] [NETMIKO] ERREUR: {exc}",
+                log=f"[{ts}] [NETMIKO] ERROR: {exc}",
             )
 
 
@@ -177,16 +177,16 @@ class AristaEAPIDriver(NetworkDriver):
             ver = info.get("version", "")
             return DriverResult(
                 success=True,
-                message=f"Connexion eAPI réussie vers {self.device.hostname}",
+                message=f"eAPI connection successful to {self.device.hostname}",
                 log=f"[{ts}] [eAPI] {model} — EOS {ver}",
                 metadata={"model": model, "version": ver},
             )
         except Exception as exc:
             return DriverResult(
                 success=False,
-                message=f"Échec de connexion eAPI vers {self.device.hostname}",
+                message=f"eAPI connection failed to {self.device.hostname}",
                 error=str(exc),
-                log=f"[{ts}] [eAPI] ERREUR: {exc}",
+                log=f"[{ts}] [eAPI] ERROR: {exc}",
             )
 
     def get_running_config(self) -> DriverResult:
@@ -196,16 +196,16 @@ class AristaEAPIDriver(NetworkDriver):
             output = data["result"][1].get("output", "")
             return DriverResult(
                 success=True,
-                message=f"Configuration récupérée via eAPI depuis {self.device.hostname}",
+                message=f"Configuration retrieved via eAPI from {self.device.hostname}",
                 running_config=output,
-                log=f"[{ts}] [eAPI] show running-config ({len(output.splitlines())} lignes)",
+                log=f"[{ts}] [eAPI] show running-config ({len(output.splitlines())} lines)",
             )
         except Exception as exc:
             return DriverResult(
                 success=False,
-                message=f"Impossible de récupérer la configuration eAPI de {self.device.hostname}",
+                message=f"Unable to retrieve eAPI configuration from {self.device.hostname}",
                 error=str(exc),
-                log=f"[{ts}] [eAPI] ERREUR: {exc}",
+                log=f"[{ts}] [eAPI] ERROR: {exc}",
             )
 
     def apply_config(self, config_text: str) -> DriverResult:
@@ -221,14 +221,14 @@ class AristaEAPIDriver(NetworkDriver):
             running_res = self.get_running_config()
             return DriverResult(
                 success=True,
-                message=f"Configuration appliquée via eAPI sur {self.device.hostname}",
+                message=f"Configuration applied via eAPI on {self.device.hostname}",
                 running_config=running_res.running_config if running_res.success else config_text,
-                log=f"[{ts}] [eAPI] {len(commands)} commandes envoyées + write memory OK",
+                log=f"[{ts}] [eAPI] {len(commands)} commands sent + write memory OK",
             )
         except Exception as exc:
             return DriverResult(
                 success=False,
-                message=f"Échec du déploiement eAPI sur {self.device.hostname}",
+                message=f"eAPI deployment failed on {self.device.hostname}",
                 error=str(exc),
-                log=f"[{ts}] [eAPI] ERREUR: {exc}",
+                log=f"[{ts}] [eAPI] ERROR: {exc}",
             )

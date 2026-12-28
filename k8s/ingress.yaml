@@ -1,6 +1,6 @@
-# L'ingress pointe uniquement sur le frontend : son nginx route deja
-# /api/, /admin/ et /ws/ vers le service backend.
-# Adaptez ingressClassName, l'hote et le TLS a votre cluster.
+# The ingress points only to the frontend: its nginx already routes
+# /api/, /admin/ and /ws/ to the backend service.
+# Adapt ingressClassName, the host and TLS to your cluster.
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
@@ -11,10 +11,10 @@ spec:
   ingressClassName: nginx
   # tls:
   #   - hosts:
-  #       - votre-domaine.example.com
+  #       - your-domain.example.com
   #     secretName: networkconfigmanager-tls
   rules:
-    - host: votre-domaine.example.com
+    - host: your-domain.example.com
       http:
         paths:
           - path: /

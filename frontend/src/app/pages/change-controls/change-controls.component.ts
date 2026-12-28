@@ -8,6 +8,7 @@ import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
 import { ActivatedRoute, Router } from "@angular/router";
 import { ClarityModule } from "@clr/angular";
+import { TranslatePipe, TranslateService } from "@ngx-translate/core";
 import { ApiService } from "../../services/api.service";
 import { AuthService } from "../../services/auth.service";
 import { ToastService } from "../../services/toast.service";
@@ -17,7 +18,13 @@ import { PaginationComponent } from "../../components/pagination/pagination.comp
 @Component({
   selector: "app-change-controls",
   standalone: true,
-  imports: [CommonModule, FormsModule, ClarityModule, PaginationComponent],
+  imports: [
+    CommonModule,
+    FormsModule,
+    ClarityModule,
+    PaginationComponent,
+    TranslatePipe,
+  ],
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
   templateUrl: "./change-controls.component.html",
 })
@@ -38,13 +45,19 @@ export class ChangeControlsComponent implements OnInit {
   saving = false;
 
   filters = [
-    { value: "", label: "Tous" },
-    { value: "draft", label: "Brouillons" },
-    { value: "pending_approval", label: "En attente d'approbation" },
-    { value: "approved", label: "Approuvés" },
-    { value: "completed", label: "Exécutés" },
-    { value: "completed_with_errors", label: "Avec erreurs" },
-    { value: "rejected", label: "Rejetés" },
+    { value: "", labelKey: "changeControls.filters.all" },
+    { value: "draft", labelKey: "changeControls.filters.draft" },
+    {
+      value: "pending_approval",
+      labelKey: "changeControls.filters.pending_approval",
+    },
+    { value: "approved", labelKey: "changeControls.filters.approved" },
+    { value: "completed", labelKey: "changeControls.filters.completed" },
+    {
+      value: "completed_with_errors",
+      labelKey: "changeControls.filters.completed_with_errors",
+    },
+    { value: "rejected", labelKey: "changeControls.filters.rejected" },
   ];
 
   private api = inject(ApiService);
@@ -52,6 +65,7 @@ export class ChangeControlsComponent implements OnInit {
   private toast = inject(ToastService);
   private router = inject(Router);
   private route = inject(ActivatedRoute);
+  private translate = inject(TranslateService);
 
   get canEdit(): boolean {
     return Boolean(this.auth.currentUser()?.can_edit_config);
@@ -122,7 +136,7 @@ export class ChangeControlsComponent implements OnInit {
 
   create(): void {
     if (!this.title.trim()) {
-      this.toast.error("Le titre est requis.");
+      this.toast.error(this.translate.instant("changeControls.titleRequired"));
       return;
     }
     this.saving = true;
@@ -136,12 +150,17 @@ export class ChangeControlsComponent implements OnInit {
         next: (cc) => {
           this.saving = false;
           this.createOpen = false;
-          this.toast.success(`Change Control CC-${cc.id} créé.`);
+          this.toast.success(
+            this.translate.instant("changeControls.ccCreated", { id: cc.id }),
+          );
           this.router.navigate(["/change-controls", cc.id]);
         },
         error: (err) => {
           this.saving = false;
-          this.toast.error(err?.error?.detail || "Erreur lors de la création.");
+          this.toast.error(
+            err?.error?.detail ||
+              this.translate.instant("changeControls.createError"),
+          );
         },
       });
   }

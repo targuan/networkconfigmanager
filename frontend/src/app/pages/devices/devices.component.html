@@ -1,22 +1,21 @@
 <div class="page-header">
   <div>
-    <h1>Équipements réseau</h1>
-    <p class="subtitle">
-      Inventaire Arista EOS, Cisco IOS et Cisco IOS XE — mode simulé ou
-      connexion réelle (SSH / eAPI)
-    </p>
+    <h1>{{ "devices.title" | translate }}</h1>
+    <p class="subtitle">{{ "devices.subtitle" | translate }}</p>
   </div>
   <div class="page-actions">
     @if (canEdit && selectedDevices.length > 0) {
       <button class="btn btn-primary btn-sm" (click)="openBulkAssignModal()">
-        <cds-icon shape="code"></cds-icon> Associer un configlet ({{
-          selectedDevices.length
-        }})
+        <cds-icon shape="code"></cds-icon>
+        {{
+          "devices.assignConfiglet"
+            | translate: { count: selectedDevices.length }
+        }}
       </button>
     }
     @if (canEdit) {
       <button class="btn btn-primary btn-sm" (click)="openCreateModal()">
-        <cds-icon shape="plus"></cds-icon> Ajouter un équipement
+        <cds-icon shape="plus"></cds-icon> {{ "devices.add" | translate }}
       </button>
     }
   </div>
@@ -27,7 +26,7 @@
     type="text"
     class="clr-input"
     style="max-width: 260px"
-    placeholder="Rechercher hostname, IP, site, configlet..."
+    [placeholder]="'devices.searchPlaceholder' | translate"
     [(ngModel)]="search"
     (ngModelChange)="applyFilters()"
   />
@@ -36,7 +35,7 @@
     [(ngModel)]="filterPlatform"
     (ngModelChange)="applyFilters()"
   >
-    <option value="">Toutes plateformes</option>
+    <option value="">{{ "devices.allPlatforms" | translate }}</option>
     <option value="eos">Arista EOS</option>
     <option value="iosxe">Cisco IOS XE</option>
     <option value="ios">Cisco IOS</option>
@@ -46,20 +45,30 @@
     [(ngModel)]="filterStatus"
     (ngModelChange)="applyFilters()"
   >
-    <option value="">Tous statuts</option>
-    <option value="in_sync">Conforme</option>
-    <option value="out_of_sync">Dérive détectée</option>
-    <option value="unassigned">Sans configlet</option>
-    <option value="unreachable">Injoignable</option>
+    <option value="">{{ "devices.allStatuses" | translate }}</option>
+    <option value="in_sync">{{ "deviceStatus.in_sync" | translate }}</option>
+    <option value="out_of_sync">
+      {{ "deviceStatus.out_of_sync" | translate }}
+    </option>
+    <option value="unassigned">
+      {{ "deviceStatus.unassigned" | translate }}
+    </option>
+    <option value="unreachable">
+      {{ "deviceStatus.unreachable" | translate }}
+    </option>
   </select>
-  <div class="btn-group btn-sm" role="group" aria-label="Vue">
+  <div
+    class="btn-group btn-sm"
+    role="group"
+    [attr.aria-label]="'devices.viewLabel' | translate"
+  >
     <button
       type="button"
       class="btn"
       [class.btn-primary]="view === 'table'"
       (click)="setView('table')"
     >
-      Liste
+      {{ "devices.listView" | translate }}
     </button>
     <button
       type="button"
@@ -67,7 +76,7 @@
       [class.btn-primary]="view === 'cards'"
       (click)="setView('cards')"
     >
-      Cartes
+      {{ "devices.cardsView" | translate }}
     </button>
   </div>
 </div>
@@ -75,12 +84,14 @@
 @if (view === "table") {
   <clr-datagrid [clrDgLoading]="loading" [(clrDgSelected)]="selectedDevices">
     <clr-dg-column>Hostname</clr-dg-column>
-    <clr-dg-column>IP Mgmt</clr-dg-column>
-    <clr-dg-column>Plateforme</clr-dg-column>
-    <clr-dg-column>Mode / Transport</clr-dg-column>
-    <clr-dg-column>Configlet associé</clr-dg-column>
-    <clr-dg-column>Conformité</clr-dg-column>
-    <clr-dg-column>Actions</clr-dg-column>
+    <clr-dg-column>{{ "devices.ipMgmt" | translate }}</clr-dg-column>
+    <clr-dg-column>{{ "common.platform" | translate }}</clr-dg-column>
+    <clr-dg-column>{{ "devices.modeTransport" | translate }}</clr-dg-column>
+    <clr-dg-column>{{
+      "devices.associatedConfiglet" | translate
+    }}</clr-dg-column>
+    <clr-dg-column>{{ "devices.compliance" | translate }}</clr-dg-column>
+    <clr-dg-column>{{ "common.actions" | translate }}</clr-dg-column>
 
     <clr-dg-row
       *clrDgItems="let d of devices"
@@ -98,7 +109,7 @@
       >
       <clr-dg-cell>
         <span class="platform-chip" [ngClass]="'platform-' + d.platform">{{
-          d.platform_display
+          "platform." + d.platform | translate
         }}</span>
       </clr-dg-cell>
       <clr-dg-cell>
@@ -109,9 +120,11 @@
           "
           style="margin: 0"
         >
-          {{ d.connection_mode_display }}
+          {{ "connectionMode." + d.connection_mode | translate }}
         </span>
-        <div class="muted small">{{ d.transport_display }}</div>
+        <div class="muted small">
+          {{ "transport." + d.transport | translate }}
+        </div>
       </clr-dg-cell>
       <clr-dg-cell>
         @if (d.configlet_name) {
@@ -120,7 +133,7 @@
             <span class="muted">v{{ d.configlet_version }}</span></span
           >
         } @else {
-          <span class="muted small">Aucun</span>
+          <span class="muted small">{{ "common.none" | translate }}</span>
         }
       </clr-dg-cell>
       <clr-dg-cell>
@@ -129,25 +142,28 @@
           [ngClass]="statusBadgeClass(d.status)"
           style="margin: 0"
         >
-          {{ d.status_display }}
+          {{ "deviceStatus." + d.status | translate }}
         </span>
       </clr-dg-cell>
       <clr-dg-cell>
         <button class="btn btn-sm btn-primary" (click)="openDetail(d)">
-          Ouvrir
+          {{ "common.open" | translate }}
         </button>
       </clr-dg-cell>
     </clr-dg-row>
 
-    <clr-dg-footer>{{ totalCount }} équipement(s)</clr-dg-footer>
+    <clr-dg-footer>{{
+      "devices.count" | translate: { count: totalCount }
+    }}</clr-dg-footer>
   </clr-datagrid>
 } @else {
   @if (loading) {
     <div class="empty-state">
-      <span class="spinner spinner-inline"></span> Chargement...
+      <span class="spinner spinner-inline"></span>
+      {{ "common.loading" | translate }}
     </div>
   } @else if (devices.length === 0) {
-    <div class="empty-state muted">Aucun équipement trouvé.</div>
+    <div class="empty-state muted">{{ "devices.notFound" | translate }}</div>
   } @else {
     <div class="cards-grid">
       @for (d of devices; track d.id) {
@@ -162,7 +178,7 @@
                 class="label"
                 [ngClass]="statusBadgeClass(d.status)"
                 style="margin: 0"
-                >{{ d.status_display }}</span
+                >{{ "deviceStatus." + d.status | translate }}</span
               >
             </div>
             <div class="muted small mt-1">
@@ -172,19 +188,19 @@
               <span
                 class="platform-chip"
                 [ngClass]="'platform-' + d.platform"
-                >{{ d.platform_display }}</span
+                >{{ "platform." + d.platform | translate }}</span
               >
             </div>
             <div class="small muted mt-1">
               @if (d.configlet_name) {
                 {{ d.configlet_name }} (v{{ d.configlet_version }})
               } @else {
-                Aucun configlet
+                {{ "devices.noConfiglet" | translate }}
               }
             </div>
             <div class="mt-2">
               <button class="btn btn-sm btn-primary" (click)="openDetail(d)">
-                Ouvrir
+                {{ "common.open" | translate }}
               </button>
             </div>
           </div>
@@ -205,21 +221,21 @@
 <!-- Bulk Assign Configlet Modal -->
 <clr-modal [(clrModalOpen)]="bulkAssignOpen" [clrModalSize]="'lg'">
   <h3 class="modal-title">
-    Associer un configlet à {{ selectedDevices.length }} équipement(s)
+    {{
+      "devices.bulkAssignTitle" | translate: { count: selectedDevices.length }
+    }}
   </h3>
   <div class="modal-body">
     <clr-alert clrAlertType="info" [clrAlertClosable]="false">
       <clr-alert-item>
-        <span class="alert-text">
-          Chaque association créera une <strong>tâche</strong> par équipement.
-          Seuls les configlets compatibles avec tous les équipements
-          sélectionnés sont proposés.
-        </span>
+        <span class="alert-text">{{ "devices.bulkInfo" | translate }}</span>
       </clr-alert-item>
     </clr-alert>
 
     <div class="mt-2">
-      <div class="small muted mb-1">Équipements sélectionnés :</div>
+      <div class="small muted mb-1">
+        {{ "devices.selectedDevices" | translate }}
+      </div>
       <div class="flex-row" style="gap: 0.25rem; flex-wrap: wrap">
         @for (d of selectedDevices; track d.id) {
           <span class="label" style="margin: 0">{{ d.hostname }}</span>
@@ -228,29 +244,36 @@
     </div>
 
     <div class="mt-2">
-      <label class="clr-control-label" for="bulk-configlet">Configlet *</label>
+      <label class="clr-control-label" for="bulk-configlet">{{
+        "devices.configletRequired" | translate
+      }}</label>
       <select
         id="bulk-configlet"
         class="clr-select w-full"
         [(ngModel)]="bulkConfigletId"
       >
-        <option [ngValue]="null">— Sélectionner un configlet —</option>
+        <option [ngValue]="null">
+          {{ "devices.selectConfiglet" | translate }}
+        </option>
         @for (c of bulkCompatibleConfiglets; track c.id) {
           <option [ngValue]="c.id">
-            {{ c.name }} (v{{ c.version }} — {{ c.platform_display }})
+            {{ c.name }} (v{{ c.version }} —
+            {{ "platform." + c.platform | translate }})
           </option>
         }
       </select>
       @if (bulkCompatibleConfiglets.length === 0) {
         <div class="muted small mt-1">
-          Aucun configlet compatible avec la sélection.
+          {{ "devices.noCompatibleConfiglet" | translate }}
         </div>
       }
     </div>
 
     @if (bulkPreviewConfiglet) {
       <div class="mt-2">
-        <div class="small muted mb-1">Aperçu du configlet sélectionné :</div>
+        <div class="small muted mb-1">
+          {{ "devices.previewConfiglet" | translate }}
+        </div>
         <pre class="mono-log">{{ bulkPreviewConfiglet.content }}</pre>
       </div>
     }
@@ -261,7 +284,7 @@
       class="btn btn-outline"
       (click)="bulkAssignOpen = false"
     >
-      Annuler
+      {{ "common.cancel" | translate }}
     </button>
     <button
       type="button"
@@ -269,20 +292,24 @@
       (click)="confirmBulkAssign()"
       [disabled]="bulkSaving || bulkConfigletId === null"
     >
-      {{ bulkSaving ? "Association..." : "Associer à tous" }}
+      {{
+        bulkSaving
+          ? ("devices.associating" | translate)
+          : ("devices.assignAll" | translate)
+      }}
     </button>
   </div>
 </clr-modal>
 
 <!-- Create Device Modal -->
 <clr-modal [(clrModalOpen)]="createModalOpen" [clrModalSize]="'lg'">
-  <h3 class="modal-title">Nouvel équipement</h3>
+  <h3 class="modal-title">{{ "devices.newDevice" | translate }}</h3>
   <div class="modal-body">
     <div class="clr-row">
       <div class="clr-col-6">
-        <label class="clr-control-label" for="create-hostname"
-          >Hostname *</label
-        >
+        <label class="clr-control-label" for="create-hostname">{{
+          "devices.hostnameRequired" | translate
+        }}</label>
         <input
           id="create-hostname"
           class="clr-input w-full"
@@ -291,9 +318,9 @@
         />
       </div>
       <div class="clr-col-6">
-        <label class="clr-control-label" for="create-ip"
-          >Adresse IP de management *</label
-        >
+        <label class="clr-control-label" for="create-ip">{{
+          "devices.managementIpRequired" | translate
+        }}</label>
         <input
           id="create-ip"
           class="clr-input w-full"
@@ -305,9 +332,9 @@
 
     <div class="clr-row mt-2">
       <div class="clr-col-4">
-        <label class="clr-control-label" for="create-platform"
-          >Plateforme *</label
-        >
+        <label class="clr-control-label" for="create-platform">{{
+          "common.platformRequired" | translate
+        }}</label>
         <select
           id="create-platform"
           class="clr-select w-full"
@@ -319,7 +346,9 @@
         </select>
       </div>
       <div class="clr-col-4">
-        <label class="clr-control-label" for="create-model">Modèle</label>
+        <label class="clr-control-label" for="create-model">{{
+          "common.model" | translate
+        }}</label>
         <input
           id="create-model"
           class="clr-input w-full"
@@ -328,7 +357,9 @@
         />
       </div>
       <div class="clr-col-4">
-        <label class="clr-control-label" for="create-os">Version OS</label>
+        <label class="clr-control-label" for="create-os">{{
+          "common.osVersion" | translate
+        }}</label>
         <input
           id="create-os"
           class="clr-input w-full"
@@ -340,9 +371,9 @@
 
     <div class="clr-row mt-2">
       <div class="clr-col-4">
-        <label class="clr-control-label" for="create-site"
-          >Site / Localisation</label
-        >
+        <label class="clr-control-label" for="create-site">{{
+          "devices.site" | translate
+        }}</label>
         <input
           id="create-site"
           class="clr-input w-full"
@@ -351,30 +382,34 @@
         />
       </div>
       <div class="clr-col-4">
-        <label class="clr-control-label" for="create-mode"
-          >Mode de connexion</label
-        >
+        <label class="clr-control-label" for="create-mode">{{
+          "devices.connectionMode" | translate
+        }}</label>
         <select
           id="create-mode"
           class="clr-select w-full"
           [(ngModel)]="form.connection_mode"
           (ngModelChange)="onModeChange($event)"
         >
-          <option value="simulated">Simulé (intégré)</option>
-          <option value="real">Réel (réseau)</option>
+          <option value="simulated">
+            {{ "devices.simulatedHint" | translate }}
+          </option>
+          <option value="real">{{ "devices.realHint" | translate }}</option>
         </select>
       </div>
       <div class="clr-col-4">
-        <label class="clr-control-label" for="create-transport"
-          >Transport</label
-        >
+        <label class="clr-control-label" for="create-transport">{{
+          "devices.transport" | translate
+        }}</label>
         <select
           id="create-transport"
           class="clr-select w-full"
           [(ngModel)]="form.transport"
         >
           @if (form.connection_mode === "simulated") {
-            <option value="simulated">Simulateur intégré</option>
+            <option value="simulated">
+              {{ "transport.simulated" | translate }}
+            </option>
           } @else {
             <option value="ssh_netmiko">SSH (Netmiko)</option>
             @if (form.platform === "eos") {
@@ -388,9 +423,9 @@
     @if (form.connection_mode === "real") {
       <div class="clr-row mt-2">
         <div class="clr-col-3">
-          <label class="clr-control-label" for="create-ssh-port"
-            >Port SSH</label
-          >
+          <label class="clr-control-label" for="create-ssh-port">{{
+            "devices.sshPort" | translate
+          }}</label>
           <input
             id="create-ssh-port"
             class="clr-input w-full"
@@ -399,9 +434,9 @@
           />
         </div>
         <div class="clr-col-3">
-          <label class="clr-control-label" for="create-api-port"
-            >Port API</label
-          >
+          <label class="clr-control-label" for="create-api-port">{{
+            "devices.apiPort" | translate
+          }}</label>
           <input
             id="create-api-port"
             class="clr-input w-full"
@@ -410,9 +445,9 @@
           />
         </div>
         <div class="clr-col-3">
-          <label class="clr-control-label" for="create-username"
-            >Utilisateur</label
-          >
+          <label class="clr-control-label" for="create-username">{{
+            "common.username" | translate
+          }}</label>
           <input
             id="create-username"
             class="clr-input w-full"
@@ -421,9 +456,9 @@
           />
         </div>
         <div class="clr-col-3">
-          <label class="clr-control-label" for="create-password"
-            >Mot de passe</label
-          >
+          <label class="clr-control-label" for="create-password">{{
+            "common.password" | translate
+          }}</label>
           <input
             id="create-password"
             class="clr-input w-full"
@@ -435,9 +470,9 @@
       </div>
     } @else {
       <div class="mt-2">
-        <label class="clr-control-label" for="create-running-config"
-          >Running-config initiale (simulateur)</label
-        >
+        <label class="clr-control-label" for="create-running-config">{{
+          "devices.initialRunningConfig" | translate
+        }}</label>
         <textarea
           id="create-running-config"
           class="mono-editor"
@@ -454,7 +489,7 @@
       class="btn btn-outline"
       (click)="createModalOpen = false"
     >
-      Annuler
+      {{ "common.cancel" | translate }}
     </button>
     <button
       type="button"
@@ -462,7 +497,7 @@
       (click)="saveDevice()"
       [disabled]="saving"
     >
-      {{ saving ? "Enregistrement..." : "Enregistrer" }}
+      {{ saving ? ("common.saving" | translate) : ("common.save" | translate) }}
     </button>
   </div>
 </clr-modal>

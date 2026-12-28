@@ -3,6 +3,7 @@ import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
 import { ActivatedRoute, Router } from "@angular/router";
 import { ClarityModule } from "@clr/angular";
+import { TranslatePipe, TranslateService } from "@ngx-translate/core";
 import { ApiService } from "../../services/api.service";
 import { AuthService } from "../../services/auth.service";
 import { ToastService } from "../../services/toast.service";
@@ -25,6 +26,7 @@ import { BreadcrumbsComponent } from "../../components/breadcrumbs/breadcrumbs.c
     ClarityModule,
     DiffViewerComponent,
     BreadcrumbsComponent,
+    TranslatePipe,
   ],
   templateUrl: "./device-detail.component.html",
 })
@@ -68,6 +70,7 @@ export class DeviceDetailComponent implements OnInit {
   private toast = inject(ToastService);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
+  private translate = inject(TranslateService);
 
   get canEdit(): boolean {
     return Boolean(this.auth.currentUser()?.can_edit_config);
@@ -114,7 +117,7 @@ export class DeviceDetailComponent implements OnInit {
       },
       error: () => {
         this.historyDiffLoading = false;
-        this.toast.error("Impossible de comparer ce snapshot.");
+        this.toast.error(this.translate.instant("deviceDetail.compareError"));
       },
     });
   }
@@ -128,7 +131,7 @@ export class DeviceDetailComponent implements OnInit {
       },
       error: () => {
         this.loading = false;
-        this.toast.error("Équipement introuvable.");
+        this.toast.error(this.translate.instant("deviceDetail.notFound"));
         this.router.navigate(["/devices"]);
       },
     });
@@ -144,7 +147,7 @@ export class DeviceDetailComponent implements OnInit {
       },
       error: () => {
         this.diffLoading = false;
-        this.toast.error("Impossible de récupérer le diff.");
+        this.toast.error(this.translate.instant("deviceDetail.diffError"));
       },
     });
   }
@@ -176,7 +179,7 @@ export class DeviceDetailComponent implements OnInit {
 
   saveDevice(): void {
     if (!this.form.hostname || !this.form.management_ip) {
-      this.toast.error("Hostname et IP de management sont requis.");
+      this.toast.error(this.translate.instant("devices.requiredFields"));
       return;
     }
     this.saving = true;
@@ -184,12 +187,14 @@ export class DeviceDetailComponent implements OnInit {
       next: () => {
         this.saving = false;
         this.editModalOpen = false;
-        this.toast.success("Équipement mis à jour.");
+        this.toast.success(this.translate.instant("deviceDetail.updated"));
         this.load();
       },
       error: (err) => {
         this.saving = false;
-        this.toast.error(err?.error?.detail || "Erreur lors de la sauvegarde.");
+        this.toast.error(
+          err?.error?.detail || this.translate.instant("devices.saveError"),
+        );
       },
     });
   }
@@ -209,14 +214,20 @@ export class DeviceDetailComponent implements OnInit {
           this.saving = false;
           this.assignModalOpen = false;
           this.toast.success(
-            `Configlet associé à ${res.device.hostname}. Tâche #${res.task.id} créée (+${res.task.diff_stats.added} / -${res.task.diff_stats.removed}).`,
+            this.translate.instant("deviceDetail.assignedSuccess", {
+              hostname: res.device.hostname,
+              taskId: res.task.id,
+              added: res.task.diff_stats.added,
+              removed: res.task.diff_stats.removed,
+            }),
           );
           this.load();
         },
         error: (err) => {
           this.saving = false;
           this.toast.error(
-            err?.error?.detail || "Erreur lors de l'association.",
+            err?.error?.detail ||
+              this.translate.instant("deviceDetail.assignError"),
           );
         },
       });
@@ -233,8 +244,13 @@ export class DeviceDetailComponent implements OnInit {
       error: (err) => {
         this.testOutput = {
           success: false,
-          message: err?.error?.message || "Échec de connexion",
-          log: err?.error?.log || err?.error?.error || "Erreur inconnue",
+          message:
+            err?.error?.message ||
+            this.translate.instant("deviceDetail.connectionFailed"),
+          log:
+            err?.error?.log ||
+            err?.error?.error ||
+            this.translate.instant("deviceDetail.unknownError"),
         };
         this.testLoading = false;
         this.load();
@@ -249,19 +265,34 @@ export class DeviceDetailComponent implements OnInit {
         this.load();
       },
       error: (err) =>
-        this.toast.error(err?.error?.message || "Erreur de synchronisation."),
+        this.toast.error(
+          err?.error?.message ||
+            this.translate.instant("deviceDetail.syncError"),
+        ),
     });
   }
 
   deleteDevice(): void {
     if (!this.device) return;
-    if (!confirm(`Supprimer l'équipement ${this.device.hostname} ?`)) return;
+    if (
+      !confirm(
+        this.translate.instant("deviceDetail.confirmDelete", {
+          hostname: this.device.hostname,
+        }),
+      )
+    )
+      return;
     this.api.deleteDevice(this.deviceId).subscribe({
       next: () => {
-        this.toast.success(`${this.device?.hostname} supprimé.`);
+        this.toast.success(
+          this.translate.instant("deviceDetail.deletedSuccess", {
+            hostname: this.device?.hostname,
+          }),
+        );
         this.router.navigate(["/devices"]);
       },
-      error: () => this.toast.error("Impossible de supprimer cet équipement."),
+      error: () =>
+        this.toast.error(this.translate.instant("deviceDetail.deleteError")),
     });
   }
 

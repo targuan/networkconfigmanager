@@ -1,7 +1,7 @@
-# Job Kubernetes pour les migrations de base de données.
-# Lance migrate + collectstatic avec l'image backend, puis se termine.
-# Déployer ce Job AVANT de démarrer/ scaler les pods backend
-# (les deployments backend et celery-worker ont RUN_MIGRATIONS=false).
+# Kubernetes Job for database migrations.
+# Runs migrate + collectstatic with the backend image, then exits.
+# Deploy this Job BEFORE starting/scaling backend pods
+# (backend and celery-worker deployments have RUN_MIGRATIONS=false).
 apiVersion: batch/v1
 kind: Job
 metadata:

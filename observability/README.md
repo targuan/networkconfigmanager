@@ -1,41 +1,42 @@
 # Observability — Prometheus & Grafana
 
-Stack de monitoring pour NetCM : metrics Prometheus exposées par le backend sur `/metrics` (django-prometheus + metrics custom `ncm_*`), logs structurés JSON, et dashboard Grafana préconfiguré.
+Monitoring stack for NetCM: Prometheus metrics exposed by the backend on `/metrics` (django-prometheus + custom `ncm_*` metrics), structured JSON logs, and a preconfigured Grafana dashboard.
 
-## Lancement local
+## Local startup
 
-La stack observability utilise le **même réseau Docker** que l'application pour que Prometheus puisse scraper le backend. Lancez les deux fichiers Compose ensemble :
+The observability stack uses the **same Docker network** as the application so Prometheus can scrape the backend. Start both Compose files together:
 
 ```bash
 docker compose -f docker-compose.yml -f observability/docker-compose.yml up --build
 ```
 
-- Prometheus : http://localhost:9090
-- Grafana : http://localhost:3000 (identifiants par défaut `admin` / `admin`, à changer via `GRAFANA_ADMIN_USER` / `GRAFANA_ADMIN_PASSWORD`)
-- Dashboard provisionné : **NetCM — Observability overview** (requêtes HTTP, tâches Celery, connexions et messages WebSocket)
+- Prometheus: http://localhost:9090
+- Grafana: http://localhost:3000 (default credentials `admin` / `admin`, to be changed via `GRAFANA_ADMIN_USER` / `GRAFANA_ADMIN_PASSWORD`)
+- Provisioned dashboard: **NetCM — Observability overview** (HTTP requests, Celery tasks, WebSocket connections and messages)
 
-## Metrics exposées
+## Exposed metrics
 
-- Métriques standard django-prometheus (`django_http_*`, `django_db_*`, `python_*`, `process_*`)
-- Métriques custom (`backend/configmanager/metrics.py`) :
-  - `ncm_tasks_started_total`, `ncm_tasks_completed_total`, `ncm_tasks_failed_total` (labels : `task_type`)
-  - `ncm_websocket_connections` (label : `consumer`)
-  - `ncm_websocket_messages_total` (labels : `consumer`, `event_type`)
+- Standard django-prometheus metrics (`django_http_*`, `django_db_*`, `python_*`, `process_*`)
+- Custom metrics (`backend/configmanager/metrics.py`) :
+  - `ncm_tasks_started_total`, `ncm_tasks_completed_total`, `ncm_tasks_failed_total` (labels: `task_type`)
+  - `ncm_websocket_connections` (label: `consumer`)
+  - `ncm_websocket_messages_total` (labels: `consumer`, `event_type`)
+  - `ncm_drifts_detected_total` (proactive drift detection)
 
-## Logs structurés
+## Structured logs
 
-Le backend et Celery émettent des logs **JSON** par défaut (un objet par ligne, champ `message` inclus), utilisables avec Loki, Elasticsearch ou tout aggregation de logs.
+The backend and Celery emit **JSON** logs by default (one object per line, including a `message` field), usable with Loki, Elasticsearch or any log aggregation tool.
 
-Pour des logs lisibles en développement local :
+For readable logs in local development:
 
 ```bash
 export DJANGO_LOG_FORMAT=console
 ```
 
-Niveau de log configurable via `DJANGO_LOG_LEVEL` (défaut `INFO`).
+Log level configurable via `DJANGO_LOG_LEVEL` (default `INFO`).
 
-## Production Kubernetes
+## Kubernetes production
 
-- Scraper Prometheus sur le service `backend` (chemin `/metrics`).
-- Centraliser les logs JSON des pods backend et celery-worker.
-- Importer le dashboard `grafana/dashboards/netcm-overview.json` dans votre instance Grafana.
+- Prometheus scraping on the `backend` service (`/metrics` path).
+- Centralize JSON logs from backend and celery-worker pods.
+- Import the `grafana/dashboards/netcm-overview.json` dashboard into your Grafana instance.

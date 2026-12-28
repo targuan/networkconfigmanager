@@ -1,21 +1,21 @@
-# ADR-0004 : Temps réel — WebSockets, Celery et Redis
+# ADR-0004: Real-time — WebSockets, Celery and Redis
 
-- **Statut :** Accepté
-- **Date :** 2026-12 (PR #1)
+- **Status:** Accepted
+- **Date:** 2026-12 (PR #1)
 
-## Contexte
+## Context
 
-Les exécutions de configuration sont longues et l'utilisateur doit suivre les logs et statuts en direct, sans rechargement.
+Configuration executions are long and the user must follow logs and statuses live, without reloading.
 
-## Décision
+## Decision
 
-- **Django Channels 4 + Daphne (ASGI)** pour servir les WebSockets `/ws/`.
-- **Celery 5** pour les tâches longues (exécution des change controls), avec un worker dédié (`RUN_MIGRATIONS=false`).
-- **Redis 7** comme broker Celery et channel layer Channels.
-- Le frontend nginx proxifie `/ws/` vers Daphne avec support de l'Upgrade WebSocket.
+- **Django Channels 4 + Daphne (ASGI)** to serve `/ws/` WebSockets.
+- **Celery 5** for long-running tasks (change control execution), with a dedicated worker (`RUN_MIGRATIONS=false`).
+- **Redis 7** as Celery broker and Channels channel layer.
+- Frontend nginx proxies `/ws/` to Daphne with WebSocket Upgrade support.
 
-## Conséquences
+## Consequences
 
-- Le backend doit être servi en ASGI (Daphne), pas en WSGI gunicorn pur.
-- Redis est indispensable en déploiement ; sans lui, les tests utilisent une channel layer en mémoire et `CELERY_TASK_ALWAYS_EAGER`.
-- Redis non persistant : les files d'attente sont perdues en cas de redémarrage (acceptable pour ce cas d'usage).
+- The backend must be served as ASGI (Daphne), not pure WSGI gunicorn.
+- Redis is required in deployment; without it, tests use an in-memory channel layer and `CELERY_TASK_ALWAYS_EAGER`.
+- Non-persistent Redis: queues are lost on restart (acceptable for this use case).

@@ -17,6 +17,7 @@ import {
   of,
   switchMap,
 } from "rxjs";
+import { TranslatePipe } from "@ngx-translate/core";
 import { ApiService } from "../../services/api.service";
 
 interface SearchResults {
@@ -29,7 +30,7 @@ interface SearchResults {
 @Component({
   selector: "app-global-search",
   standalone: true,
-  imports: [CommonModule, FormsModule, ClarityModule],
+  imports: [CommonModule, FormsModule, ClarityModule, TranslatePipe],
   templateUrl: "./global-search.component.html",
   styleUrl: "./global-search.component.scss",
 })

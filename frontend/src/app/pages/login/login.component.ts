@@ -3,12 +3,13 @@ import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
 import { Router } from "@angular/router";
 import { ClarityModule } from "@clr/angular";
+import { TranslatePipe, TranslateService } from "@ngx-translate/core";
 import { AuthService } from "../../services/auth.service";
 
 @Component({
   selector: "app-login",
   standalone: true,
-  imports: [CommonModule, FormsModule, ClarityModule],
+  imports: [CommonModule, FormsModule, ClarityModule, TranslatePipe],
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
   templateUrl: "./login.component.html",
   styleUrl: "./login.component.scss",
@@ -21,6 +22,7 @@ export class LoginComponent {
 
   private auth = inject(AuthService);
   private router = inject(Router);
+  private translate = inject(TranslateService);
 
   fill(u: string, p: string): void {
     this.username = u;
@@ -41,7 +43,7 @@ export class LoginComponent {
         this.loading = false;
         this.error =
           err?.error?.detail ||
-          "Identifiants invalides. Vérifiez votre compte.";
+          this.translate.instant("login.invalidCredentials");
       },
     });
   }

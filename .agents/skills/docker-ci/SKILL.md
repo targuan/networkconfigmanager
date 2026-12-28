@@ -1,33 +1,33 @@
 ---
 name: docker-ci
-description: Guide pour builder les images Docker et travailler sur le workflow CI de publication GHCR
+description: Guide for building Docker images and working on the GHCR publication CI workflow
 ---
 
-# Docker et CI
+# Docker and CI
 
 ## Images
 
-- **Backend** : `backend/Dockerfile` (Python 3.12-slim, Daphne ASGI sur le port 8000). Entrypoint : `entrypoint.sh` (attente PostgreSQL, migrate, collectstatic, seed optionnel).
-- **Frontend** : `frontend/Dockerfile` (build Angular + stage `backend-static` pour `collectstatic`, image nginx finale). **Le contexte de build est la racine du dépôt.**
+- **Backend**: `backend/Dockerfile` (Python 3.12-slim, Daphne ASGI on port 8000). Entrypoint: `entrypoint.sh` (PostgreSQL wait, migrate, collectstatic, optional seed).
+- **Frontend**: `frontend/Dockerfile` (Angular build + `backend-static` stage for `collectstatic`, final nginx image). **The build context is the repository root.**
 
-## Commandes
+## Commands
 
 ```bash
-docker compose up --build          # stack complète
+docker compose up --build          # full stack
 docker build -f backend/Dockerfile backend
-docker build -f frontend/Dockerfile .   # contexte racine obligatoire
+docker build -f frontend/Dockerfile .   # root context required
 ```
 
-## Workflow CI
+## CI workflow
 
-`.github/workflows/docker-publish.yml` build et pousse les images sur GHCR :
+`.github/workflows/docker-publish.yml` builds and pushes images to GHCR:
 
 - `ghcr.io/targuan/networkconfigmanager-backend`
 - `ghcr.io/targuan/networkconfigmanager-frontend`
 
-Tags : branche, tag Git, `sha-<commit>`, `latest` sur `main`. Pas de push sur les pull requests.
+Tags: branch, Git tag, `sha-<commit>`, `latest` on `main`. No push on pull requests.
 
-## Points d'attention
+## Attention points
 
-- Tout changement qui touche au build frontend (nouveau dossier à copier, etc.) doit conserver le contexte racine et mettre à jour `docker-compose.yml` et le workflow CI.
-- Les statics Django (admin) sont inclus dans l'image frontend via `collectstatic` (ADR-0006).
+- Any change touching the frontend build (new folder to copy, etc.) must keep the root context and update `docker-compose.yml` and the CI workflow.
+- Django statics (admin) are included in the frontend image via `collectstatic` (ADR-0006).

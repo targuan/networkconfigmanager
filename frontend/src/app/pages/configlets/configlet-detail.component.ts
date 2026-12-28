@@ -3,6 +3,7 @@ import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
 import { ActivatedRoute, Router } from "@angular/router";
 import { ClarityModule } from "@clr/angular";
+import { TranslatePipe, TranslateService } from "@ngx-translate/core";
 import { ApiService } from "../../services/api.service";
 import { AuthService } from "../../services/auth.service";
 import { ToastService } from "../../services/toast.service";
@@ -16,7 +17,13 @@ import { BreadcrumbsComponent } from "../../components/breadcrumbs/breadcrumbs.c
 @Component({
   selector: "app-configlet-detail",
   standalone: true,
-  imports: [CommonModule, FormsModule, ClarityModule, BreadcrumbsComponent],
+  imports: [
+    CommonModule,
+    FormsModule,
+    ClarityModule,
+    BreadcrumbsComponent,
+    TranslatePipe,
+  ],
   templateUrl: "./configlet-detail.component.html",
 })
 export class ConfigletDetailComponent implements OnInit {
@@ -40,6 +47,7 @@ export class ConfigletDetailComponent implements OnInit {
   private toast = inject(ToastService);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
+  private translate = inject(TranslateService);
 
   get canEdit(): boolean {
     return Boolean(this.auth.currentUser()?.can_edit_config);
@@ -54,8 +62,8 @@ export class ConfigletDetailComponent implements OnInit {
         name: "",
         description: "",
         platform: "eos",
-        content: "!\n! Saisissez votre configuration ici\n!\nend",
-        comment: "Création initiale",
+        content: "!\n! Enter your configuration here\n!\nend",
+        comment: this.translate.instant("configletDetail.initialComment"),
       };
     } else {
       this.configletId = Number(idParam);
@@ -79,7 +87,7 @@ export class ConfigletDetailComponent implements OnInit {
       },
       error: () => {
         this.loading = false;
-        this.toast.error("Configlet introuvable.");
+        this.toast.error(this.translate.instant("configletDetail.notFound"));
         this.router.navigate(["/configlets"]);
       },
     });
@@ -93,7 +101,7 @@ export class ConfigletDetailComponent implements OnInit {
 
   save(): void {
     if (!this.form.name.trim()) {
-      this.toast.error("Le nom du configlet est requis.");
+      this.toast.error(this.translate.instant("configletDetail.nameRequired"));
       return;
     }
     this.saving = true;
@@ -101,7 +109,11 @@ export class ConfigletDetailComponent implements OnInit {
       this.api.createConfiglet(this.form).subscribe({
         next: (created) => {
           this.saving = false;
-          this.toast.success(`Configlet "${created.name}" créé.`);
+          this.toast.success(
+            this.translate.instant("configletDetail.created", {
+              name: created.name,
+            }),
+          );
           this.router.navigate(["/configlets", created.id]);
         },
         error: (err) => {
@@ -109,7 +121,7 @@ export class ConfigletDetailComponent implements OnInit {
           this.toast.error(
             err?.error?.name?.[0] ||
               err?.error?.detail ||
-              "Erreur lors de la création.",
+              this.translate.instant("configletDetail.createError"),
           );
         },
       });
@@ -120,8 +132,13 @@ export class ConfigletDetailComponent implements OnInit {
           const count = updated.created_tasks_count || 0;
           this.toast.success(
             count > 0
-              ? `Configlet mis à jour (v${updated.version}). ${count} tâche(s) générée(s) automatiquement.`
-              : `Configlet mis à jour (v${updated.version}).`,
+              ? this.translate.instant("configletDetail.updatedWithTasks", {
+                  version: updated.version,
+                  count,
+                })
+              : this.translate.instant("configletDetail.updated", {
+                  version: updated.version,
+                }),
           );
           this.configlet = updated;
           this.form.comment = "";
@@ -130,7 +147,8 @@ export class ConfigletDetailComponent implements OnInit {
         error: (err) => {
           this.saving = false;
           this.toast.error(
-            err?.error?.detail || "Erreur lors de la mise à jour.",
+            err?.error?.detail ||
+              this.translate.instant("configletDetail.updateError"),
           );
         },
       });
@@ -139,13 +157,21 @@ export class ConfigletDetailComponent implements OnInit {
 
   deleteConfiglet(): void {
     if (!this.configlet) return;
-    if (!confirm(`Supprimer le configlet "${this.configlet.name}" ?`)) return;
+    if (
+      !confirm(
+        this.translate.instant("configletDetail.confirmDelete", {
+          name: this.configlet.name,
+        }),
+      )
+    )
+      return;
     this.api.deleteConfiglet(this.configlet.id).subscribe({
       next: () => {
-        this.toast.success("Configlet supprimé.");
+        this.toast.success(this.translate.instant("configletDetail.deleted"));
         this.router.navigate(["/configlets"]);
       },
-      error: () => this.toast.error("Impossible de supprimer ce configlet."),
+      error: () =>
+        this.toast.error(this.translate.instant("configletDetail.deleteError")),
     });
   }
 }

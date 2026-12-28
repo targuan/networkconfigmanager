@@ -1,55 +1,56 @@
 # NetCM — Network Config Manager
 
-Réplique inspirée d'**Arista CloudVision** pour gérer la configuration d'équipements réseau **Arista EOS**, **Cisco IOS** et **Cisco IOS XE**.
+Replica inspired by **Arista CloudVision** to manage the configuration of **Arista EOS**, **Cisco IOS** and **Cisco IOS XE** network devices.
 
-## Fonctionnalités
+## Features
 
-- **Inventaire d'équipements** (EOS, IOS, IOS XE) avec **mode hybride** :
-  - **Simulateur intégré** : permet de tester l'intégralité du workflow sans équipements physiques (génère des transcripts CLI EOS/IOS/IOS XE réalistes et met à jour la `running-config`).
-  - **Drivers réels** : **SSH via Netmiko** (EOS, IOS, IOS XE) et **Arista eAPI (JSON-RPC)**.
-- **Configlets** (1 configlet principal par équipement) :
-  - Éditeur CLI monospace, ciblage par plateforme (`EOS`, `IOS`, `IOS XE`, `Multi-plateforme`).
-  - **Versionnement & historique complet des révisions**.
-- **Génération automatique de Tâches & Diffs** :
-  - Associer/modifier un configlet sur un équipement ou mettre à jour le contenu d'un configlet crée automatiquement une **Tâche** (en remplaçant les anciennes tâches `pending` obsolètes).
-  - Visualiseur de **Diff côte à côte et unifié** (`+ajout` / `-suppression`).
-  - Rafraîchissement du diff depuis la `running-config` active et création de **tâche de rollback** depuis une tâche exécutée.
-- **Change Controls & Approbation** :
-  - Regroupement des tâches dans un Change Control (`Brouillon` → `En attente d'approbation` → `Approuvé` → `Exécuté`).
-  - Revue obligatoire des diffs (case de validation explicite + commentaire obligatoire en cas de rejet).
-  - **Exécution impossible tant que le Change Control n'est pas approuvé**.
-  - Journal d'audit complet des événements.
-- **Authentification locale & RBAC** (séparation des tâches) :
-  - `Opérateur` : gère équipements, configlets, tâches et soumet les Change Controls.
-  - `Approbateur` : revoit les diffs, approuve/rejette et exécute les Change Controls (ne peut pas approuver son propre Change Control).
-  - `Administrateur` : accès complet.
+- **Device inventory** (EOS, IOS, IOS XE) with **hybrid mode**:
+  - **Built-in simulator**: lets you test the entire workflow without physical devices (generates realistic EOS/IOS/IOS XE CLI transcripts and updates the `running-config`).
+  - **Real drivers**: **SSH via Netmiko** (EOS, IOS, IOS XE) and **Arista eAPI (JSON-RPC)**.
+- **Configlets** (1 primary configlet per device):
+  - Monospace CLI editor, platform targeting (`EOS`, `IOS`, `IOS XE`, `Multi-platform`).
+  - **Versioning & complete revision history**.
+- **Automatic Task & Diff generation**:
+  - Assigning/modifying a configlet on a device or updating a configlet's content automatically creates a **Task** (replacing obsolete `pending` tasks).
+  - **Side-by-side and unified Diff viewer** (`+addition` / `-deletion`).
+  - Diff refresh from the active `running-config` and **rollback task** creation from an executed task.
+- **Change Controls & Approval**:
+  - Task grouping into a Change Control (`Draft` → `Pending approval` → `Approved` → `Executed`).
+  - Mandatory diff review (explicit validation checkbox + comment required when rejecting).
+  - **Execution impossible while the Change Control is not approved**.
+  - Complete audit log of events.
+- **Local authentication & RBAC** (separation of duties):
+  - `Operator`: manages devices, configlets, tasks and submits Change Controls.
+  - `Approver`: reviews diffs, approves/rejects and executes Change Controls (cannot approve their own Change Control).
+  - `Administrator`: full access.
+- **Internationalization (i18n)**: French and English UI with a language switcher in the header.
 
-## Stack technique
+## Technical stack
 
-- **Backend** : Python 3.12 · Django 6.0 · Django REST Framework 3.17 · SimpleJWT · Celery 5 · **Django Channels 4 + Daphne (ASGI / WebSockets)** · Redis 7 · PostgreSQL 16 · Netmiko · Requests (eAPI)
-- **Frontend** : Angular 21 · **VMware Clarity Design System** (`@clr/angular` 18.6, `@clr/ui` 18.6)
-- **Déploiement** : Docker Compose (PostgreSQL, Redis, Daphne ASGI, Celery Worker, Nginx)
+- **Backend**: Python 3.12 · Django 6.0 · Django REST Framework 3.17 · SimpleJWT · Celery 5 · **Django Channels 4 + Daphne (ASGI / WebSockets)** · Redis 7 · PostgreSQL 16 · Netmiko · Requests (eAPI)
+- **Frontend**: Angular 21 · **VMware Clarity Design System** (`@clr/angular` 18.6, `@clr/ui` 18.6) · **ngx-translate** (i18n)
+- **Deployment**: Docker Compose (PostgreSQL, Redis, Daphne ASGI, Celery Worker, Nginx)
 
-## Démarrage rapide (Docker Compose)
+## Quick start (Docker Compose)
 
 ```bash
 cp .env.example .env
 docker compose up --build
 ```
 
-- Interface Web (Angular + Clarity) : http://localhost:8080
-- API Django REST : http://localhost:8000/api/
-- Admin Django : http://localhost:8000/admin/
+- Web UI (Angular + Clarity): http://localhost:8080
+- Django REST API: http://localhost:8000/api/
+- Django Admin: http://localhost:8000/admin/
 
-### Comptes de démonstration (créés automatiquement au démarrage)
+### Demo accounts (created automatically at startup)
 
-| Rôle | Identifiant | Mot de passe |
+| Role | Username | Password |
 | --- | --- | --- |
-| Opérateur | `operateur` | `operateur123` |
-| Approbateur | `approbateur` | `approbateur123` |
-| Administrateur | `admin` | `admin123` |
+| Operator | `operator` | `operator123` |
+| Approver | `approver` | `approver123` |
+| Administrator | `admin` | `admin123` |
 
-## Développement local
+## Local development
 
 ### Backend
 
@@ -59,14 +60,14 @@ python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 
-# Mode SQLite rapide (sans PostgreSQL local) :
+# Quick SQLite mode (without local PostgreSQL):
 export DJANGO_USE_SQLITE=1
 python manage.py migrate
 python manage.py seed_demo
 python manage.py runserver
 ```
 
-### Tests backend
+### Backend tests
 
 ```bash
 cd backend
@@ -81,28 +82,32 @@ npm install
 npm start   # proxy /api -> http://localhost:8000
 ```
 
-## Astuce simulateur
+### Translations
 
-Pour tester la gestion d'erreur lors de l'exécution d'un Change Control en mode simulé, ajoutez la ligne `__SIMULATE_ERROR__` dans un configlet : le simulateur annulera la session et le Change Control passera au statut **Exécuté avec erreurs**.
+UI translations live in `frontend/public/assets/i18n/fr.json` and `frontend/public/assets/i18n/en.json`. Both files must contain the same keys. The default language is French; users can switch to English from the header switcher (choice is stored in `localStorage`).
 
-## API principale
+## Simulator tip
 
-- `POST /api/auth/token/` — Authentification JWT
-- `GET /api/dashboard/stats/` — Indicateurs tableau de bord
-- `GET/POST /api/devices/` — Inventaire des équipements
-- `POST /api/devices/{id}/assign-configlet/` — Associe un configlet et crée une tâche
-- `POST /api/devices/{id}/test-connection/` — Teste la connexion via le driver
-- `POST /api/devices/{id}/sync-running-config/` — Récupère la `running-config` (`?async=1` pour exécuter via Celery)
-- `GET /api/devices/{id}/diff/` — Diff en direct (`running` vs `intended`)
-- `GET/POST/PATCH /api/configlets/` — Gestion des configlets (génère des tâches sur mise à jour)
-- `GET /api/configlets/{id}/revisions/` — Historique des révisions
-- `GET /api/tasks/` — Liste des tâches
-- `GET /api/tasks/{id}/` — Détail et diff structuré côte à côte / unifié
-- `POST /api/tasks/{id}/refresh-diff/` — Recalcule le diff (`?async=1` pour exécuter via Celery)
-- `POST /api/tasks/{id}/rollback/` — Crée une tâche de rollback
-- `GET/POST /api/change-controls/` — Gestion des Change Controls
-- `POST /api/change-controls/{id}/submit/` — Soumet pour approbation
-- `POST /api/change-controls/{id}/approve/` — Approuve après revue des diffs
-- `POST /api/change-controls/{id}/reject/` — Rejette et libère les tâches
-- `POST /api/change-controls/{id}/execute/` — Met en file Celery l'exécution d'un Change Control approuvé (`202 Accepted`)
-- `GET /api/jobs/{task_id}/` — Statut et résultat d'un job Celery
+To test error handling when executing a Change Control in simulated mode, add the `__SIMULATE_ERROR__` line in a configlet: the simulator will abort the session and the Change Control will reach the **Executed with errors** status.
+
+## Main API
+
+- `POST /api/auth/token/` — JWT authentication
+- `GET /api/dashboard/stats/` — Dashboard metrics
+- `GET/POST /api/devices/` — Device inventory
+- `POST /api/devices/{id}/assign-configlet/` — Assigns a configlet and creates a task
+- `POST /api/devices/{id}/test-connection/` — Tests connectivity via the driver
+- `POST /api/devices/{id}/sync-running-config/` — Retrieves the `running-config` (`?async=1` to run via Celery)
+- `GET /api/devices/{id}/diff/` — Live diff (`running` vs `intended`)
+- `GET/POST/PATCH /api/configlets/` — Configlet management (generates tasks on update)
+- `GET /api/configlets/{id}/revisions/` — Revision history
+- `GET /api/tasks/` — Task list
+- `GET /api/tasks/{id}/` — Detail and structured side-by-side / unified diff
+- `POST /api/tasks/{id}/refresh-diff/` — Recomputes the diff (`?async=1` to run via Celery)
+- `POST /api/tasks/{id}/rollback/` — Creates a rollback task
+- `GET/POST /api/change-controls/` — Change Control management
+- `POST /api/change-controls/{id}/submit/` — Submits for approval
+- `POST /api/change-controls/{id}/approve/` — Approves after diff review
+- `POST /api/change-controls/{id}/reject/` — Rejects and releases tasks
+- `POST /api/change-controls/{id}/execute/` — Queues execution of an approved Change Control on Celery (`202 Accepted`)
+- `GET /api/jobs/{task_id}/` — Status and result of a Celery job

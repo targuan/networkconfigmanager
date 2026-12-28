@@ -154,13 +154,13 @@ class ConfigletViewSet(viewsets.ModelViewSet):
     def create(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        comment = serializer.validated_data.pop("comment", "Création initiale")
+        comment = serializer.validated_data.pop("comment", "Initial creation")
         configlet = serializer.save(created_by=request.user, updated_by=request.user, version=1)
         ConfigletRevision.objects.create(
             configlet=configlet,
             version=1,
             content=configlet.content,
-            comment=comment or "Création initiale",
+            comment=comment or "Initial creation",
             author=request.user,
         )
         headers = self.get_success_headers(serializer.data)
@@ -188,7 +188,7 @@ class ConfigletViewSet(viewsets.ModelViewSet):
                 configlet=configlet,
                 version=configlet.version,
                 content=configlet.content,
-                comment=comment or f"Mise à jour v{configlet.version}",
+                comment=comment or f"Update v{configlet.version}",
                 author=request.user,
             )
             created_tasks = handle_configlet_updated(configlet, user=request.user, comment=comment)
@@ -413,7 +413,7 @@ class TaskViewSet(viewsets.ReadOnlyModelViewSet):
         task = self.get_object()
         if task.status not in (Task.Status.PENDING, Task.Status.IN_CHANGE_CONTROL):
             return Response(
-                {"detail": "Le diff ne peut être recalculé que pour une tâche non exécutée."},
+                {"detail": "The diff can only be recalculated for a non-executed task."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
         if request.query_params.get("async") in ("1", "true", "yes"):
@@ -439,7 +439,7 @@ class TaskViewSet(viewsets.ReadOnlyModelViewSet):
         task = self.get_object()
         if task.status != Task.Status.PENDING:
             return Response(
-                {"detail": "Seule une tâche en attente (hors Change Control) peut être annulée."},
+                {"detail": "Only a pending task (outside a Change Control) can be cancelled."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
         task.status = Task.Status.CANCELLED
@@ -451,7 +451,7 @@ class TaskViewSet(viewsets.ReadOnlyModelViewSet):
         source_task = self.get_object()
         if source_task.status != Task.Status.COMPLETED:
             return Response(
-                {"detail": "Le rollback n'est disponible que sur une tâche terminée."},
+                {"detail": "Rollback is only available on a completed task."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
         rollback_task = create_task_for_device(
@@ -459,7 +459,7 @@ class TaskViewSet(viewsets.ReadOnlyModelViewSet):
             configlet=None,
             user=request.user,
             action=Task.Action.ROLLBACK,
-            description=f"Rollback suite à la tâche #{source_task.id} sur {source_task.device.hostname}",
+            description=f"Rollback following task #{source_task.id} on {source_task.device.hostname}",
             proposed_override=source_task.previous_config,
         )
         return Response(TaskDetailSerializer(rollback_task).data, status=status.HTTP_201_CREATED)
@@ -482,7 +482,7 @@ class ChangeControlViewSet(viewsets.ModelViewSet):
     def create(self, request, *args, **kwargs):
         if request.user.role not in (User.Role.OPERATOR, User.Role.ADMIN) and not request.user.is_superuser:
             return Response(
-                {"detail": "Seul un Opérateur ou Administrateur peut créer un Change Control."},
+                {"detail": "Only an Operator or Administrator can create a Change Control."},
                 status=status.HTTP_403_FORBIDDEN,
             )
         title = (request.data.get("title") or "").strip()
@@ -491,7 +491,7 @@ class ChangeControlViewSet(viewsets.ModelViewSet):
         description = request.data.get("description", "")
         task_ids = request.data.get("task_ids") or []
         if not isinstance(task_ids, list):
-            return Response({"detail": "task_ids doit être une liste."}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({"detail": "task_ids must be a list."}, status=status.HTTP_400_BAD_REQUEST)
 
         try:
             cc = create_change_control(title=title, description=description, task_ids=task_ids, user=request.user)
@@ -507,7 +507,7 @@ class ChangeControlViewSet(viewsets.ModelViewSet):
         cc = self.get_object()
         if cc.status != ChangeControl.Status.DRAFT:
             return Response(
-                {"detail": "Seul un Change Control en brouillon peut être modifié."},
+                {"detail": "Only a draft Change Control can be modified."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
         return super().update(request, *args, **kwargs)
@@ -517,7 +517,7 @@ class ChangeControlViewSet(viewsets.ModelViewSet):
         cc = self.get_object()
         task_ids = request.data.get("task_ids") or []
         if not task_ids:
-            return Response({"detail": "Veuillez fournir au moins une tâche."}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({"detail": "Please provide at least one task."}, status=status.HTTP_400_BAD_REQUEST)
         try:
             add_tasks_to_change_control(cc, task_ids, request.user)
         except ChangeControlError as exc:
@@ -532,7 +532,7 @@ class ChangeControlViewSet(viewsets.ModelViewSet):
         try:
             task = Task.objects.get(pk=task_id)
         except Task.DoesNotExist:
-            return Response({"detail": "Tâche introuvable."}, status=status.HTTP_404_NOT_FOUND)
+            return Response({"detail": "Task not found."}, status=status.HTTP_404_NOT_FOUND)
         try:
             remove_task_from_change_control(cc, task, request.user)
         except ChangeControlError as exc:

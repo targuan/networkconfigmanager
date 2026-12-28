@@ -9,6 +9,7 @@ import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
 import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 import { ClarityModule } from "@clr/angular";
+import { TranslatePipe, TranslateService } from "@ngx-translate/core";
 import { Subscription } from "rxjs";
 import { ApiService } from "../../services/api.service";
 import { AuthService } from "../../services/auth.service";
@@ -26,6 +27,7 @@ import { PaginationComponent } from "../../components/pagination/pagination.comp
     RouterLink,
     ClarityModule,
     PaginationComponent,
+    TranslatePipe,
   ],
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
   templateUrl: "./tasks.component.html",
@@ -47,14 +49,14 @@ export class TasksComponent implements OnInit, OnDestroy {
   savingCC = false;
 
   statusFilters = [
-    { value: "", label: "Toutes" },
-    { value: "pending", label: "En attente" },
-    { value: "in_change_control", label: "Dans un CC" },
-    { value: "approved", label: "Approuvées" },
-    { value: "running", label: "En cours" },
-    { value: "completed", label: "Terminées" },
-    { value: "failed", label: "Échouées" },
-    { value: "superseded", label: "Remplacées" },
+    { value: "", labelKey: "tasks.filters.all" },
+    { value: "pending", labelKey: "tasks.filters.pending" },
+    { value: "in_change_control", labelKey: "tasks.filters.in_change_control" },
+    { value: "approved", labelKey: "tasks.filters.approved" },
+    { value: "running", labelKey: "tasks.filters.running" },
+    { value: "completed", labelKey: "tasks.filters.completed" },
+    { value: "failed", labelKey: "tasks.filters.failed" },
+    { value: "superseded", labelKey: "tasks.filters.superseded" },
   ];
 
   private api = inject(ApiService);
@@ -63,6 +65,7 @@ export class TasksComponent implements OnInit, OnDestroy {
   private router = inject(Router);
   private route = inject(ActivatedRoute);
   private ws = inject(WebSocketService);
+  private translate = inject(TranslateService);
 
   get canEdit(): boolean {
     return Boolean(this.auth.currentUser()?.can_edit_config);
@@ -160,7 +163,7 @@ export class TasksComponent implements OnInit, OnDestroy {
 
   createCC(): void {
     if (!this.ccTitle.trim()) {
-      this.toast.error("Le titre du Change Control est requis.");
+      this.toast.error(this.translate.instant("tasks.titleRequired"));
       return;
     }
     this.savingCC = true;
@@ -174,12 +177,16 @@ export class TasksComponent implements OnInit, OnDestroy {
         next: (cc) => {
           this.savingCC = false;
           this.ccModalOpen = false;
-          this.toast.success(`Change Control CC-${cc.id} créé.`);
+          this.toast.success(
+            this.translate.instant("tasks.ccCreated", { id: cc.id }),
+          );
           this.router.navigate(["/change-controls", cc.id]);
         },
         error: (err) => {
           this.savingCC = false;
-          this.toast.error(err?.error?.detail || "Erreur lors de la création.");
+          this.toast.error(
+            err?.error?.detail || this.translate.instant("tasks.createError"),
+          );
         },
       });
   }

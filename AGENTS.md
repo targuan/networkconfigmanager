@@ -1,32 +1,35 @@
-# AGENTS.md — Instructions pour agents de coding
+# AGENTS.md — Coding agent instructions
 
-Ce fichier guide les agents de coding (Vibe, Copilot, etc.) qui contribuent à **NetCM — Network Config Manager**.
+This file guides coding agents (Vibe, Copilot, etc.) contributing to **NetCM — Network Config Manager**.
 
-NetCM est une réplique inspirée d'Arista CloudVision pour gérer la configuration d'équipements réseau **Arista EOS**, **Cisco IOS** et **Cisco IOS XE** : inventaire, configlets versionnés, génération de tâches/diffs, change controls avec approbation RBAC, et temps réel via WebSockets.
+NetCM is a replica inspired by Arista CloudVision to manage the configuration of **Arista EOS**, **Cisco IOS** and **Cisco IOS XE** network devices: inventory, versioned configlets, task/diff generation, change controls with RBAC approval, and real-time via WebSockets.
 
-## Structure du dépôt
+The source code, comments, commit messages and documentation are written in **English**. The UI supports French and English through ngx-translate (see `frontend/public/assets/i18n/`).
+
+## Repository structure
 
 ```
-backend/                  Application Django 6.0 (API REST, admin, ASGI/Daphne, Celery)
-  configmanager/          Module métier principal (modèles, vues, services, drivers, consumers)
-  ncm_project/            Configuration projet (settings, urls, asgi, celery)
-frontend/                 Application Angular 21 + VMware Clarity
-  src/app/                Composants, services et modèles TypeScript
-  nginx.conf              Sert le frontend, proxifie /api/, /admin/, /ws/ vers backend
-k8s/                      Manifestes de déploiement Kubernetes (PostgreSQL sur NFS)
-.github/workflows/        CI : build et publication des images Docker sur GHCR
-docs/                     Architecture et ADR (docs/adr/)
-.agents/skills/           Skills pour agents de coding
-.github/agents/           Définitions d'agents personnalisés
+backend/                  Django 6.0 application (REST API, admin, ASGI/Daphne, Celery)
+  configmanager/          Main business module (models, views, services, drivers, consumers)
+  ncm_project/            Project configuration (settings, urls, asgi, celery)
+frontend/                 Angular 21 + VMware Clarity application
+  src/app/                TypeScript components, services and models
+  public/assets/i18n/        Translation files (fr.json, en.json)
+  nginx.conf              Serves the frontend, proxies /api/, /admin/, /ws/ to backend
+k8s/                      Kubernetes deployment manifests (PostgreSQL on NFS)
+.github/workflows/        CI: build and publish Docker images to GHCR
+docs/                     Architecture and ADRs (docs/adr/)
+.agents/skills/           Skills for coding agents
+.github/agents/           Custom agent definitions
 ```
 
-## Stack technique
+## Technical stack
 
-- **Backend** : Python 3.12, Django 6.0, Django REST Framework 3.17, SimpleJWT, Celery 5, Django Channels 4 + Daphne (ASGI/WebSockets), Redis 7, PostgreSQL 16, Netmiko, Requests
-- **Frontend** : Angular 21, VMware Clarity (`@clr/angular` 18.6), RxJS, WebSockets natifs
-- **DevOps** : Docker Compose, images Docker publiées sur GHCR, Kubernetes (PostgreSQL sur NFS)
+- **Backend**: Python 3.12, Django 6.0, Django REST Framework 3.17, SimpleJWT, Celery 5, Django Channels 4 + Daphne (ASGI/WebSockets), Redis 7, PostgreSQL 16, Netmiko, Requests
+- **Frontend**: Angular 21, VMware Clarity (`@clr/angular` 18.6), RxJS, ngx-translate, native WebSockets
+- **DevOps**: Docker Compose, Docker images published to GHCR, Kubernetes (PostgreSQL on NFS)
 
-## Commandes essentielles
+## Essential commands
 
 ### Backend
 
@@ -35,17 +38,17 @@ cd backend
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 
-# Mode SQLite pour le développement local et les tests (pas de PostgreSQL requis)
+# SQLite mode for local development and tests (no PostgreSQL required)
 export DJANGO_USE_SQLITE=1
 
 python manage.py migrate
-python manage.py seed_demo        # comptes de démo (operateur/approbateur/admin)
+python manage.py seed_demo        # demo accounts (operator/approver/admin)
 python manage.py runserver
 
-# Tests (13 tests dans configmanager/tests.py)
+# Tests (15 tests in configmanager/tests.py)
 python manage.py test configmanager -v 2
 
-# Lint & format (Ruff, configuration dans backend/pyproject.toml)
+# Lint & format (Ruff, configuration in backend/pyproject.toml)
 ruff check .
 ruff format .
 ```
@@ -55,14 +58,14 @@ ruff format .
 ```bash
 cd frontend
 npm install
-npm start          # ng serve avec proxy /api -> http://localhost:8000
-npm run build      # build de production
-npm test           # tests unitaires (Vitest via @angular/build:unit-test)
+npm start          # ng serve with /api -> http://localhost:8000 proxy
+npm run build      # production build
+npm test           # unit tests (Vitest via @angular/build:unit-test)
 npm run lint       # ESLint (angular-eslint)
 npm run format:check # Prettier --check
 ```
 
-### Docker Compose (stack complète)
+### Docker Compose (full stack)
 
 ```bash
 cp .env.example .env
@@ -72,36 +75,37 @@ docker compose up --build
 ### Kubernetes
 
 ```bash
-# Adapter d'abord k8s/secret.yaml, k8s/nfs.yaml et le domaine dans k8s/ingress.yaml
+# First adapt k8s/secret.yaml, k8s/nfs.yaml and the domain in k8s/ingress.yaml
 kubectl apply -k k8s/
 ```
 
-## Conventions de contribution
+## Contribution conventions
 
-- **Lint & format en place** : Ruff pour le backend (`backend/pyproject.toml`), ESLint (angular-eslint) et Prettier pour le frontend. Exécuter les checks avant de committer ; la CI les exécute aussi.
-- Les règles ESLint d'accessibilité et de style (`prefer-inject`, labels associés, navigation clavier) sont en `error` : ne pas les désactiver ni les repasser en warning.
-- Les tests backend utilisent Django `TestCase` + DRF `APIClient`, avec `CELERY_TASK_ALWAYS_EAGER=True` et une channel layer en mémoire (`override_settings`). Suivre ce pattern pour tout nouveau test.
-- Les tests frontend utilisent Vitest avec des specs `.spec.ts` à côté des services testés.
-- **Pagination API** : les endpoints `list` DRF sont paginés (`PageNumberPagination`, 50 éléments par page). Les réponses sont de la forme `{count, next, previous, results}` ; le frontend utilise le composant `app-pagination` et passe les filtres (`search`, `platform`, `status`, `page`) au serveur.
-- Écrire les commits et les PR en français si le dépôt l'exige ; des messages de commit courts et descriptifs sont attendus.
-- Tout changement de modèle Django exige une migration (`python manage.py makemigrations`).
-- Ouvrir une PR avec une description claire (Summary / Verification) et faire passer le CI avant de demander la revue.
+- **Lint & format enforced**: Ruff for the backend (`backend/pyproject.toml`), ESLint (angular-eslint) and Prettier for the frontend. Run the checks before committing; CI runs them too.
+- Accessibility and style ESLint rules (`prefer-inject`, associated labels, keyboard navigation) are set to `error`: do not disable them or downgrade them to warnings.
+- Backend tests use Django `TestCase` + DRF `APIClient`, with `CELERY_TASK_ALWAYS_EAGER=True` and an in-memory channel layer (`override_settings`). Follow this pattern for any new test.
+- Frontend tests use Vitest with `.spec.ts` files next to the tested services.
+- **API pagination**: DRF `list` endpoints are paginated (`PageNumberPagination`, 50 items per page). Responses have the shape `{count, next, previous, results}`; the frontend uses the `app-pagination` component and passes filters (`search`, `platform`, `status`, `page`) to the server.
+- **i18n**: any new UI text must be added as a key in both `frontend/public/assets/i18n/fr.json` and `en.json` (keys must stay in sync). Use the `translate` pipe in templates and `translate.instant()` in TypeScript.
+- Write commits and PRs in English; short, descriptive commit messages are expected.
+- Any Django model change requires a migration (`python manage.py makemigrations`).
+- Open a PR with a clear description (Summary / Verification) and make CI pass before requesting review.
 
-## Points d'attention métier
+## Business attention points
 
-- **RBAC strict** : `OPERATOR`, `APPROVER`, `ADMIN`. Un approbateur ne peut pas approuver son propre change control. Ne pas affaiblir ces permissions.
-- **Change Controls** : l'exécution est impossible tant que le change control n'est pas approuvé ; un rejet exige un commentaire.
-- **Mode simulateur** : les équipements en mode `SIMULATED` ne touchent aucun équipement réel. La ligne `__SIMULATE_ERROR__` dans un configlet simule une erreur d'exécution.
-- **Migrations au démarrage** : le entrypoint du backend lance `migrate` et `collectstatic` sauf si `RUN_MIGRATIONS=false` (worker Celery). En production, `AUTO_SEED_DEMO=false`.
-- **Détection proactive de dérive** : le service `celery_beat` planifie `configmanager.detect_drift` (intervalle via `DRIFT_DETECTION_INTERVAL_SECONDS`, défaut 900s) qui resynchronise les équipements en mode réel et alerte sur les nouvelles dérives (metric `ncm_drifts_detected_total`).
-- **Archive des running-configs** : chaque synchronisation crée un `RunningConfigSnapshot` ; l'endpoint `/api/devices/{id}/config-history/` liste les snapshots et compare un snapshot avec la running-config actuelle.
-- **Fichiers statiques Django** (admin) : collectés au build de l'image frontend et servis par nginx via `/static/` (alias). Ne pas les proxifier vers le backend.
-- **WebSockets** : le frontend nginx proxifie `/ws/` vers le backend Daphne avec support Upgrade ; toute modification de ce chemin doit préserver la gestion des upgrades.
-- **Secrets** : ne jamais committer de vraies valeurs de secrets (mots de passe, clés Django). Utiliser les templates de `k8s/secret.yaml` ou un gestionnaire de secrets.
+- **Strict RBAC**: `OPERATOR`, `APPROVER`, `ADMIN`. An approver cannot approve their own change control. Do not weaken these permissions.
+- **Change Controls**: execution is impossible while the change control is not approved; a rejection requires a comment.
+- **Simulator mode**: devices in `SIMULATED` mode never touch real equipment. The `__SIMULATE_ERROR__` line in a configlet simulates an execution error.
+- **Migrations at startup**: the backend entrypoint runs `migrate` and `collectstatic` unless `RUN_MIGRATIONS=false` (Celery worker). In production, `AUTO_SEED_DEMO=false`.
+- **Proactive drift detection**: the `celery_beat` service schedules `configmanager.detect_drift` (interval via `DRIFT_DETECTION_INTERVAL_SECONDS`, default 900s) which resynchronizes real-mode devices and alerts on new drifts (metric `ncm_drifts_detected_total`).
+- **Running-config archive**: each synchronization creates a `RunningConfigSnapshot`; the `/api/devices/{id}/config-history/` endpoint lists snapshots and compares a snapshot with the current running-config.
+- **Django static files** (admin): collected at frontend image build and served by nginx via `/static/` (alias). Do not proxy them to the backend.
+- **WebSockets**: frontend nginx proxies `/ws/` to the Daphne backend with Upgrade support; any change to this path must preserve upgrade handling.
+- **Secrets**: never commit real secret values (passwords, Django keys). Use the `k8s/secret.yaml` templates or a secrets manager.
 
-## Ressources
+## Resources
 
-- [docs/architecture.md](docs/architecture.md) — description détaillée de l'architecture
-- [docs/adr/](docs/adr/) — decisions d'architecture (ADR)
-- [CONTRIBUTING.md](CONTRIBUTING.md) — processus de contribution
-- Skills disponibles dans [.agents/skills/](.agents/skills/) et agents personnalisés dans [.github/agents/](.github/agents/)
+- [docs/architecture.md](docs/architecture.md) — detailed architecture description
+- [docs/adr/](docs/adr/) — architecture decisions (ADR)
+- [CONTRIBUTING.md](CONTRIBUTING.md) — contribution process
+- Skills available in [.agents/skills/](.agents/skills/) and custom agents in [.github/agents/](.github/agents/)

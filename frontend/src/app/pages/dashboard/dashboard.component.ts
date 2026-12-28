@@ -7,13 +7,14 @@ import {
 import { CommonModule } from "@angular/common";
 import { Router, RouterLink } from "@angular/router";
 import { ClarityModule } from "@clr/angular";
+import { TranslatePipe } from "@ngx-translate/core";
 import { ApiService } from "../../services/api.service";
 import { DashboardStats } from "../../models/api.models";
 
 @Component({
   selector: "app-dashboard",
   standalone: true,
-  imports: [CommonModule, RouterLink, ClarityModule],
+  imports: [CommonModule, RouterLink, ClarityModule, TranslatePipe],
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
   templateUrl: "./dashboard.component.html",
 })

@@ -1,38 +1,38 @@
-# Contributing — Guide de contribution
+# Contributing — Contribution guide
 
-Merci de contribuer à NetCM ! Ce document décrit le processus de contribution.
+Thanks for contributing to NetCM! This document describes the contribution process.
 
-## Prérequis
+## Prerequisites
 
-- Python 3.12+, Node.js 22+, Docker et Docker Compose
-- Un compte GitHub avec accès en écriture au dépôt
+- Python 3.12+, Node.js 22+, Docker and Docker Compose
+- A GitHub account with write access to the repository
 
-## Processus
+## Process
 
-1. **Fork/clone** le dépôt et créez une branche depuis `main` :
+1. **Fork/clone** the repository and create a branch from `main`:
    ```bash
-   git checkout -b ma-feature
+   git checkout -b my-feature
    ```
-2. **Développez** en suivant [AGENTS.md](AGENTS.md) et [docs/architecture.md](docs/architecture.md).
-3. **Testez** :
-   - Backend : `cd backend && DJANGO_USE_SQLITE=1 python manage.py test configmanager -v 2`
-   - Frontend : `cd frontend && npm run build`
-   - Stack complète : `docker compose up --build`
-4. **Committez** avec un message descriptif, puis pushez votre branche.
-5. **Ouvrez une pull request** vers `main` avec :
-   - un titre descriptif ;
-   - une section **Summary** (ce qui change et pourquoi) ;
-   - une section **Verification** (commandes ou checks exécutés).
-6. Attendez la revue et faites passer les checks CI (build des images Docker).
+2. **Develop** following [AGENTS.md](AGENTS.md) and [docs/architecture.md](docs/architecture.md).
+3. **Test**:
+   - Backend: `cd backend && DJANGO_USE_SQLITE=1 python manage.py test configmanager -v 2`
+   - Frontend: `cd frontend && npm run build`
+   - Full stack: `docker compose up --build`
+4. **Commit** with a descriptive message, then push your branch.
+5. **Open a pull request** against `main` with:
+   - a descriptive title;
+   - a **Summary** section (what changes and why);
+   - a **Verification** section (commands or checks run).
+6. Wait for review and make the CI checks pass (Docker image build).
 
-## Signaler un bug ou proposer une fonctionnalité
+## Reporting a bug or proposing a feature
 
-Ouvrez une issue avec :
+Open an issue with:
 
-- une description claire du problème ou de la fonctionnalité ;
-- les étapes de reproduction (pour un bug) ;
-- le comportement attendu.
+- a clear description of the problem or feature;
+- reproduction steps (for a bug);
+- the expected behavior.
 
-## Questions ?
+## Questions?
 
-Consultez d'abord [docs/architecture.md](docs/architecture.md) et les ADR dans [docs/adr/](docs/adr/).
+First check [docs/architecture.md](docs/architecture.md) and the ADRs in [docs/adr/](docs/adr/).

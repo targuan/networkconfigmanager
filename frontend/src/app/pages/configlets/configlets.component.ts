@@ -3,6 +3,7 @@ import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
 import { ActivatedRoute, Router } from "@angular/router";
 import { ClarityModule } from "@clr/angular";
+import { TranslatePipe } from "@ngx-translate/core";
 import { ApiService } from "../../services/api.service";
 import { AuthService } from "../../services/auth.service";
 import { Configlet } from "../../models/api.models";
@@ -11,7 +12,13 @@ import { PaginationComponent } from "../../components/pagination/pagination.comp
 @Component({
   selector: "app-configlets",
   standalone: true,
-  imports: [CommonModule, FormsModule, ClarityModule, PaginationComponent],
+  imports: [
+    CommonModule,
+    FormsModule,
+    ClarityModule,
+    PaginationComponent,
+    TranslatePipe,
+  ],
   templateUrl: "./configlets.component.html",
 })
 export class ConfigletsComponent implements OnInit {

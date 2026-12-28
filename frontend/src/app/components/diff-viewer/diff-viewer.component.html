@@ -2,15 +2,15 @@
   <div class="diff-toolbar">
     <div class="flex-row">
       <span class="diff-title">{{
-        title || "Comparaison de configuration"
+        title || ("diff.defaultTitle" | translate)
       }}</span>
       @if (stats) {
         <span class="diff-stat-add">+{{ stats.added }}</span>
         <span class="diff-stat-del">-{{ stats.removed }}</span>
         @if (!stats.has_changes) {
-          <span class="label label-success" style="margin: 0"
-            >Aucune différence</span
-          >
+          <span class="label label-success" style="margin: 0">{{
+            "diff.noDifference" | translate
+          }}</span>
         }
       }
     </div>
@@ -21,7 +21,7 @@
         [class.btn-primary]="viewMode === 'side-by-side'"
         (click)="viewMode = 'side-by-side'"
       >
-        Côte à côte
+        {{ "diff.sideBySide" | translate }}
       </button>
       <button
         type="button"
@@ -29,25 +29,26 @@
         [class.btn-primary]="viewMode === 'unified'"
         (click)="viewMode = 'unified'"
       >
-        Unifié
+        {{ "diff.unified" | translate }}
       </button>
     </div>
   </div>
 
   @if (stats && !stats.has_changes && !unifiedDiff) {
-    <div class="diff-empty">
-      La configuration proposée est identique à la configuration active
-      (running-config).
-    </div>
+    <div class="diff-empty">{{ "diff.identical" | translate }}</div>
   } @else if (viewMode === "side-by-side" && rows.length > 0) {
     <div class="diff-scroll">
       <table class="diff-table">
         <thead>
           <tr>
             <th class="num-col">#</th>
-            <th class="code-col">{{ leftLabel }}</th>
+            <th class="code-col">
+              {{ leftLabel || ("diff.leftDefault" | translate) }}
+            </th>
             <th class="num-col">#</th>
-            <th class="code-col">{{ rightLabel }}</th>
+            <th class="code-col">
+              {{ rightLabel || ("diff.rightDefault" | translate) }}
+            </th>
           </tr>
         </thead>
         <tbody>
