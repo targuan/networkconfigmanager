@@ -3,10 +3,12 @@ import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
 import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 import { ClarityModule } from "@clr/angular";
+import { catchError, forkJoin, map, of } from "rxjs";
 import { ApiService } from "../../services/api.service";
 import { AuthService } from "../../services/auth.service";
 import { ToastService } from "../../services/toast.service";
 import {
+  Configlet,
   ConnectionMode,
   Device,
   Platform,
@@ -42,6 +44,12 @@ export class DevicesComponent implements OnInit {
   createModalOpen = false;
   form: Partial<Device> = this.defaultForm();
 
+  selectedDevices: Device[] = [];
+  configlets: Configlet[] = [];
+  bulkAssignOpen = false;
+  bulkConfigletId: number | null = null;
+  bulkSaving = false;
+
   private api = inject(ApiService);
   private auth = inject(AuthService);
   private toast = inject(ToastService);
@@ -52,6 +60,19 @@ export class DevicesComponent implements OnInit {
     return Boolean(this.auth.currentUser?.can_edit_config);
   }
 
+  get bulkCompatibleConfiglets(): Configlet[] {
+    if (this.selectedDevices.length === 0) return [];
+    return this.configlets.filter(
+      (c) =>
+        c.platform === "any" ||
+        this.selectedDevices.every((d) => d.platform === c.platform),
+    );
+  }
+
+  get bulkPreviewConfiglet(): Configlet | undefined {
+    return this.configlets.find((c) => c.id === this.bulkConfigletId);
+  }
+
   ngOnInit(): void {
     const qp = this.route.snapshot.queryParamMap;
     this.page = Number(qp.get("page")) || 1;
@@ -59,6 +80,9 @@ export class DevicesComponent implements OnInit {
     this.filterPlatform = qp.get("platform") || "";
     this.filterStatus = qp.get("status") || "";
     this.load();
+    this.api.getConfiglets().subscribe({
+      next: (res) => (this.configlets = res.results),
+    });
   }
 
   applyFilters(): void {
@@ -102,6 +126,7 @@ export class DevicesComponent implements OnInit {
           this.totalCount = res.count;
           this.hasNext = Boolean(res.next);
           this.hasPrevious = Boolean(res.previous);
+          this.selectedDevices = [];
           this.loading = false;
         },
         error: () => (this.loading = false),
@@ -110,6 +135,45 @@ export class DevicesComponent implements OnInit {
 
   openDetail(d: Device): void {
     this.router.navigate(["/devices", d.id]);
+  }
+
+  openBulkAssignModal(): void {
+    this.bulkConfigletId = null;
+    this.bulkAssignOpen = true;
+  }
+
+  confirmBulkAssign(): void {
+    if (this.selectedDevices.length === 0 || this.bulkConfigletId === null)
+      return;
+    this.bulkSaving = true;
+    const calls = this.selectedDevices.map((d) =>
+      this.api.assignConfiglet(d.id, this.bulkConfigletId).pipe(
+        map(() => ({ device: d, success: true as const })),
+        catchError((err) =>
+          of({ device: d, success: false as const, error: err }),
+        ),
+      ),
+    );
+    forkJoin(calls).subscribe({
+      next: (results) => {
+        this.bulkSaving = false;
+        this.bulkAssignOpen = false;
+        const succeeded = results.filter((r) => r.success).length;
+        const failed = results.length - succeeded;
+        if (failed === 0) {
+          this.toast.success(
+            `${succeeded} équipement(s) mis à jour avec le configlet sélectionné.`,
+          );
+        } else {
+          this.toast.show(
+            `${succeeded} associé(s), ${failed} en échec (plateforme incompatible ou erreur).`,
+            "warning",
+          );
+        }
+        this.selectedDevices = [];
+        this.load();
+      },
+    });
   }
 
   private defaultForm(): Partial<Device> {

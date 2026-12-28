@@ -7,6 +7,13 @@
     </p>
   </div>
   <div class="page-actions">
+    @if (canEdit && selectedDevices.length > 0) {
+      <button class="btn btn-primary btn-sm" (click)="openBulkAssignModal()">
+        <cds-icon shape="code"></cds-icon> Associer un configlet ({{
+          selectedDevices.length
+        }})
+      </button>
+    }
     @if (canEdit) {
       <button class="btn btn-primary btn-sm" (click)="openCreateModal()">
         <cds-icon shape="plus"></cds-icon> Ajouter un équipement
@@ -47,7 +54,7 @@
   </select>
 </div>
 
-<clr-datagrid [clrDgLoading]="loading">
+<clr-datagrid [clrDgLoading]="loading" [(clrDgSelected)]="selectedDevices">
   <clr-dg-column>Hostname</clr-dg-column>
   <clr-dg-column>IP Mgmt</clr-dg-column>
   <clr-dg-column>Plateforme</clr-dg-column>
@@ -56,7 +63,11 @@
   <clr-dg-column>Conformité</clr-dg-column>
   <clr-dg-column>Actions</clr-dg-column>
 
-  <clr-dg-row *clrDgItems="let d of devices">
+  <clr-dg-row
+    *clrDgItems="let d of devices"
+    [clrDgItem]="d"
+    [clrDgSelectable]="canEdit"
+  >
     <clr-dg-cell>
       <strong>{{ d.hostname }}</strong>
       @if (d.site) {
@@ -119,6 +130,78 @@
   [hasPrevious]="hasPrevious"
   (pageChange)="onPageChange($event)"
 ></app-pagination>
+
+<!-- Bulk Assign Configlet Modal -->
+<clr-modal [(clrModalOpen)]="bulkAssignOpen" [clrModalSize]="'lg'">
+  <h3 class="modal-title">
+    Associer un configlet à {{ selectedDevices.length }} équipement(s)
+  </h3>
+  <div class="modal-body">
+    <clr-alert clrAlertType="info" [clrAlertClosable]="false">
+      <clr-alert-item>
+        <span class="alert-text">
+          Chaque association créera une <strong>tâche</strong> par équipement.
+          Seuls les configlets compatibles avec tous les équipements
+          sélectionnés sont proposés.
+        </span>
+      </clr-alert-item>
+    </clr-alert>
+
+    <div class="mt-2">
+      <div class="small muted mb-1">Équipements sélectionnés :</div>
+      <div class="flex-row" style="gap: 0.25rem; flex-wrap: wrap">
+        @for (d of selectedDevices; track d.id) {
+          <span class="label" style="margin: 0">{{ d.hostname }}</span>
+        }
+      </div>
+    </div>
+
+    <div class="mt-2">
+      <label class="clr-control-label" for="bulk-configlet">Configlet *</label>
+      <select
+        id="bulk-configlet"
+        class="clr-select w-full"
+        [(ngModel)]="bulkConfigletId"
+      >
+        <option [ngValue]="null">— Sélectionner un configlet —</option>
+        @for (c of bulkCompatibleConfiglets; track c.id) {
+          <option [ngValue]="c.id">
+            {{ c.name }} (v{{ c.version }} — {{ c.platform_display }})
+          </option>
+        }
+      </select>
+      @if (bulkCompatibleConfiglets.length === 0) {
+        <div class="muted small mt-1">
+          Aucun configlet compatible avec la sélection.
+        </div>
+      }
+    </div>
+
+    @if (bulkPreviewConfiglet) {
+      <div class="mt-2">
+        <div class="small muted mb-1">Aperçu du configlet sélectionné :</div>
+        <pre class="mono-log">{{ bulkPreviewConfiglet.content }}</pre>
+      </div>
+    }
+  </div>
+  <div class="modal-footer">
+    <button
+      type="button"
+      class="btn btn-outline"
+      (click)="bulkAssignOpen = false"
+    >
+      Annuler
+    </button>
+    <button
+      type="button"
+      class="btn btn-primary"
+      (click)="confirmBulkAssign()"
+      [disabled]="bulkSaving || bulkConfigletId === null"
+    >
+      {{ bulkSaving ? "Association..." : "Associer à tous" }}
+    </button>
+  </div>
+</clr-modal>
 
 <!-- Create Device Modal -->
 <clr-modal [(clrModalOpen)]="createModalOpen" [clrModalSize]="'lg'">
