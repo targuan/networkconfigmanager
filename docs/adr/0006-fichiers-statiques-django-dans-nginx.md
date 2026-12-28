@@ -1,21 +1,21 @@
-# ADR-0006 : Fichiers statiques Django servis par le nginx frontend
+# ADR-0006: Django static files served by the frontend nginx
 
-- **Statut :** Accepté
-- **Date :** 2026-12 (PR #3)
+- **Status:** Accepted
+- **Date:** 2026-12 (PR #3)
 
-## Contexte
+## Context
 
-L'admin Django a besoin de fichiers statiques (CSS, JS, images) sous `/static/`. Auparavant, nginx proxifiait `/static/` vers le backend, ce qui ajoutait une dépendance inutile et chargeait Daphne.
+Django admin needs static files (CSS, JS, images) under `/static/`. Previously, nginx proxied `/static/` to the backend, which added an unnecessary dependency and loaded Daphne.
 
-## Décision
+## Decision
 
-- Le build de l'image **frontend** passe par la racine du dépôt et inclut un stage `backend-static` qui installe les dépendances Python et lance `collectstatic` (mode SQLite).
-- Les fichiers collectés sont copiés dans l'image nginx (`/usr/share/nginx/static`).
-- nginx sert `/static/` directement via `alias`, sans proxy vers le backend.
-- Les proxys `/api/`, `/admin/` et `/ws/` vers le backend sont inchangés.
+- The **frontend** image build runs from the repository root and includes a `backend-static` stage that installs Python dependencies and runs `collectstatic` (SQLite mode).
+- Collected files are copied into the nginx image (`/usr/share/nginx/static`).
+- nginx serves `/static/` directly via `alias`, without proxying to the backend.
+- The `/api/`, `/admin/` and `/ws/` proxies to the backend are unchanged.
 
-## Conséquences
+## Consequences
 
-- Le contexte de build du frontend est la racine du dépôt (Dockerfile, `docker-compose.yml`, workflow CI).
-- Les statics sont figés à la version de l'image frontend : ils sont reconstruits à chaque build de l'image.
-- Le backend continue de lancer `collectstatic` au démarrage pour son usage interne (whitenoise).
+- The frontend build context is the repository root (Dockerfile, `docker-compose.yml`, CI workflow).
+- Statics are frozen to the frontend image version: they are rebuilt on every image build.
+- The backend still runs `collectstatic` at startup for its internal use (whitenoise).

@@ -60,13 +60,13 @@ def create_task_for_device(
 
     if not description:
         if action == Task.Action.REMOVE_CONFIGLET:
-            description = f"Retirer le configlet de {device.hostname}"
+            description = f"Remove configlet from {device.hostname}"
         elif action == Task.Action.ROLLBACK:
-            description = f"Rollback de configuration sur {device.hostname}"
+            description = f"Configuration rollback on {device.hostname}"
         elif configlet:
-            description = f"Appliquer {configlet.name} (v{configlet.version}) sur {device.hostname}"
+            description = f"Apply {configlet.name} (v{configlet.version}) on {device.hostname}"
         else:
-            description = f"Mise à jour de configuration sur {device.hostname}"
+            description = f"Configuration update on {device.hostname}"
 
     task = Task.objects.create(
         device=device,
@@ -90,8 +90,8 @@ def assign_configlet_to_device(device: Device, configlet: Configlet | None, user
     """Assign (or unassign) a configlet on a device and automatically create a Task."""
     if configlet is not None and configlet.platform not in (Configlet.TargetPlatform.ANY, device.platform):
         raise ValueError(
-            f"Le configlet '{configlet.name}' ({configlet.get_platform_display()}) "
-            f"est incompatible avec l'équipement '{device.hostname}' ({device.get_platform_display()})."
+            f"Configlet '{configlet.name}' ({configlet.get_platform_display()}) "
+            f"is incompatible with device '{device.hostname}' ({device.get_platform_display()})."
         )
 
     device.configlet = configlet
@@ -112,7 +112,7 @@ def handle_configlet_updated(configlet: Configlet, user=None, comment: str = "")
     created_tasks: list[Task] = []
     for device in affected_devices:
         update_device_sync_status(device)
-        desc = f"Mise à jour du configlet {configlet.name} (v{configlet.version}) sur {device.hostname}"
+        desc = f"Configlet update {configlet.name} (v{configlet.version}) on {device.hostname}"
         if comment:
             desc = f"{desc} — {comment}"[:255]
         task = create_task_for_device(

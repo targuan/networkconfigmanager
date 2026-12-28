@@ -1,32 +1,34 @@
 ---
 name: frontend-angular
-description: Guide pour développer sur le frontend Angular 21 + VMware Clarity de NetCM
+description: Guide for developing on the NetCM Angular 21 + VMware Clarity frontend
 ---
 
-# Frontend Angular
+# Angular Frontend
 
 ## Structure
 
-- `frontend/src/app/` : composants, pages, services (dont `websocket.service.ts`) et modèles (`api.models.ts`).
-- `frontend/nginx.conf` : sert le build statique et proxifie `/api/`, `/admin/`, `/ws/` vers `backend:8000` ; `/static/` est servi en local (alias).
+- `frontend/src/app/` : components, pages, services (including `websocket.service.ts`) and models (`api.models.ts`).
+- `frontend/public/assets/i18n/` : translation files (`fr.json`, `en.json`) — keys must stay in sync.
+- `frontend/nginx.conf` : serves the static build and proxies `/api/`, `/admin/`, `/ws/` to `backend:8000` ; `/static/` is served locally (alias).
 
-## Commandes
+## Commands
 
 ```bash
 cd frontend
 npm install
-npm start          # ng serve avec proxy /api -> http://localhost:8000
-npm run build      # build de production
-npm test           # tests unitaires Vitest (specs .spec.ts)
+npm start          # ng serve with /api -> http://localhost:8000 proxy
+npm run build      # production build
+npm test           # Vitest unit tests (.spec.ts files)
 npm run lint       # ESLint (angular-eslint)
 npm run format:check # Prettier
 ```
 
 ## Conventions
 
-- Framework : Angular 21 standalone, UI VMware Clarity (`@clr/angular` 18.6). Builders `@angular/build` (application, dev-server, unit-test).
-- Templates et styles dans des fichiers `.component.html` / `.component.scss` distincts (templateUrl/styleUrl).
-- Listes paginées : utiliser `app-pagination` et passer `page` + filtres au serveur ; réponses `{count, next, previous, results}`.
-- Temps réel : utiliser `websocket.service.ts` pour `/ws/` ; préserver le proxy Upgrade dans `nginx.conf`.
-- Specs unitaires sur les services (`*.spec.ts`) ; valider avec `npm test` et `npm run build`.
-- Les modèles TypeScript des API sont dans `src/app/models/api.models.ts` : les aligner avec les serializers DRF.
+- Framework: standalone Angular 21, VMware Clarity UI (`@clr/angular` 18.6). `@angular/build` builders (application, dev-server, unit-test).
+- Templates and styles in separate `.component.html` / `.component.scss` files (templateUrl/styleUrl).
+- Paginated lists: use `app-pagination` and pass `page` + filters to the server ; responses `{count, next, previous, results}`.
+- Real-time: use `websocket.service.ts` for `/ws/` ; preserve the Upgrade proxy in `nginx.conf`.
+- Unit specs on services (`*.spec.ts`) ; validate with `npm test` and `npm run build`.
+- API TypeScript models are in `src/app/models/api.models.ts` : keep them aligned with DRF serializers.
+- **i18n**: use the `translate` pipe in templates and `translate.instant()` in TypeScript. Add every new UI text to both `fr.json` and `en.json`. Enum display values (status, platform, role...) use keys like `taskStatus.<value>`, `platform.<value>`, `role.<value>`.

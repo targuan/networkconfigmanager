@@ -1,16 +1,17 @@
-# Instructions GitHub Copilot
+# GitHub Copilot instructions
 
-Ce dépôt est documenté pour les agents de coding. Lis en priorité :
+This repository is documented for coding agents. Read these first:
 
-1. [AGENTS.md](../AGENTS.md) — vue d'ensemble, commandes, conventions et points d'attention métier.
-2. [docs/architecture.md](../docs/architecture.md) — architecture détaillée.
-3. [docs/adr/](../docs/adr/) — décisions d'architecture (ADR).
+1. [AGENTS.md](../AGENTS.md) — overview, commands, conventions and business attention points.
+2. [docs/architecture.md](../docs/architecture.md) — detailed architecture.
+3. [docs/adr/](../docs/adr/) — architecture decisions (ADR).
 
-Skills disponibles dans [.agents/skills/](../.agents/skills/) et agents personnalisés dans [.github/agents/](agents/).
+Skills available in [.agents/skills/](../.agents/skills/) and custom agents in [.github/agents/](agents/).
 
-Règles générales :
+General rules:
 
-- Ne jamais committer de secrets.
-- Backend : lancer les tests avec `DJANGO_USE_SQLITE=1 python manage.py test configmanager -v 2`.
-- Frontend : valider avec `npm run build`.
-- Préserver la RBAC et les invariants des change controls.
+- Never commit secrets.
+- Backend: run tests with `DJANGO_USE_SQLITE=1 python manage.py test configmanager -v 2`.
+- Frontend: validate with `npm run build` and `npx ng test`.
+- Preserve RBAC and change control invariants.
+- Source code, comments and documentation are written in English; UI texts use the i18n keys in `frontend/public/assets/i18n/`.

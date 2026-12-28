@@ -1,16 +1,18 @@
 import { Component, Input } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { RouterLink } from "@angular/router";
+import { TranslatePipe } from "@ngx-translate/core";
 
 export interface BreadcrumbItem {
   label: string;
+  params?: Record<string, unknown>;
   link?: string;
 }
 
 @Component({
   selector: "app-breadcrumbs",
   standalone: true,
-  imports: [CommonModule, RouterLink],
+  imports: [CommonModule, RouterLink, TranslatePipe],
   templateUrl: "./breadcrumbs.component.html",
   styleUrl: "./breadcrumbs.component.scss",
 })

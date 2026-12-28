@@ -7,17 +7,17 @@ from prometheus_client import Counter, Gauge
 
 TASKS_STARTED = Counter(
     "ncm_tasks_started_total",
-    "Total des tâches asynchrones démarrées (Celery).",
+    "Total async tasks started (Celery).",
     ["task_type"],
 )
 TASKS_COMPLETED = Counter(
     "ncm_tasks_completed_total",
-    "Total des tâches asynchrones terminées avec succès.",
+    "Total async tasks completed successfully.",
     ["task_type"],
 )
 TASKS_FAILED = Counter(
     "ncm_tasks_failed_total",
-    "Total des tâches asynchrones en échec.",
+    "Total async tasks failed.",
     ["task_type"],
 )
 
@@ -28,11 +28,11 @@ WS_CONNECTIONS = Gauge(
 )
 WS_MESSAGES = Counter(
     "ncm_websocket_messages_total",
-    "Total des messages WebSocket envoyés aux clients.",
+    "Total WebSocket messages sent to clients.",
     ["consumer", "event_type"],
 )
 
-# Prometheus n'expose les metrics à labels qu'après création d'une série :
+# Prometheus only exposes labeled metrics after a series is created:
 # pre-initialize all known label combinations so they appear from startup.
 for _task_type in ("change_control", "sync_running_config", "refresh_diff"):
     TASKS_STARTED.labels(task_type=_task_type)
@@ -46,5 +46,5 @@ for _consumer in ("tasks", "change_control"):
 
 DRIFTS_DETECTED = Counter(
     "ncm_drifts_detected_total",
-    "Total des nouvelles dérives détectées par la synchronisation proactive.",
+    "Total new drifts detected by proactive synchronization.",
 )

@@ -1,22 +1,22 @@
-# ADR-0002 : Change Controls et RBAC
+# ADR-0002: Change Controls and RBAC
 
-- **Statut :** Accepté
-- **Date :** 2026-12
+- **Status:** Accepted
+- **Date:** 2026-12
 
-## Contexte
+## Context
 
-Modifier la configuration des équipements réseau a un impact direct sur la production. Il faut une chaîne d'approbation stricte et une séparation des rôles.
+Modifying network device configuration has a direct impact on production. A strict approval chain and role separation are required.
 
-## Décision
+## Decision
 
-- **Trois rôles** : `OPERATOR` (gestion des équipements, configlets et tâches ; soumission des change controls), `APPROVER` (revue des diffs, approbation, rejet, exécution), `ADMIN` (accès complet).
-- Un **Change Control** regroupe des tâches et suit le cycle `Brouillon → En attente d'approbation → Approuvé → Exécuté`.
-- **Interdiction pour un approbateur d'approuver son propre change control** (séparation des tâches).
-- **Revue obligatoire des diffs** : case de validation explicite ; un rejet exige un commentaire.
-- **Exécution impossible** tant que le change control n'est pas approuvé.
-- **Journal d'audit** complet des événements.
+- **Three roles**: `OPERATOR` (device, configlet and task management; change control submission), `APPROVER` (diff review, approval, rejection, execution), `ADMIN` (full access).
+- A **Change Control** groups tasks and follows the `Draft → Pending approval → Approved → Executed` cycle.
+- **Approvers cannot approve their own change control** (separation of duties).
+- **Mandatory diff review**: explicit validation checkbox; a rejection requires a comment.
+- **Execution impossible** while the change control is not approved.
+- **Complete audit log** of events.
 
-## Conséquences
+## Consequences
 
-- Toute évolution du workflow d'approbation doit préserver ces invariants et être couverte par des tests (`configmanager/tests.py`).
-- Les permissions sont implémentées dans `configmanager/permissions.py` et les services.
+- Any change to the approval workflow must preserve these invariants and be covered by tests (`configmanager/tests.py`).
+- Permissions are implemented in `configmanager/permissions.py` and the services.

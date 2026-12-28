@@ -3,6 +3,7 @@ import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
 import { ActivatedRoute, Router } from "@angular/router";
 import { ClarityModule } from "@clr/angular";
+import { TranslatePipe, TranslateService } from "@ngx-translate/core";
 import { catchError, forkJoin, map, of } from "rxjs";
 import { ApiService } from "../../services/api.service";
 import { AuthService } from "../../services/auth.service";
@@ -19,7 +20,13 @@ import { PaginationComponent } from "../../components/pagination/pagination.comp
 @Component({
   selector: "app-devices",
   standalone: true,
-  imports: [CommonModule, FormsModule, ClarityModule, PaginationComponent],
+  imports: [
+    CommonModule,
+    FormsModule,
+    ClarityModule,
+    PaginationComponent,
+    TranslatePipe,
+  ],
   templateUrl: "./devices.component.html",
 })
 export class DevicesComponent implements OnInit {
@@ -50,6 +57,7 @@ export class DevicesComponent implements OnInit {
   private toast = inject(ToastService);
   private router = inject(Router);
   private route = inject(ActivatedRoute);
+  private translate = inject(TranslateService);
 
   get canEdit(): boolean {
     return Boolean(this.auth.currentUser()?.can_edit_config);
@@ -164,11 +172,14 @@ export class DevicesComponent implements OnInit {
         const failed = results.length - succeeded;
         if (failed === 0) {
           this.toast.success(
-            `${succeeded} équipement(s) mis à jour avec le configlet sélectionné.`,
+            this.translate.instant("devices.bulkSuccess", { count: succeeded }),
           );
         } else {
           this.toast.show(
-            `${succeeded} associé(s), ${failed} en échec (plateforme incompatible ou erreur).`,
+            this.translate.instant("devices.bulkPartial", {
+              succeeded,
+              failed,
+            }),
             "warning",
           );
         }
@@ -207,7 +218,7 @@ export class DevicesComponent implements OnInit {
 
   saveDevice(): void {
     if (!this.form.hostname || !this.form.management_ip) {
-      this.toast.error("Hostname et IP de management sont requis.");
+      this.toast.error(this.translate.instant("devices.requiredFields"));
       return;
     }
     this.saving = true;
@@ -215,12 +226,14 @@ export class DevicesComponent implements OnInit {
       next: () => {
         this.saving = false;
         this.createModalOpen = false;
-        this.toast.success("Équipement ajouté.");
+        this.toast.success(this.translate.instant("deviceDetail.added"));
         this.load();
       },
       error: (err) => {
         this.saving = false;
-        this.toast.error(err?.error?.detail || "Erreur lors de la sauvegarde.");
+        this.toast.error(
+          err?.error?.detail || this.translate.instant("devices.saveError"),
+        );
       },
     });
   }

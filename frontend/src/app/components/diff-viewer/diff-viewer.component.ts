@@ -1,18 +1,19 @@
 import { Component, Input } from "@angular/core";
 import { CommonModule } from "@angular/common";
+import { TranslatePipe } from "@ngx-translate/core";
 import { DiffRow, DiffStats } from "../../models/api.models";
 
 @Component({
   selector: "app-diff-viewer",
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, TranslatePipe],
   templateUrl: "./diff-viewer.component.html",
   styleUrl: "./diff-viewer.component.scss",
 })
 export class DiffViewerComponent {
   @Input() title = "";
-  @Input() leftLabel = "Running Config (Actuelle)";
-  @Input() rightLabel = "Configlet (Proposée)";
+  @Input() leftLabel = "";
+  @Input() rightLabel = "";
   @Input() unifiedDiff = "";
   @Input() rows: DiffRow[] = [];
   @Input() stats: DiffStats | null = null;

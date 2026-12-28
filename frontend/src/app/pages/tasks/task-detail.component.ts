@@ -2,6 +2,7 @@ import { Component, OnDestroy, OnInit, inject } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 import { ClarityModule } from "@clr/angular";
+import { TranslatePipe, TranslateService } from "@ngx-translate/core";
 import { Subscription } from "rxjs";
 import { ApiService } from "../../services/api.service";
 import { AuthService } from "../../services/auth.service";
@@ -20,6 +21,7 @@ import { BreadcrumbsComponent } from "../../components/breadcrumbs/breadcrumbs.c
     ClarityModule,
     DiffViewerComponent,
     BreadcrumbsComponent,
+    TranslatePipe,
   ],
   templateUrl: "./task-detail.component.html",
 })
@@ -36,6 +38,7 @@ export class TaskDetailComponent implements OnInit, OnDestroy {
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private ws = inject(WebSocketService);
+  private translate = inject(TranslateService);
 
   get canEdit(): boolean {
     return Boolean(this.auth.currentUser()?.can_edit_config);
@@ -60,7 +63,7 @@ export class TaskDetailComponent implements OnInit, OnDestroy {
       },
       error: () => {
         this.loading = false;
-        this.toast.error("Impossible de charger le détail de la tâche.");
+        this.toast.error(this.translate.instant("taskDetail.loadError"));
         this.router.navigate(["/tasks"]);
       },
     });
@@ -111,25 +114,36 @@ export class TaskDetailComponent implements OnInit, OnDestroy {
     this.api.refreshTaskDiff(this.task.id).subscribe({
       next: (updated) => {
         this.task = updated;
-        this.toast.success("Diff recalculé depuis la configuration active.");
+        this.toast.success(this.translate.instant("taskDetail.diffRefreshed"));
       },
       error: (err) =>
         this.toast.error(
-          err?.error?.detail || "Erreur lors du rafraîchissement.",
+          err?.error?.detail ||
+            this.translate.instant("taskDetail.refreshError"),
         ),
     });
   }
 
   cancelTask(): void {
     if (!this.task) return;
-    if (!confirm(`Annuler la tâche #${this.task.id} ?`)) return;
+    if (
+      !confirm(
+        this.translate.instant("taskDetail.confirmCancel", {
+          id: this.task.id,
+        }),
+      )
+    )
+      return;
     this.api.cancelTask(this.task.id).subscribe({
       next: (updated) => {
         this.task = updated;
-        this.toast.success("Tâche annulée.");
+        this.toast.success(this.translate.instant("taskDetail.cancelled"));
       },
       error: (err) =>
-        this.toast.error(err?.error?.detail || "Impossible d'annuler."),
+        this.toast.error(
+          err?.error?.detail ||
+            this.translate.instant("taskDetail.cancelError"),
+        ),
     });
   }
 
@@ -138,13 +152,17 @@ export class TaskDetailComponent implements OnInit, OnDestroy {
     this.api.rollbackTask(this.task.id).subscribe({
       next: (rb) => {
         this.toast.success(
-          `Tâche de rollback #${rb.id} créée pour ${rb.device_hostname}.`,
+          this.translate.instant("taskDetail.rollbackCreated", {
+            id: rb.id,
+            hostname: rb.device_hostname,
+          }),
         );
         this.router.navigate(["/tasks", rb.id]);
       },
       error: (err) =>
         this.toast.error(
-          err?.error?.detail || "Erreur lors de la création du rollback.",
+          err?.error?.detail ||
+            this.translate.instant("taskDetail.rollbackError"),
         ),
     });
   }

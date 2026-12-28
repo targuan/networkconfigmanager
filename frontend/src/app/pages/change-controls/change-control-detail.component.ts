@@ -9,6 +9,7 @@ import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
 import { ActivatedRoute, Router } from "@angular/router";
 import { ClarityModule } from "@clr/angular";
+import { TranslatePipe, TranslateService } from "@ngx-translate/core";
 import { Subscription } from "rxjs";
 import { ApiService } from "../../services/api.service";
 import { AuthService } from "../../services/auth.service";
@@ -27,6 +28,7 @@ import { BreadcrumbsComponent } from "../../components/breadcrumbs/breadcrumbs.c
     ClarityModule,
     DiffViewerComponent,
     BreadcrumbsComponent,
+    TranslatePipe,
   ],
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
   templateUrl: "./change-control-detail.component.html",
@@ -52,6 +54,7 @@ export class ChangeControlDetailComponent implements OnInit, OnDestroy {
   private auth = inject(AuthService);
   private toast = inject(ToastService);
   private ws = inject(WebSocketService);
+  private translate = inject(TranslateService);
 
   get canEdit(): boolean {
     return Boolean(this.auth.currentUser()?.can_edit_config);
@@ -109,11 +112,11 @@ export class ChangeControlDetailComponent implements OnInit, OnDestroy {
       if (event.type === "cc_finished") {
         if (event.status === "completed") {
           this.toast.success(
-            "Change Control exécuté avec succès sur tous les équipements !",
+            this.translate.instant("ccDetail.executedSuccess"),
           );
         } else if (event.status === "completed_with_errors") {
           this.toast.error(
-            "Exécution terminée avec des erreurs. Consultez les logs ci-dessous.",
+            this.translate.instant("ccDetail.executedWithErrors"),
           );
         }
         // Reload full detail once at the end to sync audit timeline and final diff stats.
@@ -157,7 +160,7 @@ export class ChangeControlDetailComponent implements OnInit, OnDestroy {
       error: () => {
         this.loading = false;
         this.disconnectWs();
-        this.toast.error("Change Control introuvable.");
+        this.toast.error(this.translate.instant("ccDetail.notFound"));
         this.router.navigate(["/change-controls"]);
       },
     });
@@ -203,10 +206,12 @@ export class ChangeControlDetailComponent implements OnInit, OnDestroy {
       next: (updated) => {
         this.cc = updated;
         this.addModalOpen = false;
-        this.toast.success("Tâche(s) ajoutée(s).");
+        this.toast.success(this.translate.instant("ccDetail.tasksAdded"));
       },
       error: (err) =>
-        this.toast.error(err?.error?.detail || "Erreur lors de l'ajout."),
+        this.toast.error(
+          err?.error?.detail || this.translate.instant("ccDetail.addError"),
+        ),
     });
   }
 
@@ -214,9 +219,14 @@ export class ChangeControlDetailComponent implements OnInit, OnDestroy {
     this.api.removeTaskFromCC(this.ccId, taskId).subscribe({
       next: (updated) => {
         this.cc = updated;
-        this.toast.success(`Tâche #${taskId} retirée et remise en attente.`);
+        this.toast.success(
+          this.translate.instant("ccDetail.taskRemoved", { id: taskId }),
+        );
       },
-      error: (err) => this.toast.error(err?.error?.detail || "Erreur."),
+      error: (err) =>
+        this.toast.error(
+          err?.error?.detail || this.translate.instant("ccDetail.genericError"),
+        ),
     });
   }
 
@@ -226,13 +236,13 @@ export class ChangeControlDetailComponent implements OnInit, OnDestroy {
       next: (updated) => {
         this.cc = updated;
         this.actionBusy = false;
-        this.toast.success(
-          "Change Control soumis pour revue des diffs et approbation.",
-        );
+        this.toast.success(this.translate.instant("ccDetail.submittedSuccess"));
       },
       error: (err) => {
         this.actionBusy = false;
-        this.toast.error(err?.error?.detail || "Erreur lors de la soumission.");
+        this.toast.error(
+          err?.error?.detail || this.translate.instant("ccDetail.submitError"),
+        );
       },
     });
   }
@@ -243,18 +253,20 @@ export class ChangeControlDetailComponent implements OnInit, OnDestroy {
       next: (updated) => {
         this.cc = updated;
         this.actionBusy = false;
-        this.toast.success("Change Control approuvé ! Prêt à être exécuté.");
+        this.toast.success(this.translate.instant("ccDetail.approvedSuccess"));
       },
       error: (err) => {
         this.actionBusy = false;
-        this.toast.error(err?.error?.detail || "Erreur lors de l'approbation.");
+        this.toast.error(
+          err?.error?.detail || this.translate.instant("ccDetail.approveError"),
+        );
       },
     });
   }
 
   reject(): void {
     if (!this.reviewComment.trim()) {
-      this.toast.error("Veuillez indiquer un motif de rejet.");
+      this.toast.error(this.translate.instant("ccDetail.rejectReasonRequired"));
       return;
     }
     this.actionBusy = true;
@@ -263,66 +275,64 @@ export class ChangeControlDetailComponent implements OnInit, OnDestroy {
         this.cc = updated;
         this.actionBusy = false;
         this.toast.show(
-          "Change Control rejeté. Les tâches ont été remises en attente.",
+          this.translate.instant("ccDetail.rejectedSuccess"),
           "warning",
         );
       },
       error: (err) => {
         this.actionBusy = false;
-        this.toast.error(err?.error?.detail || "Erreur lors du rejet.");
+        this.toast.error(
+          err?.error?.detail || this.translate.instant("ccDetail.rejectError"),
+        );
       },
     });
   }
 
   execute(): void {
-    if (
-      !confirm(
-        "Confirmer l'exécution de ce Change Control sur les équipements cibles ?",
-      )
-    )
-      return;
+    if (!confirm(this.translate.instant("ccDetail.confirmExecute"))) return;
     this.actionBusy = true;
     this.api.executeCC(this.ccId).subscribe({
       next: (updated) => {
         this.cc = updated;
         this.actionBusy = false;
         if (updated.status === "executing") {
-          this.toast.show(
-            "Exécution mise en file Celery. Suivi temps réel WebSocket activé.",
-            "info",
-          );
+          this.toast.show(this.translate.instant("ccDetail.queued"), "info");
           if (!this.wsConnected) {
             this.connectWs();
           }
         } else if (updated.status === "completed") {
           this.toast.success(
-            "Change Control exécuté avec succès sur tous les équipements !",
+            this.translate.instant("ccDetail.executedSuccess"),
           );
         } else {
           this.toast.error(
-            "Exécution terminée avec des erreurs. Consultez les logs ci-dessous.",
+            this.translate.instant("ccDetail.executedWithErrors"),
           );
         }
       },
       error: (err) => {
         this.actionBusy = false;
-        this.toast.error(err?.error?.detail || "Erreur lors de l'exécution.");
+        this.toast.error(
+          err?.error?.detail || this.translate.instant("ccDetail.executeError"),
+        );
       },
     });
   }
 
   cancel(): void {
-    if (!confirm("Annuler ce Change Control et libérer ses tâches ?")) return;
+    if (!confirm(this.translate.instant("ccDetail.confirmCancel"))) return;
     this.actionBusy = true;
     this.api.cancelCC(this.ccId).subscribe({
       next: (updated) => {
         this.cc = updated;
         this.actionBusy = false;
-        this.toast.show("Change Control annulé.", "info");
+        this.toast.show(this.translate.instant("ccDetail.cancelled"), "info");
       },
       error: (err) => {
         this.actionBusy = false;
-        this.toast.error(err?.error?.detail || "Erreur lors de l'annulation.");
+        this.toast.error(
+          err?.error?.detail || this.translate.instant("ccDetail.cancelError"),
+        );
       },
     });
   }

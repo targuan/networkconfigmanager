@@ -2,31 +2,32 @@
   <div>
     <app-breadcrumbs
       [items]="[
-        { label: 'Configlets', link: '/configlets' },
+        { label: 'nav.configlets', link: '/configlets' },
         {
           label: creatingNew
-            ? 'Nouveau configlet'
-            : configlet?.name || 'Détail configlet',
+            ? 'configletDetail.new'
+            : configlet?.name || 'configletDetail.detailLabel',
         },
       ]"
     ></app-breadcrumbs>
     <h1>
-      {{ creatingNew ? "Nouveau configlet" : configlet?.name || "Configlet" }}
+      {{
+        creatingNew
+          ? ("configletDetail.new" | translate)
+          : configlet?.name || ("configletDetail.defaultLabel" | translate)
+      }}
       @if (!creatingNew && configlet) {
         <span class="label label-info" style="margin-left: 0.4rem"
           >v{{ configlet.version }}</span
         >
       }
     </h1>
-    <p class="subtitle">
-      Bloc de configuration réutilisable — toute mise à jour génère
-      automatiquement une tâche sur les équipements associés
-    </p>
+    <p class="subtitle">{{ "configletDetail.subtitle" | translate }}</p>
   </div>
   <div class="page-actions">
     @if (!creatingNew && configlet && canEdit) {
       <button class="btn btn-sm btn-danger-outline" (click)="deleteConfiglet()">
-        <cds-icon shape="trash"></cds-icon> Supprimer
+        <cds-icon shape="trash"></cds-icon> {{ "common.delete" | translate }}
       </button>
     }
   </div>
@@ -34,18 +35,19 @@
 
 @if (loading) {
   <div class="empty-state">
-    <span class="spinner spinner-inline"></span> Chargement du configlet...
+    <span class="spinner spinner-inline"></span>
+    {{ "configletDetail.loading" | translate }}
   </div>
 } @else {
   <clr-tabs>
     <clr-tab>
-      <button clrTabLink>Éditeur</button>
+      <button clrTabLink>{{ "configletDetail.editorTab" | translate }}</button>
       <clr-tab-content *clrIfActive>
         <div class="clr-row mt-2">
           <div class="clr-col-md-6 clr-col-12">
-            <label class="clr-control-label" for="field-18"
-              >Nom du configlet *</label
-            >
+            <label class="clr-control-label" for="field-18">{{
+              "configletDetail.nameLabel" | translate
+            }}</label>
             <input
               id="field-18"
               class="clr-input w-full"
@@ -55,9 +57,9 @@
             />
           </div>
           <div class="clr-col-md-6 clr-col-12">
-            <label class="clr-control-label" for="field-19"
-              >Plateforme cible</label
-            >
+            <label class="clr-control-label" for="field-19">{{
+              "configletDetail.targetPlatform" | translate
+            }}</label>
             <select
               id="field-19"
               class="clr-select w-full"
@@ -67,19 +69,21 @@
               <option value="eos">Arista EOS</option>
               <option value="iosxe">Cisco IOS XE</option>
               <option value="ios">Cisco IOS</option>
-              <option value="any">Multi-plateforme</option>
+              <option value="any">{{ "platform.any" | translate }}</option>
             </select>
           </div>
         </div>
 
         <div class="mt-2">
-          <label class="clr-control-label" for="field-20">Description</label>
+          <label class="clr-control-label" for="field-20">{{
+            "common.description" | translate
+          }}</label>
           <input
             id="field-20"
             class="clr-input w-full"
             [(ngModel)]="form.description"
             [disabled]="!canEdit"
-            placeholder="Rôle de ce configlet..."
+            [placeholder]="'configletDetail.descriptionPlaceholder' | translate"
           />
         </div>
 
@@ -87,10 +91,9 @@
           !creatingNew && configlet && configlet.assigned_devices.length > 0
         ) {
           <div class="mt-2">
-            <span class="small muted"
-              >Équipements associés (recevront une nouvelle tâche à
-              l'enregistrement) :</span
-            >
+            <span class="small muted">{{
+              "configletDetail.associatedDevices" | translate
+            }}</span>
             <div class="flex-row mt-1">
               @for (d of configlet.assigned_devices; track d.id) {
                 <span
@@ -108,28 +111,32 @@
         }
 
         <div class="mt-2">
-          <label class="clr-control-label" for="field-21">Contenu CLI</label>
+          <label class="clr-control-label" for="field-21">{{
+            "configletDetail.cliContent" | translate
+          }}</label>
           <textarea
             id="field-21"
             class="mono-editor"
             rows="16"
             [(ngModel)]="form.content"
             [readonly]="!canEdit"
-            placeholder="! Saisissez les commandes CLI..."
+            [placeholder]="'configletDetail.cliPlaceholder' | translate"
           ></textarea>
         </div>
 
         @if (canEdit) {
           <div class="clr-row mt-2" style="align-items: flex-end">
             <div class="clr-col-md-8 clr-col-12">
-              <label class="clr-control-label" for="revision-note"
-                >Note de révision (optionnelle)</label
-              >
+              <label class="clr-control-label" for="revision-note">{{
+                "configletDetail.revisionNote" | translate
+              }}</label>
               <input
                 id="revision-note"
                 class="clr-input w-full"
                 [(ngModel)]="form.comment"
-                placeholder="Ex: Ajout VLAN 250 et serveur NTP secondaire"
+                [placeholder]="
+                  'configletDetail.revisionNotePlaceholder' | translate
+                "
               />
             </div>
             <div
@@ -143,10 +150,10 @@
               >
                 {{
                   saving
-                    ? "Sauvegarde..."
+                    ? ("common.saving" | translate)
                     : creatingNew
-                      ? "Créer le configlet"
-                      : "Enregistrer & générer tâches"
+                      ? ("configletDetail.createConfiglet" | translate)
+                      : ("configletDetail.saveAndGenerate" | translate)
                 }}
               </button>
             </div>
@@ -158,11 +165,13 @@
     @if (!creatingNew && configlet) {
       <clr-tab>
         <button clrTabLink (click)="loadRevisions()">
-          Historique des révisions
+          {{ "configletDetail.revisionsTab" | translate }}
         </button>
         <clr-tab-content *clrIfActive>
           @if (revisions.length === 0) {
-            <div class="muted small mt-2">Aucune révision enregistrée.</div>
+            <div class="muted small mt-2">
+              {{ "configletDetail.noRevisions" | translate }}
+            </div>
           } @else {
             <div class="mt-2">
               @for (rev of revisions; track rev.id) {
@@ -177,7 +186,10 @@
                   >
                     <span
                       ><strong>v{{ rev.version }}</strong> —
-                      {{ rev.comment || "Mise à jour" }}</span
+                      {{
+                        rev.comment ||
+                          ("configletDetail.updateDefault" | translate)
+                      }}</span
                     >
                     <span class="muted small"
                       >{{ rev.author_username || "system" }} ·

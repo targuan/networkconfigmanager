@@ -12,7 +12,9 @@ import {
   RouterOutlet,
 } from "@angular/router";
 import { ClarityModule } from "@clr/angular";
+import { TranslatePipe } from "@ngx-translate/core";
 import { AuthService } from "./services/auth.service";
+import { LanguageService } from "./services/language.service";
 import { ToastService } from "./services/toast.service";
 import { GlobalSearchComponent } from "./components/global-search/global-search.component";
 
@@ -25,6 +27,7 @@ import { GlobalSearchComponent } from "./components/global-search/global-search.
     RouterLink,
     RouterLinkActive,
     ClarityModule,
+    TranslatePipe,
     GlobalSearchComponent,
   ],
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
@@ -35,6 +38,7 @@ export class AppComponent implements OnInit {
 
   auth = inject(AuthService);
   toastService = inject(ToastService);
+  language = inject(LanguageService);
   private router = inject(Router);
 
   ngOnInit(): void {

@@ -1,24 +1,24 @@
-# ADR-0001 : Architecture globale
+# ADR-0001: Global architecture
 
-- **Statut :** Accepté
-- **Date :** 2026-12
+- **Status:** Accepted
+- **Date:** 2026-12
 
-## Contexte
+## Context
 
-NetCM doit gérer la configuration d'équipements réseau Arista EOS, Cisco IOS et Cisco IOS XE de manière centralisée, inspirée d'Arista CloudVision : inventaire, configlets versionnés, génération de tâches, diffs et workflow d'approbation.
+NetCM must centrally manage the configuration of Arista EOS, Cisco IOS and Cisco IOS XE network devices, inspired by Arista CloudVision: inventory, versioned configlets, task generation, diffs and an approval workflow.
 
-## Décision
+## Decision
 
-Application monolithique modulaire avec :
+Modular monolithic application with:
 
-- un **backend Django 6.0** (API REST + admin + ASGI) dans `backend/` ;
-- un **frontend Angular 21 + Clarity** servi par nginx dans `frontend/` ;
-- **PostgreSQL** comme base de données, **Redis** pour Celery et Channels.
+- a **Django 6.0 backend** (REST API + admin + ASGI) in `backend/` ;
+- an **Angular 21 + Clarity frontend** served by nginx in `frontend/` ;
+- **PostgreSQL** as database, **Redis** for Celery and Channels.
 
-Le module métier unique `configmanager` contient models, drivers réseau, services et consumers.
+The single `configmanager` business module contains models, network drivers, services and consumers.
 
-## Conséquences
+## Consequences
 
-- Simplicité de développement et de déploiement (Docker Compose unique).
-- Le frontend nginx concentre le routage (`/api/`, `/admin/`, `/ws/`, `/static/`), ce qui simplifie l'ingress Kubernetes.
-- Une séparation frontend/backend plus fine pourra être étudiée si la charge le justifie.
+- Simplicity of development and deployment (single Docker Compose).
+- The frontend nginx concentrates routing (`/api/`, `/admin/`, `/ws/`, `/static/`), which simplifies the Kubernetes ingress.
+- A finer frontend/backend separation can be considered if load justifies it.

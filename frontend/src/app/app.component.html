@@ -14,6 +14,24 @@
       </div>
       <app-global-search></app-global-search>
       <div class="header-actions">
+        <div class="btn-group btn-sm" role="group" aria-label="Language">
+          <button
+            type="button"
+            class="btn"
+            [class.btn-primary]="language.lang() === 'fr'"
+            (click)="language.setLang('fr')"
+          >
+            FR
+          </button>
+          <button
+            type="button"
+            class="btn"
+            [class.btn-primary]="language.lang() === 'en'"
+            (click)="language.setLang('en')"
+          >
+            EN
+          </button>
+        </div>
         @if (auth.currentUser(); as user) {
           <clr-dropdown>
             <button
@@ -37,7 +55,7 @@
                 class="label"
                 [ngClass]="roleBadgeClass(user.role)"
                 style="margin: 0"
-                >{{ user.role_display }}</span
+                >{{ "role." + user.role | translate }}</span
               >
             </button>
             <clr-dropdown-menu *clrIfOpen clrPosition="bottom-right">
@@ -48,11 +66,13 @@
                 class="dropdown-item"
                 style="pointer-events: none; color: #64748b; font-size: 0.72rem"
               >
-                Rôle : {{ user.role_display }}
+                {{ "nav.role" | translate }} :
+                {{ "role." + user.role | translate }}
               </div>
               <div class="dropdown-divider"></div>
               <button type="button" clrDropdownItem (click)="logout()">
-                <cds-icon shape="logout" size="14"></cds-icon> Se déconnecter
+                <cds-icon shape="logout" size="14"></cds-icon>
+                {{ "nav.logout" | translate }}
               </button>
             </clr-dropdown-menu>
           </clr-dropdown>
@@ -67,11 +87,11 @@
       >
         <a clrVerticalNavLink routerLink="/dashboard" routerLinkActive="active">
           <cds-icon clrVerticalNavIcon shape="dashboard"></cds-icon>
-          Vue d'ensemble
+          {{ "nav.overview" | translate }}
         </a>
         <a clrVerticalNavLink routerLink="/devices" routerLinkActive="active">
           <cds-icon clrVerticalNavIcon shape="switch"></cds-icon>
-          Équipements
+          {{ "nav.devices" | translate }}
         </a>
         <a
           clrVerticalNavLink
@@ -79,12 +99,12 @@
           routerLinkActive="active"
         >
           <cds-icon clrVerticalNavIcon shape="code"></cds-icon>
-          Configlets
+          {{ "nav.configlets" | translate }}
         </a>
         <div class="nav-divider"></div>
         <a clrVerticalNavLink routerLink="/tasks" routerLinkActive="active">
           <cds-icon clrVerticalNavIcon shape="tasks"></cds-icon>
-          Tâches &amp; Diffs
+          {{ "nav.tasks" | translate }}
         </a>
         <a
           clrVerticalNavLink
@@ -92,7 +112,7 @@
           routerLinkActive="active"
         >
           <cds-icon clrVerticalNavIcon shape="shield-check"></cds-icon>
-          Change Controls
+          {{ "nav.changeControls" | translate }}
         </a>
       </clr-vertical-nav>
 

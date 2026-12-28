@@ -1,40 +1,47 @@
 <app-breadcrumbs
-  [items]="[{ label: 'Tâches', link: '/tasks' }, { label: 'Tâche #' + taskId }]"
+  [items]="[
+    { label: 'nav.tasks', link: '/tasks' },
+    { label: 'taskDetail.taskLabelWithId', params: { id: taskId } },
+  ]"
 ></app-breadcrumbs>
 
 @if (loading) {
   <div class="empty-state">
-    <span class="spinner spinner-inline"></span> Chargement de la tâche...
+    <span class="spinner spinner-inline"></span>
+    {{ "taskDetail.loading" | translate }}
   </div>
 } @else if (task) {
   <div class="page-header">
     <div>
       <div class="flex-row">
         <h1 style="margin: 0">
-          Tâche #{{ task.id }} — {{ task.device_hostname }}
+          {{
+            "taskDetail.title"
+              | translate: { id: task.id, hostname: task.device_hostname }
+          }}
         </h1>
         <span
           class="label"
           [ngClass]="statusBadgeClass(task.status)"
           style="margin: 0"
-          >{{ task.status_display }}</span
+          >{{ "taskStatus." + task.status | translate }}</span
         >
         <span
           class="platform-chip"
           [ngClass]="'platform-' + task.device_platform"
-          >{{ task.device_platform_display }}</span
+          >{{ "platform." + task.device_platform | translate }}</span
         >
         @if (wsConnected) {
           <span
             class="label label-success"
             style="margin: 0"
-            title="Flux WebSocket connecté"
-            >Temps réel</span
+            [attr.title]="'taskDetail.wsConnectedTitle' | translate"
+            >{{ "taskDetail.realtime" | translate }}</span
           >
         }
       </div>
       <p class="subtitle">
-        {{ task.description }} · {{ task.action_display }}
+        {{ task.description }} · {{ "taskAction." + task.action | translate }}
         @if (task.change_control) {
           · Change Control
           <a [routerLink]="['/change-controls', task.change_control]"
@@ -47,12 +54,13 @@
       <div class="page-actions">
         @if (task.status === "pending" || task.status === "in_change_control") {
           <button class="btn btn-sm btn-outline" (click)="refreshDiff()">
-            <cds-icon shape="refresh"></cds-icon> Rafraîchir diff
+            <cds-icon shape="refresh"></cds-icon>
+            {{ "taskDetail.refreshDiff" | translate }}
           </button>
         }
         @if (task.status === "pending") {
           <button class="btn btn-sm btn-danger-outline" (click)="cancelTask()">
-            Annuler la tâche
+            {{ "taskDetail.cancelTask" | translate }}
           </button>
         }
         @if (task.status === "completed") {
@@ -60,7 +68,8 @@
             class="btn btn-sm btn-warning-outline"
             (click)="createRollback()"
           >
-            <cds-icon shape="undo"></cds-icon> Créer rollback
+            <cds-icon shape="undo"></cds-icon>
+            {{ "taskDetail.createRollback" | translate }}
           </button>
         }
       </div>
@@ -68,7 +77,7 @@
   </div>
 
   <div class="card mb-2">
-    <div class="card-header">Diff</div>
+    <div class="card-header">{{ "common.diff" | translate }}</div>
     <div class="card-block">
       <app-diff-viewer
         [title]="
@@ -93,7 +102,7 @@
 
   @if (task.execution_log) {
     <div class="card">
-      <div class="card-header">Journal d'exécution</div>
+      <div class="card-header">{{ "common.executionLog" | translate }}</div>
       <div class="card-block">
         <pre class="mono-log">{{ task.execution_log }}</pre>
       </div>

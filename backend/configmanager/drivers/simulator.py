@@ -24,11 +24,11 @@ class SimulatedDriver(NetworkDriver):
         ts = timezone.now().strftime("%Y-%m-%d %H:%M:%S UTC")
         return DriverResult(
             success=True,
-            message=f"Connexion simulée réussie vers {self.device.hostname}",
+            message=f"Simulated connection successful to {self.device.hostname}",
             log=(
-                f"[{ts}] [SIMULATOR] Connexion vers {self.device.management_ip}\n"
-                f"[{ts}] [SIMULATOR] Plateforme détectée : {self._platform_banner()}\n"
-                f"[{ts}] [SIMULATOR] Statut : OK"
+                f"[{ts}] [SIMULATOR] Connecting to {self.device.management_ip}\n"
+                f"[{ts}] [SIMULATOR] Detected platform: {self._platform_banner()}\n"
+                f"[{ts}] [SIMULATOR] Status: OK"
             ),
             metadata={"mode": "simulated", "platform": self.device.platform},
         )
@@ -38,9 +38,9 @@ class SimulatedDriver(NetworkDriver):
         current = self.device.running_config or ""
         return DriverResult(
             success=True,
-            message=f"Configuration courante récupérée (simulateur) depuis {self.device.hostname}",
+            message=f"Current configuration retrieved (simulator) from {self.device.hostname}",
             running_config=current,
-            log=f"[{ts}] [SIMULATOR] show running-config ({len(current.splitlines())} lignes)",
+            log=f"[{ts}] [SIMULATOR] show running-config ({len(current.splitlines())} lines)",
         )
 
     def apply_config(self, config_text: str) -> DriverResult:
@@ -48,13 +48,13 @@ class SimulatedDriver(NetworkDriver):
         if "__SIMULATE_ERROR__" in (config_text or ""):
             return DriverResult(
                 success=False,
-                message="Erreur simulée lors de l'application de la configuration",
-                error="SyntaxError simulée: directive __SIMULATE_ERROR__ détectée",
+                message="Simulated error while applying configuration",
+                error="Simulated SyntaxError: __SIMULATE_ERROR__ directive detected",
                 log=(
-                    f"[{ts}] [SIMULATOR] Connexion à {self.device.hostname} ({self.device.management_ip})\n"
-                    f"[{ts}] [SIMULATOR] Validation de la session de configuration...\n"
-                    f"[{ts}] [SIMULATOR] ERREUR: % Invalid input detected at '__SIMULATE_ERROR__'\n"
-                    f"[{ts}] [SIMULATOR] Session annulée (abort), aucune modification appliquée."
+                    f"[{ts}] [SIMULATOR] Connecting to {self.device.hostname} ({self.device.management_ip})\n"
+                    f"[{ts}] [SIMULATOR] Validating configuration session...\n"
+                    f"[{ts}] [SIMULATOR] ERROR: % Invalid input detected at '__SIMULATE_ERROR__'\n"
+                    f"[{ts}] [SIMULATOR] Session aborted, no changes applied."
                 ),
             )
 
@@ -63,7 +63,7 @@ class SimulatedDriver(NetworkDriver):
             transcript = [
                 f"[{ts}] [SIMULATOR] SSH/eAPI session -> {self.device.hostname} ({self.device.management_ip})",
                 f"[{ts}] {self.device.hostname}#configure session ncm-session",
-                f"[{ts}] {self.device.hostname}(config-s-ncm)# ... ({len(lines)} commandes appliquées)",
+                f"[{ts}] {self.device.hostname}(config-s-ncm)# ... ({len(lines)} commands applied)",
                 f"[{ts}] {self.device.hostname}(config-s-ncm)#commit",
                 f"[{ts}] {self.device.hostname}#write memory",
                 f"[{ts}] Copy completed successfully.",
@@ -73,7 +73,7 @@ class SimulatedDriver(NetworkDriver):
                 f"[{ts}] [SIMULATOR] SSH session -> {self.device.hostname} ({self.device.management_ip})",
                 f"[{ts}] {self.device.hostname}#configure terminal",
                 f"[{ts}] Enter configuration commands, one per line. End with CNTL/Z.",
-                f"[{ts}] {self.device.hostname}(config)# ... ({len(lines)} commandes appliquées)",
+                f"[{ts}] {self.device.hostname}(config)# ... ({len(lines)} commands applied)",
                 f"[{ts}] {self.device.hostname}(config)#end",
                 f"[{ts}] {self.device.hostname}#write memory",
                 f"[{ts}] Building configuration... [OK]",
@@ -81,7 +81,7 @@ class SimulatedDriver(NetworkDriver):
 
         return DriverResult(
             success=True,
-            message=f"Configuration appliquée avec succès sur {self.device.hostname} (mode simulé)",
+            message=f"Configuration applied successfully on {self.device.hostname} (simulated mode)",
             running_config=config_text or "",
             log="\n".join(transcript),
         )

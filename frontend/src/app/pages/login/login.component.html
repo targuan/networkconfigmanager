@@ -5,28 +5,26 @@
         <cds-icon shape="cloud-network" size="36"></cds-icon>
         <span>NetCM</span>
       </div>
-      <div class="subtitle">
-        Gestion de configuration réseau · EOS · IOS · IOS XE
-      </div>
+      <div class="subtitle">{{ "login.subtitle" | translate }}</div>
     </div>
 
     <div class="login-group">
       <clr-input-container>
-        <label for="field-1">Identifiant</label>
+        <label for="field-1">{{ "login.username" | translate }}</label>
         <input
           id="field-1"
           clrInput
           type="text"
           name="username"
           [(ngModel)]="username"
-          placeholder="operateur"
+          [placeholder]="'login.usernamePlaceholder' | translate"
           required
           autocomplete="username"
         />
       </clr-input-container>
 
       <clr-password-container>
-        <label for="field-2">Mot de passe</label>
+        <label for="field-2">{{ "login.password" | translate }}</label>
         <input
           id="field-2"
           clrPassword
@@ -43,34 +41,36 @@
       }
 
       <button type="submit" class="btn btn-primary" [disabled]="loading">
-        {{ loading ? "Connexion..." : "Se connecter" }}
+        {{
+          loading
+            ? ("login.connecting" | translate)
+            : ("login.connect" | translate)
+        }}
       </button>
 
       <div class="demo-accounts">
-        <div class="demo-title">
-          Comptes de démonstration (RBAC / Séparation des tâches) :
-        </div>
+        <div class="demo-title">{{ "login.demoAccounts" | translate }}</div>
         <div class="flex-row" style="margin-top: 0.4rem">
           <button
             type="button"
             class="btn btn-sm btn-outline"
-            (click)="fill('operateur', 'operateur123')"
+            (click)="fill('operator', 'operator123')"
           >
-            Opérateur
+            {{ "role.operator" | translate }}
           </button>
           <button
             type="button"
             class="btn btn-sm btn-outline"
-            (click)="fill('approbateur', 'approbateur123')"
+            (click)="fill('approver', 'approver123')"
           >
-            Approbateur
+            {{ "role.approver" | translate }}
           </button>
           <button
             type="button"
             class="btn btn-sm btn-outline"
             (click)="fill('admin', 'admin123')"
           >
-            Admin
+            {{ "role.admin" | translate }}
           </button>
         </div>
       </div>

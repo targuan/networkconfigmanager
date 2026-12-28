@@ -2,8 +2,8 @@
   <input
     type="text"
     class="search-input"
-    placeholder="Rechercher..."
-    aria-label="Recherche globale"
+    [placeholder]="'search.placeholder' | translate"
+    [attr.aria-label]="'search.ariaLabel' | translate"
     [(ngModel)]="term"
     (ngModelChange)="onTermChange()"
     (focus)="opened = true"
@@ -12,13 +12,16 @@
     <div class="search-dropdown">
       @if (loading) {
         <div class="search-status">
-          <span class="spinner spinner-inline"></span> Recherche...
+          <span class="spinner spinner-inline"></span>
+          {{ "search.searching" | translate }}
         </div>
       } @else if (!hasResults) {
-        <div class="search-status muted">Aucun résultat.</div>
+        <div class="search-status muted">
+          {{ "search.noResults" | translate }}
+        </div>
       } @else {
         @if (results.devices.length > 0) {
-          <div class="search-group-label">Équipements</div>
+          <div class="search-group-label">{{ "nav.devices" | translate }}</div>
           @for (d of results.devices; track d.id) {
             <button
               type="button"
@@ -30,7 +33,9 @@
           }
         }
         @if (results.configlets.length > 0) {
-          <div class="search-group-label">Configlets</div>
+          <div class="search-group-label">
+            {{ "nav.configlets" | translate }}
+          </div>
           @for (c of results.configlets; track c.id) {
             <button
               type="button"
@@ -42,7 +47,7 @@
           }
         }
         @if (results.tasks.length > 0) {
-          <div class="search-group-label">Tâches</div>
+          <div class="search-group-label">{{ "nav.tasks" | translate }}</div>
           @for (t of results.tasks; track t.id) {
             <button
               type="button"
@@ -54,7 +59,9 @@
           }
         }
         @if (results.changeControls.length > 0) {
-          <div class="search-group-label">Change Controls</div>
+          <div class="search-group-label">
+            {{ "nav.changeControls" | translate }}
+          </div>
           @for (cc of results.changeControls; track cc.id) {
             <button
               type="button"

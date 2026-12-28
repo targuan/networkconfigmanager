@@ -1,18 +1,16 @@
 <div class="page-header">
   <div>
-    <h1>Change Controls</h1>
-    <p class="subtitle">
-      Regroupement des tâches, revue obligatoire des diffs, approbation et
-      exécution contrôlée
-    </p>
+    <h1>{{ "nav.changeControls" | translate }}</h1>
+    <p class="subtitle">{{ "changeControls.subtitle" | translate }}</p>
   </div>
   <div class="page-actions">
     <button class="btn btn-outline btn-sm" (click)="load()">
-      <cds-icon shape="refresh"></cds-icon> Actualiser
+      <cds-icon shape="refresh"></cds-icon> {{ "common.refresh" | translate }}
     </button>
     @if (canEdit) {
       <button class="btn btn-primary btn-sm" (click)="openCreateModal()">
-        <cds-icon shape="plus"></cds-icon> Nouveau Change Control
+        <cds-icon shape="plus"></cds-icon>
+        {{ "changeControls.new" | translate }}
       </button>
     }
   </div>
@@ -27,19 +25,21 @@
       [class.btn-outline]="filterStatus !== f.value"
       (click)="setFilter(f.value)"
     >
-      {{ f.label }}
+      {{ f.labelKey | translate }}
     </button>
   }
 </div>
 
 <clr-datagrid [clrDgLoading]="loading">
   <clr-dg-column>ID</clr-dg-column>
-  <clr-dg-column>Titre</clr-dg-column>
-  <clr-dg-column>Équipements</clr-dg-column>
-  <clr-dg-column>Tâches</clr-dg-column>
-  <clr-dg-column>Statut</clr-dg-column>
-  <clr-dg-column>Créé / Approuvé par</clr-dg-column>
-  <clr-dg-column>Action</clr-dg-column>
+  <clr-dg-column>{{ "changeControls.title" | translate }}</clr-dg-column>
+  <clr-dg-column>{{ "changeControls.devices" | translate }}</clr-dg-column>
+  <clr-dg-column>{{ "common.tasks" | translate }}</clr-dg-column>
+  <clr-dg-column>{{ "common.status" | translate }}</clr-dg-column>
+  <clr-dg-column>{{
+    "changeControls.createdApprovedBy" | translate
+  }}</clr-dg-column>
+  <clr-dg-column>{{ "common.actions" | translate }}</clr-dg-column>
 
   <clr-dg-row *clrDgItems="let cc of items">
     <clr-dg-cell
@@ -71,23 +71,39 @@
         class="label"
         [ngClass]="statusClass(cc.status)"
         style="margin: 0"
-        >{{ cc.status_display }}</span
+        >{{ "ccStatus." + cc.status | translate }}</span
       >
     </clr-dg-cell>
     <clr-dg-cell class="small">
-      <div>Créé : {{ cc.created_by_username || "—" }}</div>
+      <div>
+        {{
+          "changeControls.createdBy"
+            | translate: { user: cc.created_by_username || "—" }
+        }}
+      </div>
       @if (cc.reviewed_by_username) {
-        <div class="muted">Revu : {{ cc.reviewed_by_username }}</div>
+        <div class="muted">
+          {{
+            "changeControls.reviewedBy"
+              | translate: { user: cc.reviewed_by_username }
+          }}
+        </div>
       }
     </clr-dg-cell>
     <clr-dg-cell>
       <button class="btn btn-sm btn-primary" (click)="openDetail(cc.id)">
-        {{ cc.status === "pending_approval" ? "Revoir les diffs" : "Ouvrir" }}
+        {{
+          cc.status === "pending_approval"
+            ? ("changeControls.reviewDiffs" | translate)
+            : ("common.open" | translate)
+        }}
       </button>
     </clr-dg-cell>
   </clr-dg-row>
 
-  <clr-dg-footer>{{ totalCount }} Change Control(s)</clr-dg-footer>
+  <clr-dg-footer>{{
+    "changeControls.count" | translate: { count: totalCount }
+  }}</clr-dg-footer>
 </clr-datagrid>
 
 <app-pagination
@@ -100,21 +116,23 @@
 
 <!-- Create Modal -->
 <clr-modal [(clrModalOpen)]="createOpen" [clrModalSize]="'lg'">
-  <h3 class="modal-title">Créer un Change Control</h3>
+  <h3 class="modal-title">{{ "changeControls.createTitle" | translate }}</h3>
   <div class="modal-body">
     <div>
-      <label class="clr-control-label" for="field-22">Titre *</label>
+      <label class="clr-control-label" for="field-22">{{
+        "common.titleRequired" | translate
+      }}</label>
       <input
         id="field-22"
         class="clr-input w-full"
         [(ngModel)]="title"
-        placeholder="Ex: Fenêtre de maintenance datacenter PAR-DC1"
+        [placeholder]="'changeControls.titlePlaceholder' | translate"
       />
     </div>
     <div class="mt-2">
-      <label class="clr-control-label" for="field-23"
-        >Description / Plan d'intervention</label
-      >
+      <label class="clr-control-label" for="field-23">{{
+        "changeControls.descriptionLabel" | translate
+      }}</label>
       <textarea
         id="field-23"
         class="clr-textarea w-full"
@@ -124,11 +142,12 @@
     </div>
 
     <fieldset class="mt-2" style="border: none; margin: 0; padding: 0">
-      <legend class="clr-control-label">Tâches en attente à inclure</legend>
+      <legend class="clr-control-label">
+        {{ "changeControls.pendingTasksToInclude" | translate }}
+      </legend>
       @if (pendingTasks.length === 0) {
         <div class="muted small mt-1">
-          Aucune tâche en attente disponible. Vous pouvez créer le brouillon et
-          en ajouter plus tard.
+          {{ "changeControls.noPendingTasks" | translate }}
         </div>
       } @else {
         <div
@@ -173,7 +192,7 @@
   </div>
   <div class="modal-footer">
     <button type="button" class="btn btn-outline" (click)="createOpen = false">
-      Annuler
+      {{ "common.cancel" | translate }}
     </button>
     <button
       type="button"
@@ -181,7 +200,9 @@
       (click)="create()"
       [disabled]="saving"
     >
-      {{ saving ? "Création..." : "Créer" }}
+      {{
+        saving ? ("common.creating" | translate) : ("common.create" | translate)
+      }}
     </button>
   </div>
 </clr-modal>

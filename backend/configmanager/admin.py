@@ -14,7 +14,7 @@ from .models import (
 
 @admin.register(User)
 class UserAdmin(BaseUserAdmin):
-    fieldsets = BaseUserAdmin.fieldsets + (("Rôle NCM", {"fields": ("role",)}),)
+    fieldsets = BaseUserAdmin.fieldsets + (("NCM Role", {"fields": ("role",)}),)
     list_display = ("username", "email", "role", "is_staff", "is_active")
 
 

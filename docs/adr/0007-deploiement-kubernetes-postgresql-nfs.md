@@ -1,26 +1,26 @@
-# ADR-0007 : Déploiement Kubernetes avec PostgreSQL sur NFS
+# ADR-0007: Kubernetes deployment with PostgreSQL on NFS
 
-- **Statut :** Accepté
-- **Date :** 2026-12 (PR #4)
+- **Status:** Accepted
+- **Date:** 2026-12 (PR #4)
 
-## Contexte
+## Context
 
-La production cible Kubernetes. La base de données doit avoir une persistance fiable sur un stockage réseau (NFS).
+Production targets Kubernetes. The database must have reliable persistence on network storage (NFS).
 
-## Décision
+## Decision
 
-Manifestes dans `k8s/`, deployables avec `kubectl apply -k k8s/` :
+Manifests in `k8s/`, deployable with `kubectl apply -k k8s/`:
 
-- **PostgreSQL 16** en StatefulSet (1 replica), avec **PersistentVolume NFS** et **PersistentVolumeClaim** (`nfs.yaml`) montés sur `/var/lib/postgresql/data`.
-- **Redis** en Deployment (broker Celery + channels, sans persistance).
-- **Backend** (Daphne) et **worker Celery** sur les images GHCR, avec probes de santé. Les migrations ne sont plus lancées au démarrage des pods (`RUN_MIGRATIONS=false`) : elles sont externalisées dans un **Job Kubernetes** `db-migrate` (`k8s/migration-job.yaml`) à exécuter avant de démarrer ou scaler les pods backend.
-- **Frontend** nginx (2 replicas) et **Ingress** unique pointant sur le frontend, qui route `/api/`, `/admin/`, `/ws/` vers le service backend.
-- **ConfigMap** pour la configuration non sensible, **Secret** template pour les mots de passe et la clé Django.
-- Production : `AUTO_SEED_DEMO=false`, `ALLOW_ADMIN_SELF_APPROVAL=false`, `DJANGO_DEBUG=false`.
+- **PostgreSQL 16** in StatefulSet (1 replica), with **NFS PersistentVolume** and **PersistentVolumeClaim** (`nfs.yaml`) mounted on `/var/lib/postgresql/data`.
+- **Redis** in Deployment (Celery broker + channels, without persistence).
+- **Backend** (Daphne) and **Celery worker** on GHCR images, with health probes. Migrations are no longer run at pod startup (`RUN_MIGRATIONS=false`): they are externalized into a Kubernetes **Job** `db-migrate` (`k8s/migration-job.yaml`) to run before starting or scaling backend pods.
+- **Frontend** nginx (2 replicas) and a single **Ingress** pointing to the frontend, which routes `/api/`, `/admin/`, `/ws/` to the backend service.
+- **ConfigMap** for non-sensitive configuration, **Secret** template for passwords and the Django key.
+- Production: `AUTO_SEED_DEMO=false`, `ALLOW_ADMIN_SELF_APPROVAL=false`, `DJANGO_DEBUG=false`.
 
-## Conséquences
+## Consequences
 
-- Avant déploiement : renseigner les secrets, adapter le serveur/path NFS, le domaine, le CORS et la classe d'ingress.
-- Le cluster doit pouvoir tirer les images GHCR (package public ou secret de pull).
-- Déployer le Job `db-migrate` et attendre sa completion avant de démarrer les pods backend.
-- Pour aller plus loin : dimensionner Redis avec persistance si nécessaire.
+- Before deployment: fill in secrets, adapt the NFS server/path, domain, CORS and ingress class.
+- The cluster must be able to pull GHCR images (public package or pull secret).
+- Deploy the `db-migrate` Job and wait for its completion before starting backend pods.
+- Going further: size Redis with persistence if needed.

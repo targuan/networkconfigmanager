@@ -1,15 +1,12 @@
 <div class="page-header">
   <div>
-    <h1>Configlets</h1>
-    <p class="subtitle">
-      Blocs de configuration réutilisables — toute mise à jour génère
-      automatiquement une tâche sur les équipements associés
-    </p>
+    <h1>{{ "nav.configlets" | translate }}</h1>
+    <p class="subtitle">{{ "configlets.subtitle" | translate }}</p>
   </div>
   <div class="page-actions">
     @if (canEdit) {
       <button class="btn btn-primary btn-sm" (click)="startCreate()">
-        <cds-icon shape="plus"></cds-icon> Nouveau configlet
+        <cds-icon shape="plus"></cds-icon> {{ "configlets.new" | translate }}
       </button>
     }
   </div>
@@ -24,7 +21,7 @@
       type="text"
       class="clr-input"
       style="max-width: 360px"
-      placeholder="Filtrer les configlets..."
+      [placeholder]="'configlets.filterPlaceholder' | translate"
       [(ngModel)]="search"
       (ngModelChange)="applyFilters()"
     />
@@ -32,21 +29,22 @@
   <div class="card-block" style="padding: 0">
     @if (loading) {
       <div class="empty-state">
-        <span class="spinner spinner-inline"></span> Chargement...
+        <span class="spinner spinner-inline"></span>
+        {{ "common.loading" | translate }}
       </div>
     } @else if (configlets.length === 0) {
       <div style="padding: 1.25rem" class="muted small">
-        Aucun configlet trouvé.
+        {{ "configlets.notFound" | translate }}
       </div>
     } @else {
       <table class="table">
         <thead>
           <tr>
-            <th class="left">Nom</th>
-            <th class="left">Version</th>
-            <th class="left">Plateforme</th>
-            <th class="left">Description</th>
-            <th class="left">Équipements</th>
+            <th class="left">{{ "configlets.name" | translate }}</th>
+            <th class="left">{{ "configlets.version" | translate }}</th>
+            <th class="left">{{ "common.platform" | translate }}</th>
+            <th class="left">{{ "common.description" | translate }}</th>
+            <th class="left">{{ "configlets.devices" | translate }}</th>
             <th class="left"></th>
           </tr>
         </thead>
@@ -61,14 +59,19 @@
                 <span
                   class="platform-chip"
                   [ngClass]="'platform-' + c.platform"
-                  >{{ c.platform_display }}</span
+                  >{{ "platform." + c.platform | translate }}</span
                 >
               </td>
               <td class="left muted small">{{ c.description || "—" }}</td>
-              <td class="left">{{ c.device_count }} éq.</td>
+              <td class="left">
+                {{
+                  "configlets.deviceCount"
+                    | translate: { count: c.device_count }
+                }}
+              </td>
               <td class="left">
                 <button class="btn btn-sm btn-outline" (click)="openDetail(c)">
-                  Ouvrir
+                  {{ "common.open" | translate }}
                 </button>
               </td>
             </tr>

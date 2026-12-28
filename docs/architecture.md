@@ -1,8 +1,8 @@
 # Architecture — NetCM
 
-NetCM réplique une partie d'Arista CloudVision pour la gestion de configuration réseau (Arista EOS, Cisco IOS, Cisco IOS XE).
+NetCM replicates part of Arista CloudVision for network configuration management (Arista EOS, Cisco IOS, Cisco IOS XE).
 
-## Vue d'ensemble
+## Overview
 
 ```
 ┌────────────┐      ┌──────────────────────────────┐      ┌───────────────┐
@@ -19,51 +19,53 @@ NetCM réplique une partie d'Arista CloudVision pour la gestion de configuration
               ┌──────────▼──┐   ┌──────▼───────┐   ┌──────────┐
               │ PostgreSQL  │   │    Redis     │   │  Celery  │
               │   :5432     │   │    :6379     │   │  worker  │
-              │ (PVC NFS en │   │  broker +    │   │ (tâches  │
-              │  k8s)       │   │  channels    │   │  longues)│
+              │ (NFS PVC in │   │  broker +    │   │ (long    │
+              │  k8s)       │   │  channels    │   │  tasks)  │
               └─────────────┘   └──────────────┘   └──────────┘
 ```
 
 ## Backend (`backend/`)
 
-Application Django 6.0 servie en **ASGI par Daphne** (nécessaire pour Django Channels / WebSockets).
+Django 6.0 application served as **ASGI by Daphne** (required for Django Channels / WebSockets).
 
 - `ncm_project/` : configuration (`settings.py`, `asgi.py`, `celery.py`, `urls.py`).
-  - `urls.py` expose `/admin/` et `/api/`.
-  - Variables d'environnement pilotent la configuration (voir `.env.example`) : base de données, hosts autorisés, CORS, Redis, seed de démo.
-- `configmanager/` : module métier unique.
+  - `urls.py` exposes `/admin/` and `/api/`.
+  - Environment variables drive the configuration (see `.env.example`): database, allowed hosts, CORS, Redis, demo seed.
+- `configmanager/` : single business module.
   - `models.py` : `User` (RBAC), `Device`, `Configlet`, `ConfigletRevision`, `Task`, `ChangeControl`.
-  - `drivers/` : abstraction d'accès aux équipements — `factory.py` choisit entre `simulator.py` (transcripts CLI réalistes) et `real_netmiko.py` (SSH Netmiko + Arista eAPI).
-  - `services/` : `task_service.py` (création des tâches et diffs), `diff_engine.py` (diffs côte à côte / unifiés), `change_control_service.py` (workflow d'approbation), `realtime.py` (notification temps réel).
-  - `consumers.py` / `routing.py` / `ws_auth.py` : WebSockets `/ws/` pour les logs et statuts de tâches en direct.
-  - `tasks.py` : tâches Celery pour les exécutions longues.
-  - `management/commands/seed_demo.py` : création des comptes de démonstration.
-- `entrypoint.sh` : attend PostgreSQL, lance `migrate` + `collectstatic` (sauf `RUN_MIGRATIONS=false`), seed optionnel, puis exec la commande (Daphne ou Celery).
+  - `drivers/` : device access abstraction — `factory.py` chooses between `simulator.py` (realistic CLI transcripts) and `real_netmiko.py` (Netmiko SSH + Arista eAPI).
+  - `services/` : `task_service.py` (task and diff creation), `diff_engine.py` (side-by-side / unified diffs), `change_control_service.py` (approval workflow), `realtime.py` (real-time notification).
+  - `consumers.py` / `routing.py` / `ws_auth.py` : `/ws/` WebSockets for live task logs and statuses.
+  - `tasks.py` : Celery tasks for long-running executions.
+  - `management/commands/seed_demo.py` : demo account creation.
+- `entrypoint.sh` : waits for PostgreSQL, runs `migrate` + `collectstatic` (unless `RUN_MIGRATIONS=false`), optional seed, then execs the command (Daphne or Celery).
 
 ## Frontend (`frontend/`)
 
-Application **Angular 21** avec **VMware Clarity**. Buildée en statique puis servie par **nginx** (`nginx.conf`) :
+**Angular 21** application with **VMware Clarity** and **ngx-translate** (i18n FR/EN). Built as static files then served by **nginx** (`nginx.conf`):
 
-- `/` : application Angular (SPA, `try_files ... /index.html`) ;
-- `/api/`, `/admin/`, `/ws/` : proxifiés vers `backend:8000` (`/ws/` avec Upgrade WebSocket) ;
-- `/static/` : servi directement depuis l'image (fichiers statiques Django collectés au build, voir ADR-0006).
+- `/` : Angular application (SPA, `try_files ... /index.html`) ;
+- `/api/`, `/admin/`, `/ws/` : proxied to `backend:8000` (`/ws/` with WebSocket Upgrade) ;
+- `/static/` : served directly from the image (Django static files collected at build, see ADR-0006).
 
-Le service `backend` doit être joignable sous ce nom dans le réseau Docker/Kubernetes.
+Translations are stored in `public/assets/i18n/fr.json` and `public/assets/i18n/en.json`.
 
-## Temps réel et tâches longues
+The `backend` service must be reachable under this name on the Docker/Kubernetes network.
 
-- Les exécutions de tâches longues sont déléguées à **Celery** (worker séparé, `RUN_MIGRATIONS=false`).
-- **Redis** sert de broker Celery et de channel layer Django Channels.
-- Les consumers Channels poussent logs et statuts vers le frontend via WebSockets.
+## Real-time and long-running tasks
 
-## Déploiement
+- Long-running task executions are delegated to **Celery** (separate worker, `RUN_MIGRATIONS=false`).
+- **Redis** acts as Celery broker and Django Channels channel layer.
+- Channels consumers push logs and statuses to the frontend via WebSockets.
 
-- **Docker Compose** : développement et démo (`docker-compose.yml`).
-- **GitHub Actions** : build et publication des images `backend` et `frontend` sur GHCR à chaque push sur `main` (voir ADR-0005).
-- **Kubernetes** : manifestes dans `k8s/`, PostgreSQL persistant sur **NFS** (voir ADR-0007).
+## Deployment
 
-## Sécurité
+- **Docker Compose** : development and demo (`docker-compose.yml`).
+- **GitHub Actions** : build and publish `backend` and `frontend` images to GHCR on every push to `main` (see ADR-0005).
+- **Kubernetes** : manifests in `k8s/`, persistent PostgreSQL on **NFS** (see ADR-0007).
 
-- Authentification JWT (SimpleJWT) + sessions pour l'admin Django.
-- RBAC : Opérateur / Approbateur / Administrateur, avec séparation des tâches (un approbateur ne peut pas approuver son propre change control).
-- Journal d'audit des événements de change control.
+## Security
+
+- JWT authentication (SimpleJWT) + sessions for Django admin.
+- RBAC : Operator / Approver / Administrator, with separation of duties (an approver cannot approve their own change control).
+- Audit log of change control events.

@@ -25,7 +25,7 @@ describe("ApiService", () => {
     httpMock.verify();
   });
 
-  it("getDevices devrait retourner une réponse paginée avec les filtres en query params", () => {
+  it("getDevices should return a paginated response with filters in query params", () => {
     const mockResponse: PaginatedResponse<Device> = {
       count: 1,
       next: null,
@@ -38,7 +38,7 @@ describe("ApiService", () => {
           platform: "eos",
           platform_display: "Arista EOS",
           status: "in_sync",
-          status_display: "Conforme",
+          status_display: "Compliant",
         } as Device,
       ],
     };
@@ -58,7 +58,7 @@ describe("ApiService", () => {
     expect(actual?.results.length).toBe(1);
   });
 
-  it("getTasks devrait omettre les filtres vides", () => {
+  it("getTasks should omit empty filters", () => {
     service.getTasks({ status: "", page: 1 }).subscribe();
 
     const req = httpMock.expectOne((r) => r.url === "/api/tasks/");
@@ -67,7 +67,7 @@ describe("ApiService", () => {
     req.flush({ count: 0, next: null, previous: null, results: [] });
   });
 
-  it("getConfiglets devrait passer platform, page et search", () => {
+  it("getConfiglets should pass platform, page and search", () => {
     service.getConfiglets("eos", 3, "vlan").subscribe();
 
     const req = httpMock.expectOne((r) => r.url === "/api/configlets/");

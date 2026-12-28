@@ -5,9 +5,9 @@ from django.db import models
 
 class User(AbstractUser):
     class Role(models.TextChoices):
-        OPERATOR = "operator", "Opérateur"
-        APPROVER = "approver", "Approbateur"
-        ADMIN = "admin", "Administrateur"
+        OPERATOR = "operator", "Operator"
+        APPROVER = "approver", "Approver"
+        ADMIN = "admin", "Administrator"
 
     role = models.CharField(
         max_length=20,
@@ -38,7 +38,7 @@ class Configlet(models.Model):
         EOS = "eos", "Arista EOS"
         IOS = "ios", "Cisco IOS"
         IOSXE = "iosxe", "Cisco IOS XE"
-        ANY = "any", "Multi-plateforme"
+        ANY = "any", "Multi-platform"
 
     name = models.CharField(max_length=120, unique=True)
     description = models.TextField(blank=True, default="")
@@ -100,19 +100,19 @@ class ConfigletRevision(models.Model):
 
 class Device(models.Model):
     class ConnectionMode(models.TextChoices):
-        SIMULATED = "simulated", "Simulé"
-        REAL = "real", "Réel"
+        SIMULATED = "simulated", "Simulated"
+        REAL = "real", "Real"
 
     class Transport(models.TextChoices):
-        SIMULATED = "simulated", "Simulateur intégré"
+        SIMULATED = "simulated", "Integrated simulator"
         SSH_NETMIKO = "ssh_netmiko", "SSH (Netmiko)"
         EAPI = "eapi", "Arista eAPI (JSON-RPC)"
 
     class SyncStatus(models.TextChoices):
-        IN_SYNC = "in_sync", "Conforme"
-        OUT_OF_SYNC = "out_of_sync", "Dérive détectée"
-        UNREACHABLE = "unreachable", "Injoignable"
-        UNASSIGNED = "unassigned", "Sans configlet"
+        IN_SYNC = "in_sync", "Compliant"
+        OUT_OF_SYNC = "out_of_sync", "Drift detected"
+        UNREACHABLE = "unreachable", "Unreachable"
+        UNASSIGNED = "unassigned", "No configlet"
 
     hostname = models.CharField(max_length=120, unique=True)
     management_ip = models.CharField(max_length=64)
@@ -175,9 +175,9 @@ class Device(models.Model):
 
 class RunningConfigSnapshot(models.Model):
     class Source(models.TextChoices):
-        SYNC = "sync", "Synchronisation"
-        DRIFT_DETECTION = "drift_detection", "Détection de dérive"
-        MANUAL = "manual", "Manuel"
+        SYNC = "sync", "Synchronization"
+        DRIFT_DETECTION = "drift_detection", "Drift detection"
+        MANUAL = "manual", "Manual"
 
     device = models.ForeignKey(
         Device,
@@ -197,14 +197,14 @@ class RunningConfigSnapshot(models.Model):
 
 class ChangeControl(models.Model):
     class Status(models.TextChoices):
-        DRAFT = "draft", "Brouillon"
-        PENDING_APPROVAL = "pending_approval", "En attente d'approbation"
-        APPROVED = "approved", "Approuvé"
-        REJECTED = "rejected", "Rejeté"
-        EXECUTING = "executing", "En cours d'exécution"
-        COMPLETED = "completed", "Exécuté"
-        COMPLETED_WITH_ERRORS = "completed_with_errors", "Exécuté avec erreurs"
-        CANCELLED = "cancelled", "Annulé"
+        DRAFT = "draft", "Draft"
+        PENDING_APPROVAL = "pending_approval", "Pending approval"
+        APPROVED = "approved", "Approved"
+        REJECTED = "rejected", "Rejected"
+        EXECUTING = "executing", "Executing"
+        COMPLETED = "completed", "Executed"
+        COMPLETED_WITH_ERRORS = "completed_with_errors", "Executed with errors"
+        CANCELLED = "cancelled", "Cancelled"
 
     title = models.CharField(max_length=180)
     description = models.TextField(blank=True, default="")
@@ -278,19 +278,19 @@ class ChangeControlEvent(models.Model):
 
 class Task(models.Model):
     class Action(models.TextChoices):
-        APPLY_CONFIGLET = "apply_configlet", "Appliquer le configlet"
-        REMOVE_CONFIGLET = "remove_configlet", "Retirer le configlet"
-        ROLLBACK = "rollback", "Rollback de configuration"
+        APPLY_CONFIGLET = "apply_configlet", "Apply configlet"
+        REMOVE_CONFIGLET = "remove_configlet", "Remove configlet"
+        ROLLBACK = "rollback", "Configuration rollback"
 
     class Status(models.TextChoices):
-        PENDING = "pending", "En attente"
-        IN_CHANGE_CONTROL = "in_change_control", "Dans un Change Control"
-        APPROVED = "approved", "Approuvée"
-        RUNNING = "running", "En cours"
-        COMPLETED = "completed", "Terminée"
-        FAILED = "failed", "Échouée"
-        CANCELLED = "cancelled", "Annulée"
-        SUPERSEDED = "superseded", "Remplacée"
+        PENDING = "pending", "Pending"
+        IN_CHANGE_CONTROL = "in_change_control", "In a Change Control"
+        APPROVED = "approved", "Approved"
+        RUNNING = "running", "Running"
+        COMPLETED = "completed", "Completed"
+        FAILED = "failed", "Failed"
+        CANCELLED = "cancelled", "Cancelled"
+        SUPERSEDED = "superseded", "Superseded"
 
     device = models.ForeignKey(
         Device,

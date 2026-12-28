@@ -18,7 +18,7 @@ from configmanager.services.task_service import assign_configlet_to_device
 
 
 class Command(BaseCommand):
-    help = "Initialise des données de démonstration réalistes (EOS, IOS, IOS XE, configlets, tâches et Change Control)."
+    help = "Initialize realistic demo data (EOS, IOS, IOS XE, configlets, tasks and Change Control)."
 
     def handle(self, *args, **options):
         # 1. Users with distinct RBAC roles
@@ -27,7 +27,7 @@ class Command(BaseCommand):
             defaults={
                 "email": "admin@ncm.local",
                 "first_name": "Admin",
-                "last_name": "Réseau",
+                "last_name": "Network",
                 "role": User.Role.ADMIN,
                 "is_staff": True,
                 "is_superuser": True,
@@ -37,32 +37,32 @@ class Command(BaseCommand):
         admin.save()
 
         operator, _ = User.objects.get_or_create(
-            username="operateur",
+            username="operator",
             defaults={
-                "email": "operateur@ncm.local",
+                "email": "operator@ncm.local",
                 "first_name": "Camille",
                 "last_name": "Laurent",
                 "role": User.Role.OPERATOR,
             },
         )
-        operator.set_password("operateur123")
+        operator.set_password("operator123")
         operator.save()
 
         approver, _ = User.objects.get_or_create(
-            username="approbateur",
+            username="approver",
             defaults={
-                "email": "approbateur@ncm.local",
+                "email": "approver@ncm.local",
                 "first_name": "Thomas",
                 "last_name": "Bernard",
                 "role": User.Role.APPROVER,
             },
         )
-        approver.set_password("approbateur123")
+        approver.set_password("approver123")
         approver.save()
 
         if Device.objects.exists():
             self.stdout.write(
-                self.style.WARNING("Des équipements existent déjà — seed ignoré pour éviter les doublons.")
+                self.style.WARNING("Devices already exist — seed skipped to avoid duplicates.")
             )
             return
 
@@ -171,7 +171,7 @@ end"""
 
         c_eos_spine = Configlet.objects.create(
             name="EOS-Spine-DC1-Standard",
-            description="Configuration de référence BGP/ECMP pour les spines Arista EOS du datacenter PAR-DC1.",
+            description="Reference BGP/ECMP configuration for Arista EOS spines in the PAR-DC1 datacenter.",
             platform=Configlet.TargetPlatform.EOS,
             content=eos_spine_cfg,
             version=1,
@@ -179,12 +179,12 @@ end"""
             updated_by=operator,
         )
         ConfigletRevision.objects.create(
-            configlet=c_eos_spine, version=1, content=eos_spine_cfg, comment="Baseline initiale", author=operator
+            configlet=c_eos_spine, version=1, content=eos_spine_cfg, comment="Initial baseline", author=operator
         )
 
         c_eos_leaf = Configlet.objects.create(
             name="EOS-Leaf-DC1-VLANs",
-            description="Template VLANs et uplink L3 pour les switches Arista EOS Leaf.",
+            description="VLANs and L3 uplink template for Arista EOS Leaf switches.",
             platform=Configlet.TargetPlatform.EOS,
             content=eos_leaf_cfg,
             version=1,
@@ -192,12 +192,12 @@ end"""
             updated_by=operator,
         )
         ConfigletRevision.objects.create(
-            configlet=c_eos_leaf, version=1, content=eos_leaf_cfg, comment="Baseline initiale", author=operator
+            configlet=c_eos_leaf, version=1, content=eos_leaf_cfg, comment="Initial baseline", author=operator
         )
 
         c_iosxe_core = Configlet.objects.create(
             name="IOSXE-Core-Campus",
-            description="Baseline sécurité SSH, NTP, Syslog et VLANs pour cœurs Cisco Catalyst 9500 (IOS XE).",
+            description="SSH, NTP, Syslog and VLANs security baseline for Cisco Catalyst 9500 cores (IOS XE).",
             platform=Configlet.TargetPlatform.IOSXE,
             content=iosxe_core_cfg,
             version=1,
@@ -205,12 +205,12 @@ end"""
             updated_by=operator,
         )
         ConfigletRevision.objects.create(
-            configlet=c_iosxe_core, version=1, content=iosxe_core_cfg, comment="Baseline initiale", author=operator
+            configlet=c_iosxe_core, version=1, content=iosxe_core_cfg, comment="Initial baseline", author=operator
         )
 
         c_ios_access = Configlet.objects.create(
             name="IOS-Access-Edge",
-            description="Durcissement standard et VLANs d'accès pour commutateurs Cisco IOS 2960X.",
+            description="Standard hardening and access VLANs for Cisco IOS 2960X switches.",
             platform=Configlet.TargetPlatform.IOS,
             content=ios_access_cfg,
             version=1,
@@ -218,7 +218,7 @@ end"""
             updated_by=operator,
         )
         ConfigletRevision.objects.create(
-            configlet=c_ios_access, version=1, content=ios_access_cfg, comment="Baseline initiale", author=operator
+            configlet=c_ios_access, version=1, content=ios_access_cfg, comment="Initial baseline", author=operator
         )
 
         # 3. Devices (simulated so full workflow works immediately)
@@ -299,7 +299,7 @@ end""",
             platform=PlatformChoices.IOS,
             model="WS-C2960X-48LPS-L",
             os_version="15.2(7)E",
-            site="Marseille Agence",
+            site="Marseille Office",
             connection_mode=Device.ConnectionMode.SIMULATED,
             transport=Device.Transport.SIMULATED,
             running_config="""!
@@ -325,8 +325,8 @@ end""",
         assign_configlet_to_device(d_ios, c_ios_access, user=operator)
 
         cc = create_change_control(
-            title="Déploiement baseline Q4 — PAR-DC1 & Lyon",
-            description="Application des VLANs de production sur PAR-DC1-LEAF01 (EOS) et durcissement SSH/Syslog sur LYO-CORE-C9500-01 (IOS XE).",
+            title="Q4 baseline deployment — PAR-DC1 & Lyon",
+            description="Apply production VLANs on PAR-DC1-LEAF01 (EOS) and SSH/Syslog hardening on LYO-CORE-C9500-01 (IOS XE).",
             task_ids=[t_leaf.id, t_iosxe.id],
             user=operator,
         )
@@ -334,8 +334,8 @@ end""",
 
         self.stdout.write(
             self.style.SUCCESS(
-                f"Seed terminé : 3 utilisateurs (admin/operateur/approbateur), "
-                f"{Configlet.objects.count()} configlets, {Device.objects.count()} équipements, "
-                f"{Task.objects.count()} tâches, {ChangeControl.objects.count()} Change Control."
+                f"Seed complete: 3 users (admin/operator/approver), "
+                f"{Configlet.objects.count()} configlets, {Device.objects.count()} devices, "
+                f"{Task.objects.count()} tasks, {ChangeControl.objects.count()} Change Control."
             )
         )

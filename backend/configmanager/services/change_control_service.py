@@ -37,7 +37,7 @@ def create_change_control(title: str, description: str, task_ids: list[int], use
         status=ChangeControl.Status.DRAFT,
         created_by=user,
     )
-    _log_event(cc, "created", f"Change Control créé par {user.username}.", actor=user)
+    _log_event(cc, "created", f"Change Control created by {user.username}.", actor=user)
     if task_ids:
         add_tasks_to_change_control(cc, task_ids, user)
     return cc
@@ -46,17 +46,17 @@ def create_change_control(title: str, description: str, task_ids: list[int], use
 @transaction.atomic
 def add_tasks_to_change_control(cc: ChangeControl, task_ids: list[int], user) -> list[Task]:
     if cc.status != ChangeControl.Status.DRAFT:
-        raise ChangeControlError("Impossible d'ajouter des tâches : le Change Control n'est plus en brouillon.")
+        raise ChangeControlError("Cannot add tasks: the Change Control is no longer in draft.")
 
     tasks = list(Task.objects.select_related("device").filter(id__in=task_ids))
     if len(tasks) != len(set(task_ids)):
-        raise ChangeControlError("Une ou plusieurs tâches demandées sont introuvables.")
+        raise ChangeControlError("One or more requested tasks were not found.")
 
     attached: list[Task] = []
     for task in tasks:
         if task.status != Task.Status.PENDING or task.change_control_id is not None:
             raise ChangeControlError(
-                f"La tâche #{task.id} ({task.device.hostname}) n'est pas disponible (statut : {task.get_status_display()})."
+                f"Task #{task.id} ({task.device.hostname}) is not available (status: {task.get_status_display()})."
             )
         task.change_control = cc
         task.status = Task.Status.IN_CHANGE_CONTROL
@@ -66,7 +66,7 @@ def add_tasks_to_change_control(cc: ChangeControl, task_ids: list[int], user) ->
     _log_event(
         cc,
         "tasks_added",
-        f"{len(attached)} tâche(s) ajoutée(s) : {', '.join(f'#{t.id} ({t.device.hostname})' for t in attached)}.",
+        f"{len(attached)} task(s) added: {', '.join(f'#{t.id} ({t.device.hostname})' for t in attached)}.",
         actor=user,
     )
     return attached
@@ -75,29 +75,29 @@ def add_tasks_to_change_control(cc: ChangeControl, task_ids: list[int], user) ->
 @transaction.atomic
 def remove_task_from_change_control(cc: ChangeControl, task: Task, user) -> None:
     if cc.status != ChangeControl.Status.DRAFT:
-        raise ChangeControlError("Impossible de retirer une tâche : le Change Control n'est plus en brouillon.")
+        raise ChangeControlError("Cannot remove a task: the Change Control is no longer in draft.")
     if task.change_control_id != cc.id:
-        raise ChangeControlError("Cette tâche n'appartient pas à ce Change Control.")
+        raise ChangeControlError("This task does not belong to this Change Control.")
 
     task.change_control = None
     task.status = Task.Status.PENDING
     task.save(update_fields=["change_control", "status", "updated_at"])
-    _log_event(cc, "task_removed", f"Tâche #{task.id} ({task.device.hostname}) retirée.", actor=user)
+    _log_event(cc, "task_removed", f"Task #{task.id} ({task.device.hostname}) removed.", actor=user)
 
 
 @transaction.atomic
 def submit_change_control(cc: ChangeControl, user) -> ChangeControl:
     if cc.status != ChangeControl.Status.DRAFT:
-        raise ChangeControlError("Seul un Change Control en brouillon peut être soumis pour approbation.")
+        raise ChangeControlError("Only a draft Change Control can be submitted for approval.")
     if not cc.tasks.exists():
-        raise ChangeControlError("Ajoutez au moins une tâche avant de soumettre le Change Control.")
+        raise ChangeControlError("Add at least one task before submitting the Change Control.")
 
     cc.status = ChangeControl.Status.PENDING_APPROVAL
     cc.submitted_by = user
     cc.submitted_at = timezone.now()
     cc.save(update_fields=["status", "submitted_by", "submitted_at", "updated_at"])
     _log_event(
-        cc, "submitted", f"Change Control soumis pour revue des diffs et approbation par {user.username}.", actor=user
+        cc, "submitted", f"Change Control submitted for diff review and approval by {user.username}.", actor=user
     )
     return cc
 
@@ -105,36 +105,36 @@ def submit_change_control(cc: ChangeControl, user) -> ChangeControl:
 @transaction.atomic
 def approve_change_control(cc: ChangeControl, user, comment: str = "") -> ChangeControl:
     if cc.status != ChangeControl.Status.PENDING_APPROVAL:
-        raise ChangeControlError("Seul un Change Control en attente d'approbation peut être approuvé.")
+        raise ChangeControlError("Only a Change Control pending approval can be approved.")
 
     if user.role not in (User.Role.APPROVER, User.Role.ADMIN) and not user.is_superuser:
-        raise ChangeControlError("Droits insuffisants : seul un Approbateur ou Administrateur peut approuver.")
+        raise ChangeControlError("Insufficient rights: only an Approver or Administrator can approve.")
 
     is_own_cc = cc.created_by_id == user.id or cc.submitted_by_id == user.id
     if is_own_cc and not ((user.role == User.Role.ADMIN or user.is_superuser) and settings.ALLOW_ADMIN_SELF_APPROVAL):
         raise ChangeControlError(
-            "Séparation des tâches : vous ne pouvez pas approuver un Change Control que vous avez créé ou soumis."
+            "Separation of duties: you cannot approve a Change Control that you created or submitted yourself."
         )
 
     cc.status = ChangeControl.Status.APPROVED
     cc.reviewed_by = user
     cc.reviewed_at = timezone.now()
-    cc.review_comment = comment or "Diffs revus et approuvés."
+    cc.review_comment = comment or "Diffs reviewed and approved."
     cc.save(update_fields=["status", "reviewed_by", "reviewed_at", "review_comment", "updated_at"])
 
     cc.tasks.update(status=Task.Status.APPROVED)
-    _log_event(cc, "approved", f"Approuvé par {user.username}. Commentaire : {cc.review_comment}", actor=user)
+    _log_event(cc, "approved", f"Approved by {user.username}. Comment: {cc.review_comment}", actor=user)
     return cc
 
 
 @transaction.atomic
 def reject_change_control(cc: ChangeControl, user, comment: str = "") -> ChangeControl:
     if cc.status != ChangeControl.Status.PENDING_APPROVAL:
-        raise ChangeControlError("Seul un Change Control en attente d'approbation peut être rejeté.")
+        raise ChangeControlError("Only a Change Control pending approval can be rejected.")
     if user.role not in (User.Role.APPROVER, User.Role.ADMIN) and not user.is_superuser:
-        raise ChangeControlError("Droits insuffisants : seul un Approbateur ou Administrateur peut rejeter.")
+        raise ChangeControlError("Insufficient rights: only an Approver or Administrator can reject.")
     if not (comment or "").strip():
-        raise ChangeControlError("Un commentaire justificatif est requis pour rejeter un Change Control.")
+        raise ChangeControlError("A justification comment is required to reject a Change Control.")
 
     cc.status = ChangeControl.Status.REJECTED
     cc.reviewed_by = user
@@ -148,7 +148,7 @@ def reject_change_control(cc: ChangeControl, user, comment: str = "") -> ChangeC
     _log_event(
         cc,
         "rejected",
-        f"Rejeté par {user.username} : {cc.review_comment} ({len(released_ids)} tâche(s) remise(s) en attente).",
+        f"Rejected by {user.username} : {cc.review_comment} ({len(released_ids)} task(s) returned to pending).",
         actor=user,
     )
     return cc
@@ -161,13 +161,13 @@ def cancel_change_control(cc: ChangeControl, user) -> ChangeControl:
         ChangeControl.Status.PENDING_APPROVAL,
         ChangeControl.Status.APPROVED,
     ):
-        raise ChangeControlError("Ce Change Control ne peut plus être annulé.")
+        raise ChangeControlError("This Change Control can no longer be cancelled.")
 
     released_ids = list(cc.tasks.values_list("id", flat=True))
     cc.tasks.update(status=Task.Status.PENDING, change_control=None)
     cc.status = ChangeControl.Status.CANCELLED
     cc.save(update_fields=["status", "updated_at"])
-    _log_event(cc, "cancelled", f"Annulé par {user.username} ({len(released_ids)} tâche(s) libérée(s)).", actor=user)
+    _log_event(cc, "cancelled", f"Cancelled by {user.username} ({len(released_ids)} task(s) released).", actor=user)
     return cc
 
 
@@ -177,23 +177,23 @@ def queue_change_control_execution(cc: ChangeControl, user) -> ChangeControl:
     execution on Celery.
     """
     if cc.status != ChangeControl.Status.APPROVED:
-        raise ChangeControlError("Exécution refusée : un Change Control doit être approuvé avant d'être exécuté.")
+        raise ChangeControlError("Execution refused: a Change Control must be approved before it can be executed.")
     if user.role not in (User.Role.APPROVER, User.Role.ADMIN) and not user.is_superuser:
-        raise ChangeControlError("Droits insuffisants : seul un Approbateur ou Administrateur peut exécuter.")
+        raise ChangeControlError("Insufficient rights: only an Approver or Administrator can execute.")
 
     cc.status = ChangeControl.Status.EXECUTING
     cc.executed_by = user
     cc.executed_at = timezone.now()
     cc.save(update_fields=["status", "executed_by", "executed_at", "updated_at"])
-    _log_event(cc, "execution_queued", f"Exécution mise en file Celery par {user.username}.", actor=user)
-    broadcast_cc_status(cc, message=f"Exécution mise en file Celery par {user.username}.")
+    _log_event(cc, "execution_queued", f"Execution queued on Celery by {user.username}.", actor=user)
+    broadcast_cc_status(cc, message=f"Execution queued on Celery by {user.username}.")
 
     from configmanager.tasks import execute_change_control_task
 
     async_result = execute_change_control_task.delay(cc.id, user.id)
     cc.celery_task_id = async_result.id or ""
     cc.save(update_fields=["celery_task_id", "updated_at"])
-    broadcast_cc_status(cc, message=f"Job Celery #{cc.celery_task_id} démarré.")
+    broadcast_cc_status(cc, message=f"Job Celery #{cc.celery_task_id} started.")
     return cc
 
 
@@ -205,20 +205,20 @@ def execute_change_control(cc: ChangeControl, user, already_started: bool = Fals
     """
     if not already_started:
         if cc.status != ChangeControl.Status.APPROVED:
-            raise ChangeControlError("Exécution refusée : un Change Control doit être approuvé avant d'être exécuté.")
+            raise ChangeControlError("Execution refused: a Change Control must be approved before it can be executed.")
         if user is None or (user.role not in (User.Role.APPROVER, User.Role.ADMIN) and not user.is_superuser):
-            raise ChangeControlError("Droits insuffisants : seul un Approbateur ou Administrateur peut exécuter.")
+            raise ChangeControlError("Insufficient rights: only an Approver or Administrator can execute.")
 
         cc.status = ChangeControl.Status.EXECUTING
         cc.executed_by = user
         cc.executed_at = timezone.now()
         cc.save(update_fields=["status", "executed_by", "executed_at", "updated_at"])
     elif cc.status != ChangeControl.Status.EXECUTING:
-        raise ChangeControlError("Exécution refusée : le Change Control n'est pas dans l'état 'En cours d'exécution'.")
+        raise ChangeControlError("Execution refused: the Change Control is not in 'Executing' state.")
 
     username = user.username if user is not None else "celery"
-    _log_event(cc, "execution_started", f"Exécution démarrée par {username} (worker Celery).", actor=user)
-    broadcast_cc_status(cc, message=f"Exécution démarrée par {username}.")
+    _log_event(cc, "execution_started", f"Execution started by {username} (Celery worker).", actor=user)
+    broadcast_cc_status(cc, message=f"Execution started by {username}.")
 
     tasks = list(cc.tasks.select_related("device", "configlet").order_by("id"))
     any_failed = False
@@ -249,7 +249,7 @@ def execute_change_control(cc: ChangeControl, user, already_started: bool = Fals
             _log_event(
                 cc,
                 "task_failed",
-                f"Tâche #{task.id} ({device.hostname}) échouée (pré-check) : {task.error_message}",
+                f"Task #{task.id} ({device.hostname}) failed (pre-check): {task.error_message}",
                 actor=user,
             )
             continue
@@ -290,7 +290,7 @@ def execute_change_control(cc: ChangeControl, user, already_started: bool = Fals
             _log_event(
                 cc,
                 "task_completed",
-                f"Tâche #{task.id} ({device.hostname}) appliquée avec succès.",
+                f"Task #{task.id} ({device.hostname}) applied successfully.",
                 actor=user,
             )
         else:
@@ -314,7 +314,7 @@ def execute_change_control(cc: ChangeControl, user, already_started: bool = Fals
             _log_event(
                 cc,
                 "task_failed",
-                f"Tâche #{task.id} ({device.hostname}) échouée : {task.error_message}",
+                f"Task #{task.id} ({device.hostname}) failed: {task.error_message}",
                 actor=user,
             )
 
@@ -323,8 +323,8 @@ def execute_change_control(cc: ChangeControl, user, already_started: bool = Fals
     _log_event(
         cc,
         "execution_finished",
-        f"Exécution terminée : {cc.get_status_display()}.",
+        f"Execution finished: {cc.get_status_display()}.",
         actor=user,
     )
-    broadcast_cc_status(cc, event_type="cc_finished", message=f"Exécution terminée : {cc.get_status_display()}.")
+    broadcast_cc_status(cc, event_type="cc_finished", message=f"Execution finished: {cc.get_status_display()}.")
     return cc

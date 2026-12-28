@@ -1,5 +1,5 @@
-# Persistance PostgreSQL sur NFS.
-# Adaptez server, path, la capacite et le storageClassName a votre cluster.
+# PostgreSQL persistence on NFS.
+# Adapt server, path, capacity and storageClassName to your cluster.
 apiVersion: v1
 kind: PersistentVolume
 metadata:

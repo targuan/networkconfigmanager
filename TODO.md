@@ -1,53 +1,55 @@
-# TODO — Améliorations possibles
+# TODO — Possible improvements
 
-Idées d'amélioration pour NetCM, organisées par catégorie. Les items déjà réalisés sont listés en fin de fichier pour référence.
+Improvement ideas for NetCM, organized by category. Already completed items are listed at the end of the file for reference.
 
 ## Frontend / UX
 
-- [ ] **Tests E2E** : ajouter des tests end-to-end (Playwright ou Cypress) sur les parcours critiques (login, déploiement de configlet, approbation change control)
-- [ ] **Internationalisation (i18n)** : supporter le français et l'anglais
-- [ ] **Accessibilité WCAG** : audit et correction des écarts restants (navigation clavier, lecteurs d'écran, contrastes)
-- [ ] **Dashboard personnalisable** : widgets configurables par utilisateur
-- [ ] **Thème Clarity personnalisé** : adapter les couleurs et la typographie à la charte NetCM
-- [ ] **Mode sombre** : proposition de thème sombre
+- [ ] **E2E tests**: add end-to-end tests (Playwright or Cypress) on critical flows (login, configlet deployment, change control approval)
+- [x] **Internationalization (i18n)**: French and English support with ngx-translate and a header language switcher
+- [ ] **WCAG accessibility**: audit and fix remaining gaps (keyboard navigation, screen readers, contrasts)
+- [ ] **Customizable dashboard**: configurable widgets per user
+- [ ] **Custom Clarity theme**: adapt colors and typography to the NetCM charter
+- [ ] **Dark mode**: propose a dark theme
 
 ## Backend / API
 
-- [ ] **Tests backend étendus** : porter la couverture de tests sur les endpoints devices, configlets et change-controls
-- [ ] **Documentation API interactive** : exposer une UI OpenAPI/Swagger pour l'API REST
-- [ ] **Rate limiting** : protéger les endpoints avec throttling (ex. Django Ratelimit)
-- [ ] **Audit logs** : tracer les actions des utilisateurs (qui a déployé quelle config, quand)
-- [ ] **Cache Redis** : mettre en cache les listings volumineux (devices, configlets)
-- [ ] **Webhooks** : notifier des systèmes externes lors d'événements (drift détecté, tâche terminée)
-- [ ] **Import/export en masse** : importer/exporter des configlets ou devices via CSV/JSON
+- [ ] **Extended backend tests**: increase test coverage on devices, configlets and change-controls endpoints
+- [ ] **Interactive API documentation**: expose an OpenAPI/Swagger UI for the REST API
+- [ ] **Rate limiting**: protect endpoints with throttling (e.g. Django Ratelimit)
+- [ ] **Audit logs**: track user actions (who deployed which config, when)
+- [ ] **Redis cache**: cache large listings (devices, configlets)
+- [ ] **Webhooks**: notify external systems on events (drift detected, task completed)
+- [ ] **Bulk import/export**: import/export configlets or devices via CSV/JSON
 
 ## Configlets / devices
 
-- [ ] **Versioning des configlets** : historiser les révisions d'un configlet avec rollback
-- [ ] **Diff avancé** : comparateur de configurations plus riche (ignorer certains blocs, alignement)
-- [ ] **Validation avant déploiement** : vérifier la syntaxe de la config avant push sur le device
-- [ ] **Backup/restore device** : sauvegarder et restaurer la config d'un equipment depuis l'UI
+- [ ] **Configlet versioning**: already done — revision history with per-version content; a one-click rollback could be added
+- [ ] **Advanced diff**: richer configuration comparator (ignore certain blocks, alignment)
+- [ ] **Validation before deployment**: check config syntax before pushing to the device
+- [ ] **Device backup/restore**: back up and restore a device config from the UI
 
 ## DevOps / Production
 
-- [ ] **Alerting Prometheus** : définir des rules Alertmanager (drift détecté, tasks en échec, pod down)
-- [ ] **Sauvegardes PostgreSQL automatiques** : job planifié avec rétention
-- [ ] **HA Kubernetes** : passer les deployments en multi-replicas avec HPA
-- [ ] **Tests E2E des images Docker** : scanner les images (Trivy) dans la CI
-- [ ] **Preview environments** : déployer une preview éphémère par PR
+- [ ] **Prometheus alerting**: define Alertmanager rules (drift detected, failing tasks, pod down)
+- [ ] **Automatic PostgreSQL backups**: scheduled job with retention
+- [ ] **Kubernetes HA**: scale deployments to multi-replicas with HPA
+- [ ] **Docker image E2E tests**: scan images (Trivy) in CI
+- [ ] **Preview environments**: deploy an ephemeral preview per PR
 
-## Déjà réalisé
+## Already done
 
-- Templates et styles Angular externalisés dans des fichiers dédiés
-- CI lint/tests, pagination DRF, tests Vitest
+- Angular templates and styles extracted into dedicated files
+- CI lint/tests, DRF pagination, Vitest tests
 - Rename NetCVP → NetCM
-- Observability (Prometheus/Grafana, logs JSON, métriques custom) et Job de migration K8s
-- dette ESLint résolue, accessibilité de base
-- Listes et détails séparés, filtres/pagination persistés en URL
-- Breadcrumbs sur les pages détail
-- Page détail de tâche
-- Assignment en masse de configlets depuis le datagrid devices
-- Recherche globale dans le header + vue cartes pour l'inventaire
-- Détection proactive de drift et archive de l'historique running-config
-- Migration du state management vers Angular signals
-- Lazy loading des routes (bundle initial réduit de ~1 Mo à ~76 kB)
+- Observability (Prometheus/Grafana, JSON logs, custom metrics) and K8s migration Job
+- ESLint debt resolved, basic accessibility
+- Lists and details separated, filters/pagination persisted in URL
+- Breadcrumbs on detail pages
+- Task detail page
+- Bulk configlet assignment from the devices datagrid
+- Global search in the header + card view for inventory
+- Proactive drift detection and running-config history archive
+- State management migration to Angular signals
+- Lazy loading of routes (initial bundle reduced from ~1 MB to ~76 kB)
+- Frontend i18n (FR/EN) with ngx-translate and language switcher
+- Source code, comments and documentation switched to English
