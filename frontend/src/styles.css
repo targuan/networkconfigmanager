@@ -26,6 +26,10 @@ body {
   background: var(--ncm-header-bg);
 }
 
+.main-container .header .header-actions {
+  flex: 0 0 auto;
+}
+
 .content-area {
   background: var(--ncm-bg-subtle);
   padding: 1.25rem 1.5rem !important;
