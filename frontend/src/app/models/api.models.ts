@@ -273,3 +273,25 @@ export interface DriverTestResult {
   log: string;
   error?: string;
 }
+
+export type SearchType = "devices" | "configlets" | "tasks" | "changeControls";
+
+export interface SearchResultItem {
+  id: number;
+  label: string;
+  detail: string;
+}
+
+export interface SearchGroup {
+  type: SearchType;
+  total: number;
+  results: SearchResultItem[];
+}
+
+export interface SearchResponse {
+  query: string;
+  page: number;
+  page_size: number;
+  total: number;
+  groups: SearchGroup[];
+}

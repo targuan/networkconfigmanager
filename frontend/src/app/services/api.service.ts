@@ -14,6 +14,8 @@ import {
   PaginatedResponse,
   PromoteRevisionResponse,
   Role,
+  SearchResponse,
+  SearchType,
   TaskDetail,
   TaskSummary,
   User,
@@ -35,6 +37,22 @@ export class ApiService {
       });
     }
     return params;
+  }
+
+  search(
+    q: string,
+    types?: SearchType[],
+    page?: number,
+    pageSize?: number,
+  ): Observable<SearchResponse> {
+    return this.http.get<SearchResponse>("/api/search/", {
+      params: this.listParams({
+        q,
+        types: types?.join(","),
+        page,
+        page_size: pageSize,
+      }),
+    });
   }
 
   getDashboardStats(): Observable<DashboardStats> {

@@ -93,5 +93,11 @@ export const routes: Routes = [
       import("./pages/users/users.component").then((m) => m.UsersComponent),
     canActivate: [authGuard, adminGuard],
   },
+  {
+    path: "search",
+    loadComponent: () =>
+      import("./pages/search/search.component").then((m) => m.SearchComponent),
+    canActivate: [authGuard],
+  },
   { path: "**", redirectTo: "dashboard" },
 ];

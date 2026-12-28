@@ -212,3 +212,6 @@ LOGGING = {
         "celery": {"handlers": ["console"], "level": "INFO", "propagate": False},
     },
 }
+
+# Elasticsearch search backend (empty = SQL fallback)
+ELASTICSEARCH_URL = os.environ.get("ELASTICSEARCH_URL", "")

@@ -23,6 +23,21 @@ services:
       timeout: 3s
       retries: 10
 
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.15.3
+    restart: unless-stopped
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      ES_JAVA_OPTS: "-Xms512m -Xmx512m"
+    volumes:
+      - es_data:/var/lib/elasticsearch
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:9200/_cluster/health >/dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
   backend:
     build: ./backend
     restart: unless-stopped
@@ -31,9 +46,12 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      elasticsearch:
+        condition: service_healthy
     environment:
       DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-change-me-in-production}
       DJANGO_DEBUG: ${DJANGO_DEBUG:-false}
+      ELASTICSEARCH_URL: ${ELASTICSEARCH_URL:-http://elasticsearch:9200}
       DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1,backend,0.0.0.0}
       POSTGRES_DB: ${POSTGRES_DB:-networkconfigmanager}
       POSTGRES_USER: ${POSTGRES_USER:-ncm}
@@ -71,6 +89,7 @@ services:
       CELERY_BROKER_URL: ${CELERY_BROKER_URL:-redis://redis:6379/0}
       CELERY_RESULT_BACKEND: ${CELERY_RESULT_BACKEND:-redis://redis:6379/0}
       CHANNELS_REDIS_URL: ${CHANNELS_REDIS_URL:-redis://redis:6379/0}
+      ELASTICSEARCH_URL: ${ELASTICSEARCH_URL:-http://elasticsearch:9200}
       ALLOW_ADMIN_SELF_APPROVAL: ${ALLOW_ADMIN_SELF_APPROVAL:-true}
 
   celery_beat:
@@ -95,6 +114,7 @@ services:
       CELERY_BROKER_URL: ${CELERY_BROKER_URL:-redis://redis:6379/0}
       CELERY_RESULT_BACKEND: ${CELERY_RESULT_BACKEND:-redis://redis:6379/0}
       CHANNELS_REDIS_URL: ${CHANNELS_REDIS_URL:-redis://redis:6379/0}
+      ELASTICSEARCH_URL: ${ELASTICSEARCH_URL:-http://elasticsearch:9200}
       DRIFT_DETECTION_INTERVAL_SECONDS: ${DRIFT_DETECTION_INTERVAL_SECONDS:-900}
 
   frontend:
@@ -108,4 +128,5 @@ services:
       - "8080:80"
 
 volumes:
+  es_data:
   postgres_data:

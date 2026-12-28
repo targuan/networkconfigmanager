@@ -20,59 +20,33 @@
           {{ "search.noResults" | translate }}
         </div>
       } @else {
-        @if (results.devices.length > 0) {
-          <div class="search-group-label">{{ "nav.devices" | translate }}</div>
-          @for (d of results.devices; track d.id) {
-            <button
-              type="button"
-              class="search-item"
-              (click)="go(['/devices', d.id])"
-            >
-              <strong>{{ d.hostname }}</strong>
-            </button>
-          }
-        }
-        @if (results.configlets.length > 0) {
-          <div class="search-group-label">
-            {{ "nav.configlets" | translate }}
-          </div>
-          @for (c of results.configlets; track c.id) {
-            <button
-              type="button"
-              class="search-item"
-              (click)="go(['/configlets', c.id])"
-            >
-              <strong>{{ c.name }}</strong>
-            </button>
-          }
-        }
-        @if (results.tasks.length > 0) {
-          <div class="search-group-label">{{ "nav.tasks" | translate }}</div>
-          @for (t of results.tasks; track t.id) {
-            <button
-              type="button"
-              class="search-item"
-              (click)="go(['/tasks', t.id])"
-            >
-              <strong>#{{ t.id }}</strong> {{ t.device_hostname }}
-            </button>
-          }
-        }
-        @if (results.changeControls.length > 0) {
-          <div class="search-group-label">
-            {{ "nav.changeControls" | translate }}
-          </div>
-          @for (cc of results.changeControls; track cc.id) {
-            <button
-              type="button"
-              class="search-item"
-              (click)="go(['/change-controls', cc.id])"
-            >
-              <strong>CC-{{ cc.id }}</strong> {{ cc.title }}
-            </button>
+        @for (group of results?.groups ?? []; track group.type) {
+          @if (group.results.length > 0) {
+            <div class="search-group-label">
+              {{ groupLabel(group.type) | translate }}
+            </div>
+            @for (item of group.results; track item.id) {
+              <button
+                type="button"
+                class="search-item"
+                (click)="go(resultLink(group.type, item.id))"
+              >
+                <strong>{{ item.label }}</strong>
+                @if (item.detail) {
+                  <span class="muted small">{{ item.detail }}</span>
+                }
+              </button>
+            }
           }
         }
       }
+      <button
+        type="button"
+        class="search-item search-view-all"
+        (click)="viewAllResults()"
+      >
+        {{ "search.viewAll" | translate: { q: term } }}
+      </button>
     </div>
   }
 </div>

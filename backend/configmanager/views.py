@@ -664,3 +664,21 @@ class ChangeControlViewSet(viewsets.ModelViewSet):
         except ChangeControlError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
         return Response(ChangeControlDetailSerializer(cc, context={"request": request}).data)
+
+
+@api_view(["GET"])
+def search_view(request):
+    """Global search across indexed objects (Elasticsearch with SQL fallback)."""
+    from .services.search_service import SEARCH_TYPES, search
+
+    query = request.query_params.get("q", "").strip()
+    if len(query) < 2:
+        return Response({"detail": "Query must be at least 2 characters."}, status=status.HTTP_400_BAD_REQUEST)
+    requested = [t for t in request.query_params.get("types", "").split(",") if t]
+    types = [t for t in requested if t in SEARCH_TYPES] or list(SEARCH_TYPES)
+    try:
+        page = max(1, int(request.query_params.get("page", 1)))
+        page_size = min(50, max(1, int(request.query_params.get("page_size", 20))))
+    except ValueError:
+        return Response({"detail": "Invalid pagination parameters."}, status=status.HTTP_400_BAD_REQUEST)
+    return Response(search(query, types, page=page, page_size=page_size))

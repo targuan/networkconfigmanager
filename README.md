@@ -11,6 +11,7 @@ Replica inspired by **Arista CloudVision** to manage the configuration of **Aris
   - Monospace CLI editor, platform targeting (`EOS`, `IOS`, `IOS XE`, `Multi-platform`).
   - **Versioning & complete revision history**: create a new revision to prepare changes without pushing them.
   - One revision is promoted as **intended configuration**; diffs can be compared against the device `running-config` or another revision.
+- **Global search**: header search with quick preview and a dedicated **`/search` results page** (grouped by type, filters, pagination), backed by **Elasticsearch** with automatic SQL fallback when it is not configured or unreachable.
 - **Automatic Task & Diff generation**:
   - Assigning a configlet to a device is linkage only. **Promoting a revision to intended** creates the **Task** (push) on the associated device, replacing obsolete `pending` tasks. Each task references the exact promoted revision.
   - **Side-by-side and unified Diff viewer** (`+addition` / `-deletion`).
@@ -40,6 +41,7 @@ docker compose up --build
 ```
 
 - Web UI (Angular + Clarity): http://localhost:8080
+- Elasticsearch (search backend): http://localhost:9200 (internal to the Compose network)
 - Django REST API: http://localhost:8000/api/
 - Django Admin: http://localhost:8000/admin/
 
@@ -62,6 +64,10 @@ cd backend
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
+
+# Optional: enable Elasticsearch search (otherwise SQL fallback is used)
+# export ELASTICSEARCH_URL=http://localhost:9200
+# python manage.py rebuild_search_index
 
 # Quick SQLite mode (without local PostgreSQL):
 export DJANGO_USE_SQLITE=1
@@ -109,6 +115,7 @@ To test error handling when executing a Change Control in simulated mode, add th
 
 - `POST /api/auth/token/` — JWT authentication
 - `GET /api/dashboard/stats/` — Dashboard metrics
+- `GET /api/search/?q=...&types=...&page=...` — Global search (Elasticsearch, SQL fallback)
 - `GET/POST /api/devices/` — Device inventory
 - `POST /api/devices/{id}/assign-configlet/` — Links (or unlinks) a configlet to a device, without creating a task (rejected with `400` if the configlet is already linked to another device)
 - `POST /api/devices/{id}/test-connection/` — Tests connectivity via the driver
