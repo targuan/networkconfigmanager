@@ -13,6 +13,7 @@ from .models import (
     Configlet,
     ConfigletRevision,
     Device,
+    RunningConfigSnapshot,
     Task,
     User,
 )
@@ -321,6 +322,67 @@ class DeviceViewSet(viewsets.ModelViewSet):
                 "diff_unified": diff_unified,
                 "diff_stats": diff_stats,
                 "diff_rows": compute_side_by_side(device.running_config, device.intended_config),
+            }
+        )
+
+    @action(detail=True, methods=["get"], url_path="config-history")
+    def config_history(self, request, pk=None):
+        device = self.get_object()
+        snapshot_id = request.query_params.get("snapshot_id")
+        if snapshot_id:
+            try:
+                snap = device.config_snapshots.get(pk=snapshot_id)
+            except RunningConfigSnapshot.DoesNotExist:
+                return Response(
+                    {"detail": "Snapshot introuvable."},
+                    status=status.HTTP_404_NOT_FOUND,
+                )
+            other_content = device.running_config
+            other_label = f"{device.hostname}:running-config"
+            compare_with = request.query_params.get("compare_with")
+            if compare_with:
+                try:
+                    other = device.config_snapshots.get(pk=compare_with)
+                except RunningConfigSnapshot.DoesNotExist:
+                    return Response(
+                        {"detail": "Snapshot de comparaison introuvable."},
+                        status=status.HTTP_404_NOT_FOUND,
+                    )
+                other_content = other.content
+                other_label = f"snapshot-{other.id}"
+            diff_unified, diff_stats = compute_diff(
+                other_content,
+                snap.content,
+                from_label=other_label,
+                to_label=f"snapshot-{snap.id}",
+            )
+            return Response(
+                {
+                    "snapshot": {
+                        "id": snap.id,
+                        "captured_at": snap.captured_at,
+                        "source": snap.source,
+                        "source_display": snap.get_source_display(),
+                        "content": snap.content,
+                    },
+                    "compare_label": other_label,
+                    "diff_unified": diff_unified,
+                    "diff_stats": diff_stats,
+                    "diff_rows": compute_side_by_side(other_content, snap.content),
+                }
+            )
+        snapshots = device.config_snapshots.all()[:50]
+        return Response(
+            {
+                "snapshots": [
+                    {
+                        "id": s.id,
+                        "captured_at": s.captured_at,
+                        "source": s.source,
+                        "source_display": s.get_source_display(),
+                    }
+                    for s in snapshots
+                ]
             }
         )
 

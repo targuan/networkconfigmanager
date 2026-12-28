@@ -13,6 +13,7 @@ from .models import (
     ConfigletRevision,
     Device,
     PlatformChoices,
+    RunningConfigSnapshot,
     Task,
     User,
 )
@@ -86,6 +87,63 @@ class NetworkConfigManagerWorkflowTests(TestCase):
         self.assertEqual(res.status_code, status.HTTP_200_OK)
         hostnames = [d["hostname"] for d in res.data["results"]]
         self.assertEqual(hostnames, [self.ios_device.hostname])
+
+    def test_config_history_list_and_compare(self):
+        self._auth(self.operator)
+        snap = RunningConfigSnapshot.objects.create(
+            device=self.eos_device,
+            content="hostname LEAF-01\nvlan 10\n",
+            source=RunningConfigSnapshot.Source.SYNC,
+        )
+        res = self.client.get(f"/api/devices/{self.eos_device.id}/config-history/")
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(res.data["snapshots"]), 1)
+        self.assertEqual(res.data["snapshots"][0]["id"], snap.id)
+
+        res = self.client.get(f"/api/devices/{self.eos_device.id}/config-history/?snapshot_id={snap.id}")
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertEqual(res.data["snapshot"]["id"], snap.id)
+        self.assertIn("diff_unified", res.data)
+        self.assertIn("diff_rows", res.data)
+
+        res = self.client.get(f"/api/devices/{self.eos_device.id}/config-history/?snapshot_id=99999")
+        self.assertEqual(res.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_detect_drift_task_alerts_on_new_drift(self):
+        from .tasks import detect_drift_task
+
+        configlet = Configlet.objects.create(
+            name="EOS-Real",
+            platform=Configlet.TargetPlatform.EOS,
+            content="hostname REAL-01\nvlan 99\n",
+            version=1,
+        )
+        device = Device.objects.create(
+            hostname="REAL-01",
+            management_ip="10.0.0.99",
+            platform=PlatformChoices.EOS,
+            connection_mode=Device.ConnectionMode.REAL,
+            transport=Device.Transport.SSH_NETMIKO,
+            configlet=configlet,
+            running_config=configlet.content,
+            intended_config=configlet.content,
+            status=Device.SyncStatus.IN_SYNC,
+        )
+        fake_res = MagicMock(
+            success=True,
+            running_config="hostname REAL-01\nvlan 100\n",
+            message="ok",
+            log="",
+        )
+        with patch("configmanager.tasks.get_driver") as mock_get_driver:
+            mock_get_driver.return_value.get_running_config.return_value = fake_res
+            result = detect_drift_task()
+        self.assertEqual(result["new_drifts"], 1)
+        device.refresh_from_db()
+        self.assertEqual(device.status, Device.SyncStatus.OUT_OF_SYNC)
+        self.assertEqual(device.config_snapshots.count(), 1)
+        snapshot = device.config_snapshots.get()
+        self.assertEqual(snapshot.source, RunningConfigSnapshot.Source.DRIFT_DETECTION)
 
     def test_driver_factory_selection(self):
         self.assertIsInstance(get_driver(self.eos_device), SimulatedDriver)

@@ -43,3 +43,8 @@ for _consumer in ("tasks", "change_control"):
     WS_CONNECTIONS.labels(consumer=_consumer)
     for _event_type in ("task_status", "task_log", "cc_status", "cc_finished"):
         WS_MESSAGES.labels(consumer=_consumer, event_type=_event_type)
+
+DRIFTS_DETECTED = Counter(
+    "ncm_drifts_detected_total",
+    "Total des nouvelles dérives détectées par la synchronisation proactive.",
+)

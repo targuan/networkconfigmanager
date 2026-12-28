@@ -11,5 +11,6 @@ resources:
   - migration-job.yaml
   - backend.yaml
   - celery-worker.yaml
+  - celery-beat.yaml
   - frontend.yaml
   - ingress.yaml

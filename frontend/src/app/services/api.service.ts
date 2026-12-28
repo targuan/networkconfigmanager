@@ -97,6 +97,36 @@ export class ApiService {
     return this.http.get<DeviceDiffResponse>(`/api/devices/${deviceId}/diff/`);
   }
 
+  getDeviceConfigHistory(deviceId: number): Observable<{
+    snapshots: {
+      id: number;
+      captured_at: string;
+      source: string;
+      source_display: string;
+    }[];
+  }> {
+    return this.http.get<{
+      snapshots: {
+        id: number;
+        captured_at: string;
+        source: string;
+        source_display: string;
+      }[];
+    }>(`/api/devices/${deviceId}/config-history/`);
+  }
+
+  getDeviceConfigSnapshot(
+    deviceId: number,
+    snapshotId: number,
+    compareWith?: number,
+  ): Observable<DeviceDiffResponse & { snapshot: { content: string } }> {
+    let params = new HttpParams().set("snapshot_id", snapshotId);
+    if (compareWith) params = params.set("compare_with", compareWith);
+    return this.http.get<
+      DeviceDiffResponse & { snapshot: { content: string } }
+    >(`/api/devices/${deviceId}/config-history/`, { params });
+  }
+
   // Configlets
   getConfiglets(
     platform?: string,

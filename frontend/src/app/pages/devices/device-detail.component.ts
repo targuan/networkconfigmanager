@@ -45,6 +45,17 @@ export class DeviceDetailComponent implements OnInit {
   diffLoading = false;
   diffData: DeviceDiffResponse | null = null;
 
+  historyLoading = false;
+  configHistory: {
+    id: number;
+    captured_at: string;
+    source: string;
+    source_display: string;
+  }[] = [];
+  historyDiff: DeviceDiffResponse | null = null;
+  historyDiffLoading = false;
+  selectedSnapshotId: number | null = null;
+
   testLoading = false;
   testOutput: {
     success: boolean;
@@ -77,8 +88,35 @@ export class DeviceDetailComponent implements OnInit {
   ngOnInit(): void {
     this.deviceId = Number(this.route.snapshot.paramMap.get("id"));
     this.load();
+    this.loadConfigHistory();
     this.api.getConfiglets().subscribe({
       next: (res) => (this.configlets = res.results),
+    });
+  }
+
+  loadConfigHistory(): void {
+    this.historyLoading = true;
+    this.api.getDeviceConfigHistory(this.deviceId).subscribe({
+      next: (res) => {
+        this.configHistory = res.snapshots;
+        this.historyLoading = false;
+      },
+      error: () => (this.historyLoading = false),
+    });
+  }
+
+  compareSnapshot(snapshotId: number): void {
+    this.selectedSnapshotId = snapshotId;
+    this.historyDiffLoading = true;
+    this.api.getDeviceConfigSnapshot(this.deviceId, snapshotId).subscribe({
+      next: (data) => {
+        this.historyDiff = data;
+        this.historyDiffLoading = false;
+      },
+      error: () => {
+        this.historyDiffLoading = false;
+        this.toast.error("Impossible de comparer ce snapshot.");
+      },
     });
   }
 
