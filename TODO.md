@@ -4,7 +4,7 @@ Improvement ideas for NetCM, organized by category. Already completed items are 
 
 ## Frontend / UX
 
-- [ ] **E2E tests**: add end-to-end tests (Playwright or Cypress) on critical flows (login, configlet deployment, change control approval)
+- [x] **E2E tests**: Playwright suite in `frontend/e2e/` covering login, configlet assignment and change control creation/approval/execution (also runs in CI)
 - [x] **Internationalization (i18n)**: French and English support with ngx-translate and a header language switcher
 - [ ] **WCAG accessibility**: audit and fix remaining gaps (keyboard navigation, screen readers, contrasts)
 - [ ] **Customizable dashboard**: configurable widgets per user

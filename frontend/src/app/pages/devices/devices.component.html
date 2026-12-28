@@ -82,7 +82,11 @@
 </div>
 
 @if (view === "table") {
-  <clr-datagrid [clrDgLoading]="loading" [(clrDgSelected)]="selectedDevices">
+  <clr-datagrid
+    [clrDgLoading]="loading"
+    [clrDgSelectionType]="'multi'"
+    [(clrDgSelected)]="selectedDevices"
+  >
     <clr-dg-column>Hostname</clr-dg-column>
     <clr-dg-column>{{ "devices.ipMgmt" | translate }}</clr-dg-column>
     <clr-dg-column>{{ "common.platform" | translate }}</clr-dg-column>

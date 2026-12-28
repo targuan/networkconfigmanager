@@ -19,6 +19,7 @@ npm install
 npm start          # ng serve with /api -> http://localhost:8000 proxy
 npm run build      # production build
 npm test           # Vitest unit tests (.spec.ts files)
+npm run test:e2e   # Playwright E2E tests (frontend/e2e/, auto-starts backend + frontend)
 npm run lint       # ESLint (angular-eslint)
 npm run format:check # Prettier
 ```

@@ -30,7 +30,11 @@
   }
 </div>
 
-<clr-datagrid [clrDgLoading]="loading" [(clrDgSelected)]="selectedTasks">
+<clr-datagrid
+  [clrDgLoading]="loading"
+  [clrDgSelectionType]="'multi'"
+  [(clrDgSelected)]="selectedTasks"
+>
   <clr-dg-column>ID</clr-dg-column>
   <clr-dg-column>{{ "tasks.device" | translate }}</clr-dg-column>
   <clr-dg-column>{{ "tasks.configletAction" | translate }}</clr-dg-column>
