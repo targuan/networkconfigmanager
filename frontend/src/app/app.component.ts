@@ -1,5 +1,5 @@
 import {
-  ChangeDetectionStrategy,
+  ChangeDetectorRef,
   Component,
   CUSTOM_ELEMENTS_SCHEMA,
   OnInit,
@@ -33,7 +33,6 @@ import { ToastService } from "./services/toast.service";
 import { GlobalSearchComponent } from "./components/global-search/global-search.component";
 
 @Component({
-  changeDetection: ChangeDetectionStrategy.Eager,
   selector: "app-root",
   standalone: true,
   imports: [
@@ -50,6 +49,7 @@ import { GlobalSearchComponent } from "./components/global-search/global-search.
   templateUrl: "./app.component.html",
 })
 export class AppComponent implements OnInit {
+  private cdr = inject(ChangeDetectorRef);
   constructor() {
     ClarityIcons.addIcons(
       cloudNetworkIcon,
@@ -72,7 +72,11 @@ export class AppComponent implements OnInit {
 
   ngOnInit(): void {
     if (this.auth.isAuthenticated) {
-      this.auth.refreshMe().subscribe({ error: () => {} });
+      this.auth.refreshMe().subscribe({
+        error: () => {
+          this.cdr.markForCheck();
+        },
+      });
     }
   }
 

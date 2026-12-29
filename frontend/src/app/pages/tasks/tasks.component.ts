@@ -1,5 +1,5 @@
 import {
-  ChangeDetectionStrategy,
+  ChangeDetectorRef,
   Component,
   CUSTOM_ELEMENTS_SCHEMA,
   OnDestroy,
@@ -26,7 +26,6 @@ import { TaskDetail, TaskSummary } from "../../models/api.models";
 import { PaginationComponent } from "../../components/pagination/pagination.component";
 
 @Component({
-  changeDetection: ChangeDetectionStrategy.Eager,
   selector: "app-tasks",
   standalone: true,
   imports: [
@@ -42,6 +41,7 @@ import { PaginationComponent } from "../../components/pagination/pagination.comp
   templateUrl: "./tasks.component.html",
 })
 export class TasksComponent implements OnInit, OnDestroy {
+  private cdr = inject(ChangeDetectorRef);
   constructor() {
     ClarityIcons.addIcons(refreshIcon, shieldCheckIcon);
   }
@@ -97,6 +97,7 @@ export class TasksComponent implements OnInit, OnDestroy {
     this.wsSub = this.ws.connectToTasks().subscribe({
       next: (event) => this.handleWsEvent(event),
       error: () => {
+        this.cdr.markForCheck();
         // Non-fatal: manual refresh remains available.
       },
     });
@@ -110,6 +111,7 @@ export class TasksComponent implements OnInit, OnDestroy {
   }
 
   private handleWsEvent(event: WsEvent): void {
+    this.cdr.markForCheck();
     if (event.type !== "task_status" && event.type !== "task_log") return;
 
     const row = this.tasks.find((t) => t.id === event.task_id);
@@ -153,13 +155,17 @@ export class TasksComponent implements OnInit, OnDestroy {
     if (this.filterStatus) filters["status"] = this.filterStatus;
     this.api.getTasks(filters).subscribe({
       next: (res) => {
+        this.cdr.markForCheck();
         this.tasks = res.results;
         this.totalCount = res.count;
         this.hasNext = Boolean(res.next);
         this.hasPrevious = Boolean(res.previous);
         this.loading = false;
       },
-      error: () => (this.loading = false),
+      error: () => {
+        this.cdr.markForCheck();
+        this.loading = false;
+      },
     });
   }
 
@@ -187,6 +193,7 @@ export class TasksComponent implements OnInit, OnDestroy {
       })
       .subscribe({
         next: (cc) => {
+          this.cdr.markForCheck();
           this.savingCC = false;
           this.ccModalOpen = false;
           this.toast.success(
@@ -195,6 +202,7 @@ export class TasksComponent implements OnInit, OnDestroy {
           this.router.navigate(["/change-controls", cc.id]);
         },
         error: (err) => {
+          this.cdr.markForCheck();
           this.savingCC = false;
           this.toast.error(
             err?.error?.detail || this.translate.instant("tasks.createError"),

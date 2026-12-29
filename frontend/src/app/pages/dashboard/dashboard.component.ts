@@ -1,5 +1,5 @@
 import {
-  ChangeDetectionStrategy,
+  ChangeDetectorRef,
   Component,
   CUSTOM_ELEMENTS_SCHEMA,
   OnInit,
@@ -19,7 +19,6 @@ import { ApiService } from "../../services/api.service";
 import { DashboardStats } from "../../models/api.models";
 
 @Component({
-  changeDetection: ChangeDetectionStrategy.Eager,
   selector: "app-dashboard",
   standalone: true,
   imports: [CommonModule, RouterLink, ClarityModule, ClrIcon, TranslatePipe],
@@ -27,6 +26,7 @@ import { DashboardStats } from "../../models/api.models";
   templateUrl: "./dashboard.component.html",
 })
 export class DashboardComponent implements OnInit {
+  private cdr = inject(ChangeDetectorRef);
   constructor() {
     ClarityIcons.addIcons(refreshIcon, switchIcon);
   }
@@ -44,10 +44,14 @@ export class DashboardComponent implements OnInit {
     this.loading = true;
     this.api.getDashboardStats().subscribe({
       next: (data) => {
+        this.cdr.markForCheck();
         this.stats = data;
         this.loading = false;
       },
-      error: () => (this.loading = false),
+      error: () => {
+        this.cdr.markForCheck();
+        this.loading = false;
+      },
     });
   }
 

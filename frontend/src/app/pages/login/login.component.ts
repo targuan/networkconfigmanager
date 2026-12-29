@@ -1,5 +1,5 @@
 import {
-  ChangeDetectionStrategy,
+  ChangeDetectorRef,
   Component,
   CUSTOM_ELEMENTS_SCHEMA,
   inject,
@@ -13,7 +13,6 @@ import { TranslatePipe, TranslateService } from "@ngx-translate/core";
 import { AuthService } from "../../services/auth.service";
 
 @Component({
-  changeDetection: ChangeDetectionStrategy.Eager,
   selector: "app-login",
   standalone: true,
   imports: [CommonModule, FormsModule, ClarityModule, ClrIcon, TranslatePipe],
@@ -22,6 +21,7 @@ import { AuthService } from "../../services/auth.service";
   styleUrl: "./login.component.scss",
 })
 export class LoginComponent {
+  private cdr = inject(ChangeDetectorRef);
   constructor() {
     ClarityIcons.addIcons(cloudNetworkIcon);
   }
@@ -46,10 +46,12 @@ export class LoginComponent {
     this.error = "";
     this.auth.login(this.username, this.password).subscribe({
       next: () => {
+        this.cdr.markForCheck();
         this.loading = false;
         this.router.navigate(["/dashboard"]);
       },
       error: (err) => {
+        this.cdr.markForCheck();
         this.loading = false;
         this.error =
           err?.error?.detail ||

@@ -1,9 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  OnInit,
-  inject,
-} from "@angular/core";
+import { ChangeDetectorRef, Component, OnInit, inject } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
 import { ActivatedRoute, Router } from "@angular/router";
@@ -16,7 +11,6 @@ import { Configlet } from "../../models/api.models";
 import { PaginationComponent } from "../../components/pagination/pagination.component";
 
 @Component({
-  changeDetection: ChangeDetectionStrategy.Eager,
   selector: "app-configlets",
   standalone: true,
   imports: [
@@ -30,6 +24,7 @@ import { PaginationComponent } from "../../components/pagination/pagination.comp
   templateUrl: "./configlets.component.html",
 })
 export class ConfigletsComponent implements OnInit {
+  private cdr = inject(ChangeDetectorRef);
   constructor() {
     ClarityIcons.addIcons(plusIcon);
   }
@@ -85,13 +80,17 @@ export class ConfigletsComponent implements OnInit {
     this.loading = true;
     this.api.getConfiglets(undefined, this.page, this.search).subscribe({
       next: (res) => {
+        this.cdr.markForCheck();
         this.configlets = res.results;
         this.totalCount = res.count;
         this.hasNext = Boolean(res.next);
         this.hasPrevious = Boolean(res.previous);
         this.loading = false;
       },
-      error: () => (this.loading = false),
+      error: () => {
+        this.cdr.markForCheck();
+        this.loading = false;
+      },
     });
   }
 

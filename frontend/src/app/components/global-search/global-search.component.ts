@@ -1,5 +1,5 @@
 import {
-  ChangeDetectionStrategy,
+  ChangeDetectorRef,
   Component,
   ElementRef,
   HostListener,
@@ -22,7 +22,6 @@ import { ApiService } from "../../services/api.service";
 import { SearchResponse, SearchType } from "../../models/api.models";
 
 @Component({
-  changeDetection: ChangeDetectionStrategy.Eager,
   selector: "app-global-search",
   standalone: true,
   imports: [CommonModule, FormsModule, ClarityModule, TranslatePipe],
@@ -30,6 +29,7 @@ import { SearchResponse, SearchType } from "../../models/api.models";
   styleUrl: "./global-search.component.scss",
 })
 export class GlobalSearchComponent implements OnInit {
+  private cdr = inject(ChangeDetectorRef);
   term = "";
   loading = false;
   opened = false;
@@ -56,6 +56,7 @@ export class GlobalSearchComponent implements OnInit {
         }),
       )
       .subscribe((res) => {
+        this.cdr.markForCheck();
         this.loading = false;
         this.results = res;
       });

@@ -1,5 +1,5 @@
 import {
-  ChangeDetectionStrategy,
+  ChangeDetectorRef,
   Component,
   CUSTOM_ELEMENTS_SCHEMA,
   OnInit,
@@ -23,7 +23,6 @@ import { ChangeControlSummary, TaskSummary } from "../../models/api.models";
 import { PaginationComponent } from "../../components/pagination/pagination.component";
 
 @Component({
-  changeDetection: ChangeDetectionStrategy.Eager,
   selector: "app-change-controls",
   standalone: true,
   imports: [
@@ -38,6 +37,7 @@ import { PaginationComponent } from "../../components/pagination/pagination.comp
   templateUrl: "./change-controls.component.html",
 })
 export class ChangeControlsComponent implements OnInit {
+  private cdr = inject(ChangeDetectorRef);
   constructor() {
     ClarityIcons.addIcons(plusIcon, refreshIcon);
   }
@@ -96,13 +96,17 @@ export class ChangeControlsComponent implements OnInit {
       .getChangeControls(this.filterStatus || undefined, this.page)
       .subscribe({
         next: (res) => {
+          this.cdr.markForCheck();
           this.items = res.results;
           this.totalCount = res.count;
           this.hasNext = Boolean(res.next);
           this.hasPrevious = Boolean(res.previous);
           this.loading = false;
         },
-        error: () => (this.loading = false),
+        error: () => {
+          this.cdr.markForCheck();
+          this.loading = false;
+        },
       });
   }
 
@@ -137,7 +141,10 @@ export class ChangeControlsComponent implements OnInit {
     this.selectedTaskIds.clear();
     this.createOpen = true;
     this.api.getTasks({ unassigned: "1" }).subscribe({
-      next: (res) => (this.pendingTasks = res.results),
+      next: (res) => {
+        this.cdr.markForCheck();
+        this.pendingTasks = res.results;
+      },
     });
   }
 
@@ -160,6 +167,7 @@ export class ChangeControlsComponent implements OnInit {
       })
       .subscribe({
         next: (cc) => {
+          this.cdr.markForCheck();
           this.saving = false;
           this.createOpen = false;
           this.toast.success(
@@ -168,6 +176,7 @@ export class ChangeControlsComponent implements OnInit {
           this.router.navigate(["/change-controls", cc.id]);
         },
         error: (err) => {
+          this.cdr.markForCheck();
           this.saving = false;
           this.toast.error(
             err?.error?.detail ||

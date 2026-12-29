@@ -21,9 +21,6 @@ module.exports = [
         { type: 'element', prefix: 'app', style: 'kebab-case' },
       ],
       '@angular-eslint/prefer-inject': 'error',
-      // The app intentionally stays on Eager (zone-based) change detection
-      // for Angular 22; do not enforce the OnPush default.
-      '@angular-eslint/prefer-on-push-component-change-detection': 'off',
     },
   },
   {

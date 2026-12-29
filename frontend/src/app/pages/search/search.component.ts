@@ -1,9 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  OnInit,
-  inject,
-} from "@angular/core";
+import { ChangeDetectorRef, Component, OnInit, inject } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
 import { ActivatedRoute, Router, RouterLink } from "@angular/router";
@@ -14,7 +9,6 @@ import { SearchResponse, SearchType } from "../../models/api.models";
 import { PaginationComponent } from "../../components/pagination/pagination.component";
 
 @Component({
-  changeDetection: ChangeDetectionStrategy.Eager,
   selector: "app-search",
   standalone: true,
   imports: [
@@ -29,6 +23,7 @@ import { PaginationComponent } from "../../components/pagination/pagination.comp
   styleUrl: "./search.component.scss",
 })
 export class SearchComponent implements OnInit {
+  private cdr = inject(ChangeDetectorRef);
   query = "";
   typeFilter: "" | SearchType = "";
   page = 1;
@@ -114,10 +109,12 @@ export class SearchComponent implements OnInit {
     const types = this.typeFilter ? [this.typeFilter] : undefined;
     this.api.search(this.query, types, this.page, this.pageSize).subscribe({
       next: (res) => {
+        this.cdr.markForCheck();
         this.response = res;
         this.loading = false;
       },
       error: () => {
+        this.cdr.markForCheck();
         this.loading = false;
         this.hasError = true;
       },

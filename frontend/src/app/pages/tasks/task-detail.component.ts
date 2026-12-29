@@ -1,5 +1,5 @@
 import {
-  ChangeDetectionStrategy,
+  ChangeDetectorRef,
   Component,
   OnDestroy,
   OnInit,
@@ -25,7 +25,6 @@ import { DiffViewerComponent } from "../../components/diff-viewer/diff-viewer.co
 import { BreadcrumbsComponent } from "../../components/breadcrumbs/breadcrumbs.component";
 
 @Component({
-  changeDetection: ChangeDetectionStrategy.Eager,
   selector: "app-task-detail",
   standalone: true,
   imports: [
@@ -40,6 +39,7 @@ import { BreadcrumbsComponent } from "../../components/breadcrumbs/breadcrumbs.c
   templateUrl: "./task-detail.component.html",
 })
 export class TaskDetailComponent implements OnInit, OnDestroy {
+  private cdr = inject(ChangeDetectorRef);
   constructor() {
     ClarityIcons.addIcons(refreshIcon, undoIcon);
   }
@@ -75,10 +75,12 @@ export class TaskDetailComponent implements OnInit, OnDestroy {
     this.loading = true;
     this.api.getTask(this.taskId).subscribe({
       next: (detail) => {
+        this.cdr.markForCheck();
         this.task = detail;
         this.loading = false;
       },
       error: () => {
+        this.cdr.markForCheck();
         this.loading = false;
         this.toast.error(this.translate.instant("taskDetail.loadError"));
         this.router.navigate(["/tasks"]);
@@ -92,9 +94,11 @@ export class TaskDetailComponent implements OnInit, OnDestroy {
     this.wsSub = this.ws.connectToTasks().subscribe({
       next: (event) => this.handleWsEvent(event),
       error: () => {
+        this.cdr.markForCheck();
         this.wsConnected = false;
       },
       complete: () => {
+        this.cdr.markForCheck();
         this.wsConnected = false;
       },
     });
@@ -109,6 +113,7 @@ export class TaskDetailComponent implements OnInit, OnDestroy {
   }
 
   private handleWsEvent(event: WsEvent): void {
+    this.cdr.markForCheck();
     if (!this.task) return;
     if (event.type !== "task_status" && event.type !== "task_log") return;
     if (event.task_id !== this.task.id) return;
@@ -130,6 +135,7 @@ export class TaskDetailComponent implements OnInit, OnDestroy {
     if (!this.task) return;
     this.api.refreshTaskDiff(this.task.id).subscribe({
       next: (updated) => {
+        this.cdr.markForCheck();
         this.task = updated;
         this.toast.success(this.translate.instant("taskDetail.diffRefreshed"));
       },
@@ -153,6 +159,7 @@ export class TaskDetailComponent implements OnInit, OnDestroy {
       return;
     this.api.cancelTask(this.task.id).subscribe({
       next: (updated) => {
+        this.cdr.markForCheck();
         this.task = updated;
         this.toast.success(this.translate.instant("taskDetail.cancelled"));
       },
@@ -168,6 +175,7 @@ export class TaskDetailComponent implements OnInit, OnDestroy {
     if (!this.task) return;
     this.api.rollbackTask(this.task.id).subscribe({
       next: (rb) => {
+        this.cdr.markForCheck();
         this.toast.success(
           this.translate.instant("taskDetail.rollbackCreated", {
             id: rb.id,

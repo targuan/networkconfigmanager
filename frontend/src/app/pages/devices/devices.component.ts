@@ -1,9 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  OnInit,
-  inject,
-} from "@angular/core";
+import { ChangeDetectorRef, Component, OnInit, inject } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
 import { ActivatedRoute, Router } from "@angular/router";
@@ -22,7 +17,6 @@ import {
 import { PaginationComponent } from "../../components/pagination/pagination.component";
 
 @Component({
-  changeDetection: ChangeDetectionStrategy.Eager,
   selector: "app-devices",
   standalone: true,
   imports: [
@@ -36,6 +30,7 @@ import { PaginationComponent } from "../../components/pagination/pagination.comp
   templateUrl: "./devices.component.html",
 })
 export class DevicesComponent implements OnInit {
+  private cdr = inject(ChangeDetectorRef);
   constructor() {
     ClarityIcons.addIcons(playIcon, plusIcon);
   }
@@ -117,13 +112,17 @@ export class DevicesComponent implements OnInit {
       })
       .subscribe({
         next: (res) => {
+          this.cdr.markForCheck();
           this.devices = res.results;
           this.totalCount = res.count;
           this.hasNext = Boolean(res.next);
           this.hasPrevious = Boolean(res.previous);
           this.loading = false;
         },
-        error: () => (this.loading = false),
+        error: () => {
+          this.cdr.markForCheck();
+          this.loading = false;
+        },
       });
   }
 
@@ -171,12 +170,14 @@ export class DevicesComponent implements OnInit {
     this.saving = true;
     this.api.createDevice(this.form).subscribe({
       next: () => {
+        this.cdr.markForCheck();
         this.saving = false;
         this.createModalOpen = false;
         this.toast.success(this.translate.instant("deviceDetail.added"));
         this.load();
       },
       error: (err) => {
+        this.cdr.markForCheck();
         this.saving = false;
         this.toast.error(
           err?.error?.detail || this.translate.instant("devices.saveError"),
@@ -192,6 +193,7 @@ export class DevicesComponent implements OnInit {
       .bulkApplyIntended(this.selectedDevices.map((d) => d.id))
       .subscribe({
         next: (res) => {
+          this.cdr.markForCheck();
           this.applying = false;
           this.selectedDevices = [];
           this.toast.success(
@@ -203,6 +205,7 @@ export class DevicesComponent implements OnInit {
           this.load();
         },
         error: (err) => {
+          this.cdr.markForCheck();
           this.applying = false;
           this.toast.error(
             err?.error?.detail ||

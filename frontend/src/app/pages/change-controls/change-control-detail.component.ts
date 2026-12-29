@@ -1,5 +1,5 @@
 import {
-  ChangeDetectionStrategy,
+  ChangeDetectorRef,
   Component,
   CUSTOM_ELEMENTS_SCHEMA,
   OnDestroy,
@@ -30,7 +30,6 @@ import { DiffViewerComponent } from "../../components/diff-viewer/diff-viewer.co
 import { BreadcrumbsComponent } from "../../components/breadcrumbs/breadcrumbs.component";
 
 @Component({
-  changeDetection: ChangeDetectionStrategy.Eager,
   selector: "app-change-control-detail",
   standalone: true,
   imports: [
@@ -46,6 +45,7 @@ import { BreadcrumbsComponent } from "../../components/breadcrumbs/breadcrumbs.c
   templateUrl: "./change-control-detail.component.html",
 })
 export class ChangeControlDetailComponent implements OnInit, OnDestroy {
+  private cdr = inject(ChangeDetectorRef);
   constructor() {
     ClarityIcons.addIcons(
       checkCircleIcon,
@@ -87,6 +87,7 @@ export class ChangeControlDetailComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.route.paramMap.subscribe((params) => {
+      this.cdr.markForCheck();
       this.disconnectWs();
       this.ccId = Number(params.get("id"));
       this.load();
@@ -104,9 +105,11 @@ export class ChangeControlDetailComponent implements OnInit, OnDestroy {
     this.wsSub = this.ws.connectToChangeControl(this.ccId).subscribe({
       next: (event) => this.handleWsEvent(event),
       error: () => {
+        this.cdr.markForCheck();
         this.wsConnected = false;
       },
       complete: () => {
+        this.cdr.markForCheck();
         this.wsConnected = false;
       },
     });
@@ -121,6 +124,7 @@ export class ChangeControlDetailComponent implements OnInit, OnDestroy {
   }
 
   private handleWsEvent(event: WsEvent): void {
+    this.cdr.markForCheck();
     if (!this.cc) return;
 
     if (event.type === "cc_status" || event.type === "cc_finished") {
@@ -175,10 +179,12 @@ export class ChangeControlDetailComponent implements OnInit, OnDestroy {
     this.loading = true;
     this.api.getChangeControl(this.ccId).subscribe({
       next: (data) => {
+        this.cdr.markForCheck();
         this.cc = data;
         this.loading = false;
       },
       error: () => {
+        this.cdr.markForCheck();
         this.loading = false;
         this.disconnectWs();
         this.toast.error(this.translate.instant("ccDetail.notFound"));
@@ -213,7 +219,10 @@ export class ChangeControlDetailComponent implements OnInit, OnDestroy {
     this.toAddIds.clear();
     this.addModalOpen = true;
     this.api.getTasks({ unassigned: "1" }).subscribe({
-      next: (res) => (this.availableTasks = res.results),
+      next: (res) => {
+        this.cdr.markForCheck();
+        this.availableTasks = res.results;
+      },
     });
   }
 
@@ -225,6 +234,7 @@ export class ChangeControlDetailComponent implements OnInit, OnDestroy {
   confirmAddTasks(): void {
     this.api.addTasksToCC(this.ccId, Array.from(this.toAddIds)).subscribe({
       next: (updated) => {
+        this.cdr.markForCheck();
         this.cc = updated;
         this.addModalOpen = false;
         this.toast.success(this.translate.instant("ccDetail.tasksAdded"));
@@ -239,6 +249,7 @@ export class ChangeControlDetailComponent implements OnInit, OnDestroy {
   removeTask(taskId: number): void {
     this.api.removeTaskFromCC(this.ccId, taskId).subscribe({
       next: (updated) => {
+        this.cdr.markForCheck();
         this.cc = updated;
         this.toast.success(
           this.translate.instant("ccDetail.taskRemoved", { id: taskId }),
@@ -255,11 +266,13 @@ export class ChangeControlDetailComponent implements OnInit, OnDestroy {
     this.actionBusy = true;
     this.api.submitCC(this.ccId).subscribe({
       next: (updated) => {
+        this.cdr.markForCheck();
         this.cc = updated;
         this.actionBusy = false;
         this.toast.success(this.translate.instant("ccDetail.submittedSuccess"));
       },
       error: (err) => {
+        this.cdr.markForCheck();
         this.actionBusy = false;
         this.toast.error(
           err?.error?.detail || this.translate.instant("ccDetail.submitError"),
@@ -272,11 +285,13 @@ export class ChangeControlDetailComponent implements OnInit, OnDestroy {
     this.actionBusy = true;
     this.api.approveCC(this.ccId, this.reviewComment).subscribe({
       next: (updated) => {
+        this.cdr.markForCheck();
         this.cc = updated;
         this.actionBusy = false;
         this.toast.success(this.translate.instant("ccDetail.approvedSuccess"));
       },
       error: (err) => {
+        this.cdr.markForCheck();
         this.actionBusy = false;
         this.toast.error(
           err?.error?.detail || this.translate.instant("ccDetail.approveError"),
@@ -293,6 +308,7 @@ export class ChangeControlDetailComponent implements OnInit, OnDestroy {
     this.actionBusy = true;
     this.api.rejectCC(this.ccId, this.reviewComment).subscribe({
       next: (updated) => {
+        this.cdr.markForCheck();
         this.cc = updated;
         this.actionBusy = false;
         this.toast.show(
@@ -301,6 +317,7 @@ export class ChangeControlDetailComponent implements OnInit, OnDestroy {
         );
       },
       error: (err) => {
+        this.cdr.markForCheck();
         this.actionBusy = false;
         this.toast.error(
           err?.error?.detail || this.translate.instant("ccDetail.rejectError"),
@@ -314,6 +331,7 @@ export class ChangeControlDetailComponent implements OnInit, OnDestroy {
     this.actionBusy = true;
     this.api.executeCC(this.ccId).subscribe({
       next: (updated) => {
+        this.cdr.markForCheck();
         this.cc = updated;
         this.actionBusy = false;
         if (updated.status === "executing") {
@@ -332,6 +350,7 @@ export class ChangeControlDetailComponent implements OnInit, OnDestroy {
         }
       },
       error: (err) => {
+        this.cdr.markForCheck();
         this.actionBusy = false;
         this.toast.error(
           err?.error?.detail || this.translate.instant("ccDetail.executeError"),
@@ -345,11 +364,13 @@ export class ChangeControlDetailComponent implements OnInit, OnDestroy {
     this.actionBusy = true;
     this.api.cancelCC(this.ccId).subscribe({
       next: (updated) => {
+        this.cdr.markForCheck();
         this.cc = updated;
         this.actionBusy = false;
         this.toast.show(this.translate.instant("ccDetail.cancelled"), "info");
       },
       error: (err) => {
+        this.cdr.markForCheck();
         this.actionBusy = false;
         this.toast.error(
           err?.error?.detail || this.translate.instant("ccDetail.cancelError"),

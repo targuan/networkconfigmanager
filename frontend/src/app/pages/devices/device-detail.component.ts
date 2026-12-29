@@ -1,9 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  OnInit,
-  inject,
-} from "@angular/core";
+import { ChangeDetectorRef, Component, OnInit, inject } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
 import { ActivatedRoute, Router } from "@angular/router";
@@ -32,7 +27,6 @@ import { DiffViewerComponent } from "../../components/diff-viewer/diff-viewer.co
 import { BreadcrumbsComponent } from "../../components/breadcrumbs/breadcrumbs.component";
 
 @Component({
-  changeDetection: ChangeDetectionStrategy.Eager,
   selector: "app-device-detail",
   standalone: true,
   imports: [
@@ -47,6 +41,7 @@ import { BreadcrumbsComponent } from "../../components/breadcrumbs/breadcrumbs.c
   templateUrl: "./device-detail.component.html",
 })
 export class DeviceDetailComponent implements OnInit {
+  private cdr = inject(ChangeDetectorRef);
   constructor() {
     ClarityIcons.addIcons(
       codeIcon,
@@ -122,7 +117,10 @@ export class DeviceDetailComponent implements OnInit {
     this.load();
     this.loadConfigHistory();
     this.api.getConfiglets().subscribe({
-      next: (res) => (this.configlets = res.results),
+      next: (res) => {
+        this.cdr.markForCheck();
+        this.configlets = res.results;
+      },
     });
   }
 
@@ -130,10 +128,14 @@ export class DeviceDetailComponent implements OnInit {
     this.historyLoading = true;
     this.api.getDeviceConfigHistory(this.deviceId).subscribe({
       next: (res) => {
+        this.cdr.markForCheck();
         this.configHistory = res.snapshots;
         this.historyLoading = false;
       },
-      error: () => (this.historyLoading = false),
+      error: () => {
+        this.cdr.markForCheck();
+        this.historyLoading = false;
+      },
     });
   }
 
@@ -142,10 +144,12 @@ export class DeviceDetailComponent implements OnInit {
     this.historyDiffLoading = true;
     this.api.getDeviceConfigSnapshot(this.deviceId, snapshotId).subscribe({
       next: (data) => {
+        this.cdr.markForCheck();
         this.historyDiff = data;
         this.historyDiffLoading = false;
       },
       error: () => {
+        this.cdr.markForCheck();
         this.historyDiffLoading = false;
         this.toast.error(this.translate.instant("deviceDetail.compareError"));
       },
@@ -156,10 +160,12 @@ export class DeviceDetailComponent implements OnInit {
     this.loading = true;
     this.api.getDevice(this.deviceId).subscribe({
       next: (d) => {
+        this.cdr.markForCheck();
         this.device = d;
         this.loading = false;
       },
       error: () => {
+        this.cdr.markForCheck();
         this.loading = false;
         this.toast.error(this.translate.instant("deviceDetail.notFound"));
         this.router.navigate(["/devices"]);
@@ -172,10 +178,12 @@ export class DeviceDetailComponent implements OnInit {
     this.diffLoading = true;
     this.api.getDeviceDiff(this.deviceId).subscribe({
       next: (data) => {
+        this.cdr.markForCheck();
         this.diffData = data;
         this.diffLoading = false;
       },
       error: () => {
+        this.cdr.markForCheck();
         this.diffLoading = false;
         this.toast.error(this.translate.instant("deviceDetail.diffError"));
       },
@@ -215,12 +223,14 @@ export class DeviceDetailComponent implements OnInit {
     this.saving = true;
     this.api.updateDevice(this.deviceId, this.form).subscribe({
       next: () => {
+        this.cdr.markForCheck();
         this.saving = false;
         this.editModalOpen = false;
         this.toast.success(this.translate.instant("deviceDetail.updated"));
         this.load();
       },
       error: (err) => {
+        this.cdr.markForCheck();
         this.saving = false;
         this.toast.error(
           err?.error?.detail || this.translate.instant("devices.saveError"),
@@ -241,6 +251,7 @@ export class DeviceDetailComponent implements OnInit {
       .assignConfiglet(this.deviceId, this.selectedConfigletId)
       .subscribe({
         next: (res) => {
+          this.cdr.markForCheck();
           this.saving = false;
           this.assignModalOpen = false;
           this.toast.success(
@@ -251,6 +262,7 @@ export class DeviceDetailComponent implements OnInit {
           this.load();
         },
         error: (err) => {
+          this.cdr.markForCheck();
           this.saving = false;
           this.toast.error(
             err?.error?.detail ||
@@ -265,10 +277,12 @@ export class DeviceDetailComponent implements OnInit {
     this.testOutput = null;
     this.api.testDeviceConnection(this.deviceId).subscribe({
       next: (res) => {
+        this.cdr.markForCheck();
         this.testOutput = res;
         this.testLoading = false;
       },
       error: (err) => {
+        this.cdr.markForCheck();
         this.testOutput = {
           success: false,
           message:
@@ -288,6 +302,7 @@ export class DeviceDetailComponent implements OnInit {
   syncRunning(): void {
     this.api.syncDeviceRunningConfig(this.deviceId).subscribe({
       next: (res) => {
+        this.cdr.markForCheck();
         this.toast.success(res.message);
         this.load();
       },
@@ -311,6 +326,7 @@ export class DeviceDetailComponent implements OnInit {
       return;
     this.api.deleteDevice(this.deviceId).subscribe({
       next: () => {
+        this.cdr.markForCheck();
         this.toast.success(
           this.translate.instant("deviceDetail.deletedSuccess", {
             hostname: this.device?.hostname,

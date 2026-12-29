@@ -1,9 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  OnInit,
-  inject,
-} from "@angular/core";
+import { ChangeDetectorRef, Component, OnInit, inject } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
 import { ActivatedRoute, Router } from "@angular/router";
@@ -26,7 +21,6 @@ interface UserForm {
 }
 
 @Component({
-  changeDetection: ChangeDetectionStrategy.Eager,
   selector: "app-users",
   standalone: true,
   imports: [
@@ -40,6 +34,7 @@ interface UserForm {
   templateUrl: "./users.component.html",
 })
 export class UsersComponent implements OnInit {
+  private cdr = inject(ChangeDetectorRef);
   constructor() {
     ClarityIcons.addIcons(pencilIcon, plusIcon);
   }
@@ -70,8 +65,13 @@ export class UsersComponent implements OnInit {
     this.search = qp.get("search") || "";
     this.load();
     this.api.getRoles().subscribe({
-      next: (res) => (this.roles = res),
-      error: () => {},
+      next: (res) => {
+        this.cdr.markForCheck();
+        this.roles = res;
+      },
+      error: () => {
+        this.cdr.markForCheck();
+      },
     });
   }
 
@@ -103,13 +103,17 @@ export class UsersComponent implements OnInit {
     this.loading = true;
     this.api.getUsers(this.page, this.search).subscribe({
       next: (res) => {
+        this.cdr.markForCheck();
         this.users = res.results;
         this.totalCount = res.count;
         this.hasNext = Boolean(res.next);
         this.hasPrevious = Boolean(res.previous);
         this.loading = false;
       },
-      error: () => (this.loading = false),
+      error: () => {
+        this.cdr.markForCheck();
+        this.loading = false;
+      },
     });
   }
 
@@ -182,6 +186,7 @@ export class UsersComponent implements OnInit {
       : this.api.updateUser(this.editingUser!.id, payload);
     request.subscribe({
       next: () => {
+        this.cdr.markForCheck();
         this.saving = false;
         this.modalOpen = false;
         this.toast.success(
@@ -190,6 +195,7 @@ export class UsersComponent implements OnInit {
         this.load();
       },
       error: (err) => {
+        this.cdr.markForCheck();
         this.saving = false;
         this.toast.error(
           err?.error?.detail || this.translate.instant("users.saveError"),
