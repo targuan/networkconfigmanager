@@ -1,13 +1,6 @@
-import {
-  Component,
-  CUSTOM_ELEMENTS_SCHEMA,
-  OnInit,
-  inject,
-  signal,
-} from "@angular/core";
-import { CommonModule } from "@angular/common";
+import { Component, OnInit, inject, signal } from "@angular/core";
+import { NgClass } from "@angular/common";
 import { Router, RouterLink } from "@angular/router";
-import { ClarityModule } from "@clr/angular";
 import {
   ClarityIcons,
   ClrIcon,
@@ -21,8 +14,7 @@ import { DashboardStats } from "../../models/api.models";
 @Component({
   selector: "app-dashboard",
   standalone: true,
-  imports: [CommonModule, RouterLink, ClarityModule, ClrIcon, TranslatePipe],
-  schemas: [CUSTOM_ELEMENTS_SCHEMA],
+  imports: [NgClass, RouterLink, ClrIcon, TranslatePipe],
   templateUrl: "./dashboard.component.html",
 })
 export class DashboardComponent implements OnInit {

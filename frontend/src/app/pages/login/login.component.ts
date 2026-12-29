@@ -1,13 +1,7 @@
-import {
-  Component,
-  CUSTOM_ELEMENTS_SCHEMA,
-  inject,
-  signal,
-} from "@angular/core";
-import { CommonModule } from "@angular/common";
+import { Component, inject, signal } from "@angular/core";
 import { FormsModule } from "@angular/forms";
 import { Router } from "@angular/router";
-import { ClarityModule } from "@clr/angular";
+import { ClrInputModule, ClrPasswordModule } from "@clr/angular/forms";
 import { ClarityIcons, ClrIcon, cloudNetworkIcon } from "@clr/angular/icon";
 import { TranslatePipe, TranslateService } from "@ngx-translate/core";
 import { AuthService } from "../../services/auth.service";
@@ -15,8 +9,13 @@ import { AuthService } from "../../services/auth.service";
 @Component({
   selector: "app-login",
   standalone: true,
-  imports: [CommonModule, FormsModule, ClarityModule, ClrIcon, TranslatePipe],
-  schemas: [CUSTOM_ELEMENTS_SCHEMA],
+  imports: [
+    FormsModule,
+    ClrInputModule,
+    ClrPasswordModule,
+    ClrIcon,
+    TranslatePipe,
+  ],
   templateUrl: "./login.component.html",
   styleUrl: "./login.component.scss",
 })

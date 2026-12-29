@@ -1,8 +1,8 @@
 import { Component, OnInit, inject, model, signal } from "@angular/core";
-import { CommonModule } from "@angular/common";
+import { DatePipe, NgClass } from "@angular/common";
 import { FormsModule } from "@angular/forms";
 import { ActivatedRoute, Router } from "@angular/router";
-import { ClarityModule } from "@clr/angular";
+import { ClrIfActive, ClrModalModule, ClrTabsModule } from "@clr/angular";
 import { ClarityIcons, ClrIcon, plusIcon, trashIcon } from "@clr/angular/icon";
 import { TranslatePipe, TranslateService } from "@ngx-translate/core";
 import { ApiService } from "../../services/api.service";
@@ -21,9 +21,12 @@ import { DiffViewerComponent } from "../../components/diff-viewer/diff-viewer.co
   selector: "app-configlet-detail",
   standalone: true,
   imports: [
-    CommonModule,
+    DatePipe,
+    NgClass,
     FormsModule,
-    ClarityModule,
+    ClrModalModule,
+    ClrTabsModule,
+    ClrIfActive,
     ClrIcon,
     BreadcrumbsComponent,
     DiffViewerComponent,

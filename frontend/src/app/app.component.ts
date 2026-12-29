@@ -1,17 +1,18 @@
-import {
-  Component,
-  CUSTOM_ELEMENTS_SCHEMA,
-  OnInit,
-  inject,
-} from "@angular/core";
-import { CommonModule } from "@angular/common";
+import { Component, OnInit, inject } from "@angular/core";
+import { NgClass } from "@angular/common";
 import {
   Router,
   RouterLink,
   RouterLinkActive,
   RouterOutlet,
 } from "@angular/router";
-import { ClarityModule } from "@clr/angular";
+import {
+  ClrAlertModule,
+  ClrDropdownModule,
+  ClrIfOpen,
+  ClrLayoutModule,
+  ClrVerticalNavModule,
+} from "@clr/angular";
 import {
   ClarityIcons,
   ClrIcon,
@@ -35,16 +36,19 @@ import { GlobalSearchComponent } from "./components/global-search/global-search.
   selector: "app-root",
   standalone: true,
   imports: [
-    CommonModule,
+    NgClass,
     RouterOutlet,
     RouterLink,
     RouterLinkActive,
-    ClarityModule,
+    ClrAlertModule,
+    ClrLayoutModule,
+    ClrDropdownModule,
+    ClrVerticalNavModule,
+    ClrIfOpen,
     ClrIcon,
     TranslatePipe,
     GlobalSearchComponent,
   ],
-  schemas: [CUSTOM_ELEMENTS_SCHEMA],
   templateUrl: "./app.component.html",
 })
 export class AppComponent implements OnInit {

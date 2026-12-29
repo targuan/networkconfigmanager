@@ -1,8 +1,6 @@
 import { Component, OnInit, inject, signal } from "@angular/core";
-import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
 import { ActivatedRoute, Router, RouterLink } from "@angular/router";
-import { ClarityModule } from "@clr/angular";
 import { TranslatePipe } from "@ngx-translate/core";
 import { ApiService } from "../../services/api.service";
 import { SearchResponse, SearchType } from "../../models/api.models";
@@ -11,14 +9,7 @@ import { PaginationComponent } from "../../components/pagination/pagination.comp
 @Component({
   selector: "app-search",
   standalone: true,
-  imports: [
-    CommonModule,
-    FormsModule,
-    ClarityModule,
-    RouterLink,
-    PaginationComponent,
-    TranslatePipe,
-  ],
+  imports: [FormsModule, RouterLink, PaginationComponent, TranslatePipe],
   templateUrl: "./search.component.html",
   styleUrl: "./search.component.scss",
 })

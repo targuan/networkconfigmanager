@@ -2,14 +2,13 @@ import {
   Component,
   ElementRef,
   HostListener,
+  OnDestroy,
   OnInit,
   inject,
   signal,
 } from "@angular/core";
-import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
 import { Router } from "@angular/router";
-import { ClarityModule } from "@clr/angular";
 import {
   Subject,
   debounceTime,
@@ -24,11 +23,11 @@ import { SearchResponse, SearchType } from "../../models/api.models";
 @Component({
   selector: "app-global-search",
   standalone: true,
-  imports: [CommonModule, FormsModule, ClarityModule, TranslatePipe],
+  imports: [FormsModule, TranslatePipe],
   templateUrl: "./global-search.component.html",
   styleUrl: "./global-search.component.scss",
 })
-export class GlobalSearchComponent implements OnInit {
+export class GlobalSearchComponent implements OnInit, OnDestroy {
   term = "";
   loading = signal(false);
   opened = false;
@@ -111,5 +110,9 @@ export class GlobalSearchComponent implements OnInit {
     if (!this.elementRef.nativeElement.contains(event.target)) {
       this.opened = false;
     }
+  }
+
+  ngOnDestroy(): void {
+    this.termSubject.complete();
   }
 }

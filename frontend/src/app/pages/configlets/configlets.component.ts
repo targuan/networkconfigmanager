@@ -1,8 +1,7 @@
 import { Component, OnInit, inject, signal } from "@angular/core";
-import { CommonModule } from "@angular/common";
+import { NgClass } from "@angular/common";
 import { FormsModule } from "@angular/forms";
 import { ActivatedRoute, Router } from "@angular/router";
-import { ClarityModule } from "@clr/angular";
 import { ClarityIcons, ClrIcon, plusIcon } from "@clr/angular/icon";
 import { TranslatePipe } from "@ngx-translate/core";
 import { ApiService } from "../../services/api.service";
@@ -13,14 +12,7 @@ import { PaginationComponent } from "../../components/pagination/pagination.comp
 @Component({
   selector: "app-configlets",
   standalone: true,
-  imports: [
-    CommonModule,
-    FormsModule,
-    ClarityModule,
-    ClrIcon,
-    PaginationComponent,
-    TranslatePipe,
-  ],
+  imports: [NgClass, FormsModule, ClrIcon, PaginationComponent, TranslatePipe],
   templateUrl: "./configlets.component.html",
 })
 export class ConfigletsComponent implements OnInit {

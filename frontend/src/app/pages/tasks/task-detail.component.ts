@@ -1,7 +1,7 @@
 import { Component, OnDestroy, OnInit, inject, signal } from "@angular/core";
-import { CommonModule } from "@angular/common";
+import { NgClass } from "@angular/common";
 import { ActivatedRoute, Router, RouterLink } from "@angular/router";
-import { ClarityModule } from "@clr/angular";
+import { ClrAlertModule } from "@clr/angular";
 import {
   ClarityIcons,
   ClrIcon,
@@ -22,9 +22,9 @@ import { BreadcrumbsComponent } from "../../components/breadcrumbs/breadcrumbs.c
   selector: "app-task-detail",
   standalone: true,
   imports: [
-    CommonModule,
+    NgClass,
     RouterLink,
-    ClarityModule,
+    ClrAlertModule,
     ClrIcon,
     DiffViewerComponent,
     BreadcrumbsComponent,

@@ -1,5 +1,4 @@
-import { Component, Input } from "@angular/core";
-import { CommonModule } from "@angular/common";
+import { Component, input } from "@angular/core";
 import { RouterLink } from "@angular/router";
 import { TranslatePipe } from "@ngx-translate/core";
 
@@ -12,10 +11,10 @@ export interface BreadcrumbItem {
 @Component({
   selector: "app-breadcrumbs",
   standalone: true,
-  imports: [CommonModule, RouterLink, TranslatePipe],
+  imports: [RouterLink, TranslatePipe],
   templateUrl: "./breadcrumbs.component.html",
   styleUrl: "./breadcrumbs.component.scss",
 })
 export class BreadcrumbsComponent {
-  @Input() items: BreadcrumbItem[] = [];
+  items = input<BreadcrumbItem[]>([]);
 }
