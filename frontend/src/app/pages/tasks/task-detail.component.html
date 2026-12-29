@@ -81,8 +81,8 @@
     <div class="card-block">
       <app-diff-viewer
         [title]="
-          task.configlet_name
-            ? task.configlet_name + ' (v' + task.configlet_version + ')'
+          task.revision_version
+            ? 'v' + task.revision_version
             : task.action_display
         "
         [unifiedDiff]="task.diff_unified"

@@ -34,30 +34,6 @@ export const routes: Routes = [
     canActivate: [authGuard],
   },
   {
-    path: "configlets",
-    loadComponent: () =>
-      import("./pages/configlets/configlets.component").then(
-        (m) => m.ConfigletsComponent,
-      ),
-    canActivate: [authGuard],
-  },
-  {
-    path: "configlets/new",
-    loadComponent: () =>
-      import("./pages/configlets/configlet-detail.component").then(
-        (m) => m.ConfigletDetailComponent,
-      ),
-    canActivate: [authGuard],
-  },
-  {
-    path: "configlets/:id",
-    loadComponent: () =>
-      import("./pages/configlets/configlet-detail.component").then(
-        (m) => m.ConfigletDetailComponent,
-      ),
-    canActivate: [authGuard],
-  },
-  {
     path: "tasks",
     loadComponent: () =>
       import("./pages/tasks/tasks.component").then((m) => m.TasksComponent),

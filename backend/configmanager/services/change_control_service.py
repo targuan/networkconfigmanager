@@ -219,7 +219,7 @@ def execute_change_control(cc: ChangeControl, user, already_started: bool = Fals
     _log_event(cc, "execution_started", f"Execution started by {username} (Celery worker).", actor=user)
     broadcast_cc_status(cc, message=f"Execution started by {username}.")
 
-    tasks = list(cc.tasks.select_related("device", "configlet").order_by("id"))
+    tasks = list(cc.tasks.select_related("device", "revision").order_by("id"))
     any_failed = False
 
     for task in tasks:

@@ -26,14 +26,13 @@ test.describe("Global search", () => {
 
   test("search page filters results by type", async ({ page }) => {
     await login(page, "operator", "operator123");
-    await page.goto("/search?q=spine");
+    await page.goto("/search?q=PAR-DC1");
     await expect(page.getByText("PAR-DC1-SPINE01").first()).toBeVisible();
 
-    await page.locator("select.clr-select").selectOption("configlets");
-    await page.waitForURL(/type=configlets/);
-    await expect(page.getByText("PAR-DC1-SPINE01")).toHaveCount(0);
-    await expect(
-      page.getByText("EOS-Spine-DC1-Standard").first(),
-    ).toBeVisible();
+    await page.locator("select.clr-select").selectOption("tasks");
+    await page.waitForURL(/type=tasks/);
+    // Only the tasks group is rendered
+    await expect(page.locator(".search-results-list")).toHaveCount(1);
+    await expect(page.getByText("PAR-DC1-LEAF01").first()).toBeVisible();
   });
 });

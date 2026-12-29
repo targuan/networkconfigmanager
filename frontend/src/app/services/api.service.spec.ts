@@ -67,13 +67,13 @@ describe("ApiService", () => {
     req.flush({ count: 0, next: null, previous: null, results: [] });
   });
 
-  it("getConfiglets should pass platform, page and search", () => {
-    service.getConfiglets("eos", 3, "vlan").subscribe();
+  it("getDeviceRevisions should call the device revisions endpoint", () => {
+    service.getDeviceRevisions(5).subscribe();
 
-    const req = httpMock.expectOne((r) => r.url === "/api/configlets/");
-    expect(req.request.params.get("platform")).toBe("eos");
-    expect(req.request.params.get("page")).toBe("3");
-    expect(req.request.params.get("search")).toBe("vlan");
-    req.flush({ count: 0, next: null, previous: null, results: [] });
+    const req = httpMock.expectOne(
+      (r) => r.url === "/api/devices/5/revisions/",
+    );
+    expect(req.request.method).toBe("GET");
+    req.flush([]);
   });
 });

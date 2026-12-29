@@ -4,12 +4,11 @@ import { Observable } from "rxjs";
 import {
   ChangeControlDetail,
   ChangeControlSummary,
-  Configlet,
-  ConfigletRevision,
-  ConfigletRevisionDiffResponse,
   DashboardStats,
   Device,
   DeviceDiffResponse,
+  DeviceRevision,
+  DeviceRevisionDiffResponse,
   DriverTestResult,
   PaginatedResponse,
   PromoteRevisionResponse,
@@ -84,16 +83,6 @@ export class ApiService {
     return this.http.delete<void>(`/api/devices/${id}/`);
   }
 
-  assignConfiglet(
-    deviceId: number,
-    configletId: number | null,
-  ): Observable<{ device: Device }> {
-    return this.http.post<{ device: Device }>(
-      `/api/devices/${deviceId}/assign-configlet/`,
-      { configlet_id: configletId },
-    );
-  }
-
   bulkApplyIntended(deviceIds: number[]): Observable<{
     created: { device_id: number; hostname: string; task_id: number }[];
     skipped: { device_id: number; hostname?: string; reason: string }[];
@@ -159,71 +148,40 @@ export class ApiService {
     >(`/api/devices/${deviceId}/config-history/`, { params });
   }
 
-  // Configlets
-  getConfiglets(
-    platform?: string,
-    page?: number,
-    search?: string,
-  ): Observable<PaginatedResponse<Configlet>> {
-    return this.http.get<PaginatedResponse<Configlet>>("/api/configlets/", {
-      params: this.listParams({ platform, page, search }),
-    });
-  }
-
-  getConfiglet(id: number): Observable<Configlet> {
-    return this.http.get<Configlet>(`/api/configlets/${id}/`);
-  }
-
-  createConfiglet(
-    payload: Partial<Configlet> & { comment?: string },
-  ): Observable<Configlet> {
-    return this.http.post<Configlet>("/api/configlets/", payload);
-  }
-
-  updateConfiglet(
-    id: number,
-    payload: Partial<Configlet> & { comment?: string },
-  ): Observable<Configlet> {
-    return this.http.patch<Configlet>(`/api/configlets/${id}/`, payload);
-  }
-
-  deleteConfiglet(id: number): Observable<void> {
-    return this.http.delete<void>(`/api/configlets/${id}/`);
-  }
-
-  getConfigletRevisions(id: number): Observable<ConfigletRevision[]> {
-    return this.http.get<ConfigletRevision[]>(
-      `/api/configlets/${id}/revisions/`,
+  // Device revisions
+  getDeviceRevisions(deviceId: number): Observable<DeviceRevision[]> {
+    return this.http.get<DeviceRevision[]>(
+      `/api/devices/${deviceId}/revisions/`,
     );
   }
 
-  createConfigletRevision(
-    id: number,
+  createDeviceRevision(
+    deviceId: number,
     payload: { content: string; comment?: string },
-  ): Observable<ConfigletRevision> {
-    return this.http.post<ConfigletRevision>(
-      `/api/configlets/${id}/revisions/`,
+  ): Observable<DeviceRevision> {
+    return this.http.post<DeviceRevision>(
+      `/api/devices/${deviceId}/revisions/`,
       payload,
     );
   }
 
-  promoteConfigletRevision(
-    id: number,
+  promoteDeviceRevision(
+    deviceId: number,
     revisionId: number,
   ): Observable<PromoteRevisionResponse> {
     return this.http.post<PromoteRevisionResponse>(
-      `/api/configlets/${id}/promote-revision/`,
+      `/api/devices/${deviceId}/promote-revision/`,
       { revision_id: revisionId },
     );
   }
 
-  getConfigletRevisionDiff(
-    id: number,
+  getDeviceRevisionDiff(
+    deviceId: number,
     revisionId?: number,
     compare: string = "running",
-  ): Observable<ConfigletRevisionDiffResponse> {
-    return this.http.get<ConfigletRevisionDiffResponse>(
-      `/api/configlets/${id}/revisions/diff/`,
+  ): Observable<DeviceRevisionDiffResponse> {
+    return this.http.get<DeviceRevisionDiffResponse>(
+      `/api/devices/${deviceId}/revisions/diff/`,
       { params: this.listParams({ revision: revisionId, compare }) },
     );
   }

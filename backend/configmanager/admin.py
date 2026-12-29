@@ -4,9 +4,8 @@ from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from .models import (
     ChangeControl,
     ChangeControlEvent,
-    Configlet,
-    ConfigletRevision,
     Device,
+    DeviceRevision,
     Role,
     Task,
     User,
@@ -24,27 +23,21 @@ class RoleAdmin(admin.ModelAdmin):
     list_display = ("name",)
 
 
-@admin.register(Configlet)
-class ConfigletAdmin(admin.ModelAdmin):
-    list_display = ("name", "platform", "version", "updated_at")
-    search_fields = ("name", "description")
-
-
-@admin.register(ConfigletRevision)
-class ConfigletRevisionAdmin(admin.ModelAdmin):
-    list_display = ("configlet", "version", "author", "created_at")
+@admin.register(DeviceRevision)
+class DeviceRevisionAdmin(admin.ModelAdmin):
+    list_display = ("device", "version", "author", "created_at")
 
 
 @admin.register(Device)
 class DeviceAdmin(admin.ModelAdmin):
-    list_display = ("hostname", "management_ip", "platform", "connection_mode", "configlet", "status")
+    list_display = ("hostname", "management_ip", "platform", "connection_mode", "intended_revision", "status")
     list_filter = ("platform", "connection_mode", "status")
     search_fields = ("hostname", "management_ip", "site")
 
 
 @admin.register(Task)
 class TaskAdmin(admin.ModelAdmin):
-    list_display = ("id", "device", "configlet_name", "action", "status", "change_control", "created_at")
+    list_display = ("id", "device", "revision_version", "action", "status", "change_control", "created_at")
     list_filter = ("status", "action")
 
 

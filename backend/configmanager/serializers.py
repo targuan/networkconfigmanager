@@ -4,9 +4,8 @@ from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from .models import (
     ChangeControl,
     ChangeControlEvent,
-    Configlet,
-    ConfigletRevision,
     Device,
+    DeviceRevision,
     Role,
     Task,
     User,
@@ -80,70 +79,16 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
         return data
 
 
-class ConfigletRevisionSerializer(serializers.ModelSerializer):
+class DeviceRevisionSerializer(serializers.ModelSerializer):
     author_username = serializers.CharField(source="author.username", read_only=True, default="")
     is_intended = serializers.SerializerMethodField()
 
     class Meta:
-        model = ConfigletRevision
-        fields = ["id", "version", "content", "comment", "author_username", "created_at", "is_intended"]
+        model = DeviceRevision
+        fields = ["id", "device", "version", "content", "comment", "author_username", "created_at", "is_intended"]
 
     def get_is_intended(self, obj):
-        return obj.configlet.intended_revision_id == obj.id
-
-
-class ConfigletSerializer(serializers.ModelSerializer):
-    platform_display = serializers.CharField(source="get_platform_display", read_only=True)
-    content = serializers.CharField(required=False, allow_blank=True)
-    device_count = serializers.SerializerMethodField()
-    assigned_devices = serializers.SerializerMethodField()
-    created_by_username = serializers.CharField(source="created_by.username", read_only=True, default="")
-    updated_by_username = serializers.CharField(source="updated_by.username", read_only=True, default="")
-    comment = serializers.CharField(write_only=True, required=False, allow_blank=True, default="")
-
-    class Meta:
-        model = Configlet
-        fields = [
-            "id",
-            "name",
-            "description",
-            "platform",
-            "platform_display",
-            "content",
-            "version",
-            "device_count",
-            "assigned_devices",
-            "created_by_username",
-            "updated_by_username",
-            "created_at",
-            "updated_at",
-            "comment",
-            "intended_revision",
-            "intended_version",
-            "intended_content",
-        ]
-        read_only_fields = [
-            "id",
-            "version",
-            "device_count",
-            "assigned_devices",
-            "created_by_username",
-            "updated_by_username",
-            "created_at",
-            "updated_at",
-            "intended_revision",
-            "intended_version",
-            "intended_content",
-        ]
-
-    def get_device_count(self, obj):
-        return Device.objects.filter(configlet=obj).count()
-
-    def get_assigned_devices(self, obj):
-        return [
-            {"id": d.id, "hostname": d.hostname, "platform": d.platform, "status": d.status}
-            for d in Device.objects.filter(configlet=obj).order_by("hostname")
-        ]
+        return obj.device.intended_revision_id == obj.id
 
 
 class DeviceSerializer(serializers.ModelSerializer):
@@ -152,8 +97,10 @@ class DeviceSerializer(serializers.ModelSerializer):
     transport_display = serializers.CharField(source="get_transport_display", read_only=True)
     status_display = serializers.CharField(source="get_status_display", read_only=True)
     vendor = serializers.CharField(read_only=True)
-    configlet_name = serializers.CharField(source="configlet.name", read_only=True, default=None)
-    configlet_version = serializers.IntegerField(source="configlet.intended_version", read_only=True, default=None)
+    intended_revision = serializers.PrimaryKeyRelatedField(read_only=True)
+    intended_version = serializers.IntegerField(source="intended_revision.version", read_only=True, default=None)
+    intended_content = serializers.CharField(source="intended_revision.content", read_only=True, default="")
+    revision_count = serializers.SerializerMethodField()
     has_credentials = serializers.SerializerMethodField()
     pending_tasks_count = serializers.SerializerMethodField()
     password = serializers.CharField(write_only=True, required=False, allow_blank=True)
@@ -182,9 +129,10 @@ class DeviceSerializer(serializers.ModelSerializer):
             "enable_secret",
             "has_credentials",
             "verify_ssl",
-            "configlet",
-            "configlet_name",
-            "configlet_version",
+            "intended_revision",
+            "intended_version",
+            "intended_content",
+            "revision_count",
             "running_config",
             "intended_config",
             "status",
@@ -201,8 +149,10 @@ class DeviceSerializer(serializers.ModelSerializer):
             "transport_display",
             "status_display",
             "vendor",
-            "configlet_name",
-            "configlet_version",
+            "intended_revision",
+            "intended_version",
+            "intended_content",
+            "revision_count",
             "has_credentials",
             "intended_config",
             "status",
@@ -211,6 +161,9 @@ class DeviceSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
         ]
+
+    def get_revision_count(self, obj) -> int:
+        return obj.revisions.count()
 
     def get_has_credentials(self, obj) -> bool:
         return bool(obj.username and obj.password)
@@ -256,9 +209,8 @@ class TaskListSerializer(serializers.ModelSerializer):
             "device_platform",
             "device_platform_display",
             "device_connection_mode",
-            "configlet",
-            "configlet_name",
-            "configlet_version",
+            "revision",
+            "revision_version",
             "action",
             "action_display",
             "status",

@@ -54,19 +54,7 @@
       >
         {{ stats.totals.out_of_sync_devices }}
       </span>
-      <span class="kpi-foot">Running ≠ Configlet</span>
-    </div>
-    <div
-      class="kpi-card"
-      role="button"
-      tabindex="0"
-      (click)="go('/configlets')"
-      (keydown.enter)="go('/configlets')"
-      (keydown.space)="go('/configlets')"
-    >
-      <span class="kpi-label">{{ "nav.configlets" | translate }}</span>
-      <span class="kpi-value info">{{ stats.totals.configlets }}</span>
-      <span class="kpi-foot">EOS · IOS · IOS XE</span>
+      <span class="kpi-foot">Running ≠ Intended</span>
     </div>
     <div
       class="kpi-card"
@@ -236,7 +224,7 @@
               <th class="left">{{ "dashboard.task" | translate }}</th>
               <th class="left">{{ "tasks.device" | translate }}</th>
               <th class="left">{{ "common.platform" | translate }}</th>
-              <th class="left">{{ "common.configlet" | translate }}</th>
+              <th class="left">{{ "tasks.revision" | translate }}</th>
               <th class="left">{{ "common.diff" | translate }}</th>
               <th class="left">{{ "common.status" | translate }}</th>
             </tr>
@@ -256,9 +244,10 @@
                   >
                 </td>
                 <td class="left">
-                  {{ t.configlet_name || "—" }}
-                  @if (t.configlet_version) {
-                    <span class="muted small">v{{ t.configlet_version }}</span>
+                  @if (t.revision_version) {
+                    <span>v{{ t.revision_version }}</span>
+                  } @else {
+                    <span>—</span>
                   }
                 </td>
                 <td class="left">

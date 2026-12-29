@@ -71,7 +71,6 @@ export class GlobalSearchComponent implements OnInit, OnDestroy {
   groupLabel(type: SearchType): string {
     const keys: Record<SearchType, string> = {
       devices: "nav.devices",
-      configlets: "nav.configlets",
       tasks: "nav.tasks",
       changeControls: "nav.changeControls",
     };
@@ -81,7 +80,6 @@ export class GlobalSearchComponent implements OnInit, OnDestroy {
   resultLink(type: SearchType, id: number): unknown[] {
     const routes: Record<SearchType, string> = {
       devices: "/devices",
-      configlets: "/configlets",
       tasks: "/tasks",
       changeControls: "/change-controls",
     };
