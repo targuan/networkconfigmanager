@@ -187,7 +187,10 @@
     "initialRunningConfig": "Running-config initiale (simulateur)",
     "site": "Site / Localisation",
     "requiredFields": "Hostname et IP de management sont requis.",
-    "saveError": "Erreur lors de la sauvegarde."
+    "saveError": "Erreur lors de la sauvegarde.",
+    "applyIntended": "Appliquer la config cible ({{count}})",
+    "applyIntendedSuccess": "{{created}} tâche(s) créée(s), {{skipped}} ignorée(s).",
+    "applyIntendedError": "Échec de l'application groupée."
   },
   "deviceDetail": {
     "title": "Équipement",

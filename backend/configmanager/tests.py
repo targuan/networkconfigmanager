@@ -847,3 +847,152 @@ class SearchTests(TestCase):
             call_command("rebuild_search_index", stdout=StringIO())
         self.assertTrue(mock_client.index.called)
         self.assertTrue(mock_client.indices.create.called)
+
+
+@override_settings(
+    CELERY_TASK_ALWAYS_EAGER=True,
+    CHANNEL_LAYERS={"default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}},
+)
+class TaskActionTests(TestCase):
+    def setUp(self):
+        self.operator = User.objects.create_user(username="op1", password="password123")
+        self.operator.roles.add(Role.objects.get_or_create(name=Role.Name.OPERATOR)[0])
+        self.approver = User.objects.create_user(username="app1", password="password123")
+        self.approver.roles.add(Role.objects.get_or_create(name=Role.Name.APPROVER)[0])
+        self.client = APIClient()
+        self.device1 = Device.objects.create(
+            hostname="LEAF-01",
+            management_ip="10.0.0.1",
+            platform=PlatformChoices.EOS,
+            connection_mode=Device.ConnectionMode.SIMULATED,
+            transport=Device.Transport.SIMULATED,
+            running_config="hostname LEAF-01\n",
+        )
+        self.device2 = Device.objects.create(
+            hostname="LEAF-02",
+            management_ip="10.0.0.2",
+            platform=PlatformChoices.EOS,
+            connection_mode=Device.ConnectionMode.SIMULATED,
+            transport=Device.Transport.SIMULATED,
+            running_config="hostname LEAF-02\n",
+        )
+        self.device_no_cfg = Device.objects.create(
+            hostname="NO-CFG",
+            management_ip="10.0.0.3",
+            platform=PlatformChoices.EOS,
+            connection_mode=Device.ConnectionMode.SIMULATED,
+            transport=Device.Transport.SIMULATED,
+        )
+        self.configlet1 = create_configlet("EOS-Base-1", "hostname LEAF-01\nvlan 10\n", author=self.operator)
+        self.configlet2 = create_configlet("EOS-Base-2", "hostname LEAF-02\nvlan 20\n", author=self.operator)
+        from .services.task_service import assign_configlet_to_device
+
+        assign_configlet_to_device(self.device1, self.configlet1)
+        assign_configlet_to_device(self.device2, self.configlet2)
+
+    def _auth(self, user):
+        self.client.force_authenticate(user=user)
+
+    def _make_task(self, device, **kwargs):
+        return Task.objects.create(
+            device=device,
+            configlet=device.configlet,
+            configlet_name=device.configlet.name if device.configlet else "",
+            configlet_version=1,
+            description="Test task",
+            proposed_config="hostname X\n",
+            **kwargs,
+        )
+
+    def test_cancel_pending_task_without_change_control(self):
+        task = self._make_task(self.device1)
+        self._auth(self.operator)
+        res = self.client.post(f"/api/tasks/{task.id}/cancel/")
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertEqual(res.data["status"], Task.Status.CANCELLED)
+        task.refresh_from_db()
+        self.assertEqual(task.status, Task.Status.CANCELLED)
+
+    def test_cancel_pending_task_in_change_control_is_rejected(self):
+        cc = ChangeControl.objects.create(title="CC", created_by=self.operator)
+        task = self._make_task(self.device1, change_control=cc)
+        self._auth(self.operator)
+        res = self.client.post(f"/api/tasks/{task.id}/cancel/")
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+        task.refresh_from_db()
+        self.assertEqual(task.status, Task.Status.PENDING)
+
+    def test_cancel_non_pending_task_is_rejected(self):
+        for task_status in (Task.Status.IN_CHANGE_CONTROL, Task.Status.APPROVED, Task.Status.COMPLETED):
+            task = self._make_task(self.device1, status=task_status)
+            self._auth(self.operator)
+            res = self.client.post(f"/api/tasks/{task.id}/cancel/")
+            self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+            task.refresh_from_db()
+            self.assertEqual(task.status, task_status)
+
+    def test_cancel_is_forbidden_for_approver(self):
+        task = self._make_task(self.device1)
+        self._auth(self.approver)
+        res = self.client.post(f"/api/tasks/{task.id}/cancel/")
+        self.assertEqual(res.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_bulk_apply_intended_creates_tasks(self):
+        self._auth(self.operator)
+        res = self.client.post(
+            "/api/devices/bulk-apply-intended/",
+            {"device_ids": [self.device1.id, self.device2.id]},
+            format="json",
+        )
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(res.data["created"]), 2)
+        self.assertEqual(res.data["skipped"], [])
+        for item in res.data["created"]:
+            task = Task.objects.get(id=item["task_id"])
+            self.assertEqual(task.status, Task.Status.PENDING)
+            self.assertEqual(task.action, Task.Action.APPLY_CONFIGLET)
+            self.assertEqual(task.device_id, item["device_id"])
+            self.assertEqual(task.configlet_revision, task.device.configlet.intended_revision)
+            self.assertIn("(forced)", task.description)
+
+    def test_bulk_apply_intended_skips_devices_without_configlet(self):
+        self._auth(self.operator)
+        res = self.client.post(
+            "/api/devices/bulk-apply-intended/",
+            {"device_ids": [self.device1.id, self.device_no_cfg.id, 99999]},
+            format="json",
+        )
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(res.data["created"]), 1)
+        self.assertEqual(len(res.data["skipped"]), 2)
+        reasons = [s["reason"] for s in res.data["skipped"]]
+        self.assertTrue(any("no configlet" in r for r in reasons))
+        self.assertTrue(any("not found" in r for r in reasons))
+
+    def test_bulk_apply_intended_supersedes_previous_pending_task(self):
+        old_task = self._make_task(self.device1)
+        self._auth(self.operator)
+        res = self.client.post(
+            "/api/devices/bulk-apply-intended/",
+            {"device_ids": [self.device1.id]},
+            format="json",
+        )
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        old_task.refresh_from_db()
+        self.assertEqual(old_task.status, Task.Status.SUPERSEDED)
+        new_task = Task.objects.get(id=res.data["created"][0]["task_id"])
+        self.assertEqual(new_task.status, Task.Status.PENDING)
+
+    def test_bulk_apply_intended_forbidden_for_approver(self):
+        self._auth(self.approver)
+        res = self.client.post(
+            "/api/devices/bulk-apply-intended/",
+            {"device_ids": [self.device1.id]},
+            format="json",
+        )
+        self.assertEqual(res.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_bulk_apply_intended_requires_device_ids(self):
+        self._auth(self.operator)
+        res = self.client.post("/api/devices/bulk-apply-intended/", {"device_ids": []}, format="json")
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)

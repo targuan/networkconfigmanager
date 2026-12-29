@@ -505,7 +505,7 @@ class TaskViewSet(viewsets.ReadOnlyModelViewSet):
     @action(detail=True, methods=["post"], permission_classes=[IsOperatorOrAdmin])
     def cancel(self, request, pk=None):
         task = self.get_object()
-        if task.status != Task.Status.PENDING:
+        if task.status != Task.Status.PENDING or task.change_control_id is not None:
             return Response(
                 {"detail": "Only a pending task (outside a Change Control) can be cancelled."},
                 status=status.HTTP_400_BAD_REQUEST,
@@ -682,3 +682,29 @@ def search_view(request):
     except ValueError:
         return Response({"detail": "Invalid pagination parameters."}, status=status.HTTP_400_BAD_REQUEST)
     return Response(search(query, types, page=page, page_size=page_size))
+
+
+@api_view(["POST"])
+@permission_classes([IsOperatorOrAdmin])
+def bulk_apply_intended_view(request):
+    """Create apply_configlet tasks for a list of devices (forced push of the
+    configlet intended revision). Devices without an assignable intended
+    revision are skipped with a reason."""
+    from .services.task_service import create_forced_apply_task
+
+    device_ids = request.data.get("device_ids", [])
+    if not isinstance(device_ids, list) or not device_ids:
+        return Response({"detail": "device_ids must be a non-empty list."}, status=status.HTTP_400_BAD_REQUEST)
+    created = []
+    skipped = []
+    for device_id in device_ids:
+        device = Device.objects.select_related("configlet").filter(pk=device_id).first()
+        if device is None:
+            skipped.append({"device_id": device_id, "reason": "Device not found."})
+            continue
+        try:
+            task = create_forced_apply_task(device, user=request.user)
+            created.append({"device_id": device.id, "hostname": device.hostname, "task_id": task.id})
+        except ValueError as exc:
+            skipped.append({"device_id": device.id, "hostname": device.hostname, "reason": str(exc)})
+    return Response({"created": created, "skipped": skipped})

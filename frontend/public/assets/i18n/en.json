@@ -187,7 +187,10 @@
     "initialRunningConfig": "Initial running-config (simulator)",
     "site": "Site / Location",
     "requiredFields": "Hostname and management IP are required.",
-    "saveError": "Error during save."
+    "saveError": "Error during save.",
+    "applyIntended": "Apply intended ({{count}})",
+    "applyIntendedSuccess": "{{created}} task(s) created, {{skipped}} skipped.",
+    "applyIntendedError": "Bulk apply failed."
   },
   "deviceDetail": {
     "title": "Device",

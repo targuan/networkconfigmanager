@@ -151,6 +151,25 @@ def promote_revision_to_intended(configlet: Configlet, revision: ConfigletRevisi
     return created_tasks
 
 
+def create_forced_apply_task(device: Device, user=None) -> Task:
+    """Create an apply_configlet task for the device's configlet intended
+    revision (forced push), superseding previous standalone pending tasks."""
+    if device.configlet is None:
+        raise ValueError(f"Device '{device.hostname}' has no configlet assigned.")
+    revision = device.configlet.intended_revision
+    if revision is None:
+        raise ValueError(f"Configlet '{device.configlet.name}' has no intended revision to apply.")
+    update_device_sync_status(device)
+    return create_task_for_device(
+        device=device,
+        configlet=device.configlet,
+        revision=revision,
+        user=user,
+        action=Task.Action.APPLY_CONFIGLET,
+        description=f"Apply intended {device.configlet.name} v{revision.version} on {device.hostname} (forced)",
+    )
+
+
 def refresh_task_diff(task: Task) -> tuple[Task, bool, str]:
     """Fetch fresh running-config from device driver and recompute task diff."""
     driver = get_driver(task.device)

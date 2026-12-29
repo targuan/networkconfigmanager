@@ -58,7 +58,7 @@
             {{ "taskDetail.refreshDiff" | translate }}
           </button>
         }
-        @if (task.status === "pending") {
+        @if (task.status === "pending" && !task.change_control) {
           <button class="btn btn-sm btn-danger-outline" (click)="cancelTask()">
             {{ "taskDetail.cancelTask" | translate }}
           </button>

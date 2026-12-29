@@ -94,6 +94,16 @@ export class ApiService {
     );
   }
 
+  bulkApplyIntended(deviceIds: number[]): Observable<{
+    created: { device_id: number; hostname: string; task_id: number }[];
+    skipped: { device_id: number; hostname?: string; reason: string }[];
+  }> {
+    return this.http.post<{
+      created: { device_id: number; hostname: string; task_id: number }[];
+      skipped: { device_id: number; hostname?: string; reason: string }[];
+    }>("/api/devices/bulk-apply-intended/", { device_ids: deviceIds });
+  }
+
   testDeviceConnection(deviceId: number): Observable<DriverTestResult> {
     return this.http.post<DriverTestResult>(
       `/api/devices/${deviceId}/test-connection/`,
