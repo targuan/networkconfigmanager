@@ -277,9 +277,7 @@
         <div class="card-block">
           <app-diff-viewer
             [title]="
-              t.configlet_name
-                ? t.configlet_name + ' (v' + t.configlet_version + ')'
-                : t.action_display
+              t.revision_version ? 'v' + t.revision_version : t.action_display
             "
             [unifiedDiff]="t.diff_unified"
             [rows]="t.diff_rows"

@@ -68,34 +68,9 @@ export interface AuthResponse {
   user: User;
 }
 
-export interface ConfigletDeviceRef {
+export interface DeviceRevision {
   id: number;
-  hostname: string;
-  platform: Platform;
-  status: DeviceStatus;
-}
-
-export interface Configlet {
-  id: number;
-  name: string;
-  description: string;
-  platform: TargetPlatform;
-  platform_display: string;
-  content: string;
-  version: number;
-  intended_revision: number | null;
-  intended_version: number;
-  intended_content: string;
-  device_count: number;
-  assigned_devices: ConfigletDeviceRef[];
-  created_by_username: string;
-  updated_by_username: string;
-  created_at: string;
-  updated_at: string;
-}
-
-export interface ConfigletRevision {
-  id: number;
+  device: number;
   version: number;
   content: string;
   comment: string;
@@ -104,9 +79,9 @@ export interface ConfigletRevision {
   is_intended: boolean;
 }
 
-export interface ConfigletRevisionDiffResponse {
-  configlet_id: number;
-  revision: ConfigletRevision;
+export interface DeviceRevisionDiffResponse {
+  device_id: number;
+  revision: DeviceRevision;
   compare: string;
   from_label: string;
   to_label: string;
@@ -116,7 +91,7 @@ export interface ConfigletRevisionDiffResponse {
 }
 
 export interface PromoteRevisionResponse {
-  configlet: Configlet;
+  device: Device;
   created_task_ids: number[];
   created_tasks: TaskDetail[];
 }
@@ -142,9 +117,10 @@ export interface Device {
   enable_secret?: string;
   has_credentials: boolean;
   verify_ssl: boolean;
-  configlet: number | null;
-  configlet_name: string | null;
-  configlet_version: number | null;
+  intended_revision: number | null;
+  intended_version: number | null;
+  intended_content: string;
+  revision_count: number;
   running_config: string;
   intended_config: string;
   status: DeviceStatus;
@@ -174,7 +150,7 @@ export interface DiffRow {
 export interface DeviceDiffResponse {
   device_id: number;
   hostname: string;
-  configlet_name: string | null;
+  intended_version: number | null;
   diff_unified: string;
   diff_stats: DiffStats;
   diff_rows: DiffRow[];
@@ -187,9 +163,8 @@ export interface TaskSummary {
   device_platform: Platform;
   device_platform_display: string;
   device_connection_mode: ConnectionMode;
-  configlet: number | null;
-  configlet_name: string;
-  configlet_version: number | null;
+  revision: number | null;
+  revision_version: number | null;
   action: "apply_configlet" | "remove_configlet" | "rollback";
   action_display: string;
   status: TaskStatus;
@@ -252,7 +227,6 @@ export interface ChangeControlDetail extends ChangeControlSummary {
 export interface DashboardStats {
   totals: {
     devices: number;
-    configlets: number;
     pending_tasks: number;
     pending_approval_ccs: number;
     approved_ccs: number;
@@ -274,7 +248,7 @@ export interface DriverTestResult {
   error?: string;
 }
 
-export type SearchType = "devices" | "configlets" | "tasks" | "changeControls";
+export type SearchType = "devices" | "tasks" | "changeControls";
 
 export interface SearchResultItem {
   id: number;

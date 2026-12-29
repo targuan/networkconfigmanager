@@ -9,31 +9,15 @@ from .drivers.real_netmiko import AristaEAPIDriver, NetmikoDriver
 from .drivers.simulator import SimulatedDriver
 from .models import (
     ChangeControl,
-    Configlet,
-    ConfigletRevision,
     Device,
+    DeviceRevision,
     PlatformChoices,
     Role,
     RunningConfigSnapshot,
     Task,
     User,
 )
-
-
-def create_configlet(name, content, platform=Configlet.TargetPlatform.EOS, author=None, intended=True):
-    """Create a configlet with a v1 revision, intended by default."""
-    configlet = Configlet.objects.create(name=name, platform=platform)
-    revision = ConfigletRevision.objects.create(
-        configlet=configlet,
-        version=1,
-        content=content,
-        comment="Initial",
-        author=author,
-    )
-    if intended:
-        configlet.intended_revision = revision
-        configlet.save(update_fields=["intended_revision"])
-    return configlet
+from .services.task_service import update_device_sync_status
 
 
 @override_settings(
@@ -67,36 +51,40 @@ class NetworkConfigManagerWorkflowTests(TestCase):
             transport=Device.Transport.SIMULATED,
             running_config="hostname SW-IOS-01\n",
         )
-        self.eos_configlet = create_configlet(
-            name="EOS-Leaf-Base",
+        self.eos_revision = DeviceRevision.objects.create(
+            device=self.eos_device,
+            version=1,
             content="hostname LEAF-01\nvlan 10\n   name NEW\nvlan 20\n   name PROD\n",
+            comment="Initial",
             author=self.operator,
         )
+        self.eos_device.intended_revision = self.eos_revision
+        self.eos_device.save(update_fields=["intended_revision"])
+        update_device_sync_status(self.eos_device)
 
     def _auth(self, user):
         self.client.force_authenticate(user=user)
 
-    def _promote_latest(self, configlet):
-        """Promote the configlet's latest revision; return created task ids."""
+    def _promote(self, device, revision):
+        """Promote a device revision through the API; return created task ids."""
         self._auth(self.operator)
         res = self.client.post(
-            f"/api/configlets/{configlet.id}/promote-revision/",
-            {"revision_id": configlet.latest_revision.id},
+            f"/api/devices/{device.id}/promote-revision/",
+            {"revision_id": revision.id},
             format="json",
         )
         self.assertEqual(res.status_code, status.HTTP_200_OK)
         return res.data["created_task_ids"]
 
-    def _assign_and_promote(self, configlet, device):
-        """Assign a configlet to a device then promote its latest revision."""
+    def _create_revision(self, device, content, comment=""):
         self._auth(self.operator)
         res = self.client.post(
-            f"/api/devices/{device.id}/assign-configlet/",
-            {"configlet_id": configlet.id},
+            f"/api/devices/{device.id}/revisions/",
+            {"content": content, "comment": comment},
             format="json",
         )
-        self.assertEqual(res.status_code, status.HTTP_200_OK)
-        return self._promote_latest(configlet)
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED)
+        return res.data
 
     def test_devices_list_is_paginated(self):
         self._auth(self.operator)
@@ -144,22 +132,20 @@ class NetworkConfigManagerWorkflowTests(TestCase):
     def test_detect_drift_task_alerts_on_new_drift(self):
         from .tasks import detect_drift_task
 
-        configlet = create_configlet(
-            name="EOS-Real",
-            content="hostname REAL-01\nvlan 99\n",
-            author=self.operator,
-        )
+        content = "hostname REAL-01\nvlan 99\n"
         device = Device.objects.create(
             hostname="REAL-01",
             management_ip="10.0.0.99",
             platform=PlatformChoices.EOS,
             connection_mode=Device.ConnectionMode.REAL,
             transport=Device.Transport.SSH_NETMIKO,
-            configlet=configlet,
-            running_config=configlet.content,
-            intended_config=configlet.content,
+            running_config=content,
+            intended_config=content,
             status=Device.SyncStatus.IN_SYNC,
         )
+        revision = DeviceRevision.objects.create(device=device, version=1, content=content, author=self.operator)
+        device.intended_revision = revision
+        device.save(update_fields=["intended_revision"])
         fake_res = MagicMock(
             success=True,
             running_config="hostname REAL-01\nvlan 100\n",
@@ -197,89 +183,55 @@ class NetworkConfigManagerWorkflowTests(TestCase):
         )
         self.assertIsInstance(get_driver(real_iosxe), NetmikoDriver)
 
-    def test_assign_then_promote_creates_task_and_diff(self):
-        self._auth(self.operator)
-        # Assignment is linkage only: no task is created.
-        res = self.client.post(
-            f"/api/devices/{self.eos_device.id}/assign-configlet/",
-            {"configlet_id": self.eos_configlet.id},
-            format="json",
-        )
-        self.assertEqual(res.status_code, status.HTTP_200_OK)
-        self.assertNotIn("task", res.data)
+    def test_promote_creates_task_and_diff(self):
+        self.eos_device.refresh_from_db()
+        self.assertEqual(self.eos_device.intended_revision, self.eos_revision)
+        self.assertEqual(self.eos_device.intended_config, self.eos_revision.content)
+        self.assertEqual(self.eos_device.status, Device.SyncStatus.OUT_OF_SYNC)
         self.assertEqual(Task.objects.count(), 0)
 
-        self.eos_device.refresh_from_db()
-        self.assertEqual(self.eos_device.configlet, self.eos_configlet)
-        self.assertEqual(self.eos_device.intended_config, self.eos_configlet.intended_content)
-        self.assertEqual(self.eos_device.status, Device.SyncStatus.OUT_OF_SYNC)
-
         # Promoting the intended revision triggers the push task.
-        task_ids = self._promote_latest(self.eos_configlet)
+        task_ids = self._promote(self.eos_device, self.eos_revision)
         self.assertEqual(len(task_ids), 1)
         task = Task.objects.get(id=task_ids[0])
         self.assertEqual(task.status, Task.Status.PENDING)
-        self.assertEqual(task.configlet_revision, self.eos_configlet.intended_revision)
+        self.assertEqual(task.revision, self.eos_revision)
+        self.assertEqual(task.revision_version, 1)
         self.assertTrue(task.diff_stats["has_changes"])
         self.assertIn("+   name NEW", task.diff_unified)
         self.assertIn("-   name OLD", task.diff_unified)
 
-    def test_promote_without_device_records_intended_without_task(self):
-        configlet = create_configlet("EOS-NoDevice", "hostname X\n", author=self.operator)
-        rev2 = ConfigletRevision.objects.create(
-            configlet=configlet,
-            version=2,
-            content="hostname X\nvlan 5\n",
-            comment="Add VLAN 5",
+    def test_promote_revision_of_other_device_is_rejected(self):
+        other_revision = DeviceRevision.objects.create(
+            device=self.ios_device,
+            version=1,
+            content="hostname SW-IOS-01\nvlan 5\n",
             author=self.operator,
         )
         self._auth(self.operator)
         res = self.client.post(
-            f"/api/configlets/{configlet.id}/promote-revision/",
-            {"revision_id": rev2.id},
+            f"/api/devices/{self.eos_device.id}/promote-revision/",
+            {"revision_id": other_revision.id},
             format="json",
         )
-        self.assertEqual(res.status_code, status.HTTP_200_OK)
-        self.assertEqual(res.data["created_task_ids"], [])
-        configlet.refresh_from_db()
-        self.assertEqual(configlet.intended_revision, rev2)
-        self.assertEqual(configlet.intended_version, 2)
+        self.assertEqual(res.status_code, status.HTTP_404_NOT_FOUND)
         self.assertEqual(Task.objects.count(), 0)
 
     def test_new_revision_then_promotion_supersedes_old_task(self):
-        self._auth(self.operator)
-        self.client.post(
-            f"/api/devices/{self.eos_device.id}/assign-configlet/",
-            {"configlet_id": self.eos_configlet.id},
-            format="json",
-        )
-        old_task = Task.objects.get(id=self._promote_latest(self.eos_configlet)[0])
+        old_task = Task.objects.get(id=self._promote(self.eos_device, self.eos_revision)[0])
 
         # Creating a revision does not create any task and does not change intended.
-        r2 = self.client.post(
-            f"/api/configlets/{self.eos_configlet.id}/revisions/",
-            {"content": "hostname LEAF-01\nvlan 30\n   name V30\n", "comment": "Add VLAN 30"},
-            format="json",
-        )
-        self.assertEqual(r2.status_code, status.HTTP_201_CREATED)
-        self.assertEqual(r2.data["version"], 2)
-        self.assertFalse(r2.data["is_intended"])
+        r2 = self._create_revision(self.eos_device, "hostname LEAF-01\nvlan 30\n   name V30\n", comment="Add VLAN 30")
+        self.assertEqual(r2["version"], 2)
+        self.assertFalse(r2["is_intended"])
         self.assertEqual(Task.objects.count(), 1)
-        self.eos_configlet.refresh_from_db()
-        self.assertEqual(self.eos_configlet.intended_version, 1)
-
-        # Direct content update through PATCH is rejected.
-        r3 = self.client.patch(
-            f"/api/configlets/{self.eos_configlet.id}/",
-            {"content": "hostname LEAF-01\n"},
-            format="json",
-        )
-        self.assertEqual(r3.status_code, status.HTTP_400_BAD_REQUEST)
+        self.eos_device.refresh_from_db()
+        self.assertEqual(self.eos_device.intended_revision.version, 1)
 
         # Promoting v2 supersedes the old pending task and creates a new one.
         r4 = self.client.post(
-            f"/api/configlets/{self.eos_configlet.id}/promote-revision/",
-            {"revision_id": r2.data["id"]},
+            f"/api/devices/{self.eos_device.id}/promote-revision/",
+            {"revision_id": r2["id"]},
             format="json",
         )
         self.assertEqual(r4.status_code, status.HTTP_200_OK)
@@ -287,31 +239,19 @@ class NetworkConfigManagerWorkflowTests(TestCase):
         self.assertEqual(old_task.status, Task.Status.SUPERSEDED)
         new_task = Task.objects.get(id=r4.data["created_task_ids"][0])
         self.assertEqual(new_task.status, Task.Status.PENDING)
-        self.assertEqual(new_task.configlet_version, 2)
-        self.assertEqual(new_task.configlet_revision_id, r2.data["id"])
+        self.assertEqual(new_task.revision_version, 2)
+        self.assertEqual(new_task.revision_id, r2["id"])
         self.assertIn("+vlan 30", new_task.diff_unified)
-        self.eos_configlet.refresh_from_db()
-        self.assertEqual(self.eos_configlet.intended_version, 2)
+        self.eos_device.refresh_from_db()
+        self.assertEqual(self.eos_device.intended_revision.version, 2)
 
     def test_revision_diff_vs_running_and_vs_revision(self):
-        self._auth(self.operator)
-        self.client.post(
-            f"/api/devices/{self.eos_device.id}/assign-configlet/",
-            {"configlet_id": self.eos_configlet.id},
-            format="json",
-        )
-        rev1 = self.eos_configlet.revisions.get(version=1)
-        r2 = self.client.post(
-            f"/api/configlets/{self.eos_configlet.id}/revisions/",
-            {"content": "hostname LEAF-01\nvlan 30\n   name V30\n"},
-            format="json",
-        )
-        rev2_id = r2.data["id"]
+        rev1 = self.eos_revision
+        r2 = self._create_revision(self.eos_device, "hostname LEAF-01\nvlan 30\n   name V30\n")
+        rev2_id = r2["id"]
 
-        # Diff of v2 against the associated device running config.
-        res = self.client.get(
-            f"/api/configlets/{self.eos_configlet.id}/revisions/diff/?revision={rev2_id}&compare=running"
-        )
+        # Diff of v2 against the device running config.
+        res = self.client.get(f"/api/devices/{self.eos_device.id}/revisions/diff/?revision={rev2_id}&compare=running")
         self.assertEqual(res.status_code, status.HTTP_200_OK)
         self.assertIn("running-config", res.data["from_label"])
         self.assertIn(":v2", res.data["to_label"])
@@ -319,90 +259,37 @@ class NetworkConfigManagerWorkflowTests(TestCase):
         self.assertTrue(len(res.data["diff_rows"]) > 0)
 
         # Diff of v2 against v1.
-        res = self.client.get(
-            f"/api/configlets/{self.eos_configlet.id}/revisions/diff/?revision={rev2_id}&compare={rev1.id}"
-        )
+        res = self.client.get(f"/api/devices/{self.eos_device.id}/revisions/diff/?revision={rev2_id}&compare={rev1.id}")
         self.assertEqual(res.status_code, status.HTTP_200_OK)
         self.assertIn(":v1", res.data["from_label"])
         self.assertIn(":v2", res.data["to_label"])
 
         # Comparing a revision with itself is rejected.
-        res = self.client.get(
-            f"/api/configlets/{self.eos_configlet.id}/revisions/diff/?revision={rev2_id}&compare={rev2_id}"
-        )
+        res = self.client.get(f"/api/devices/{self.eos_device.id}/revisions/diff/?revision={rev2_id}&compare={rev2_id}")
         self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
 
-        # Running-config comparison requires an associated device.
-        other = create_configlet("EOS-Isolated", "hostname ISO\n", author=self.operator)
-        res = self.client.get(f"/api/configlets/{other.id}/revisions/diff/?compare=running")
-        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+        # Default target is the latest revision.
+        res = self.client.get(f"/api/devices/{self.eos_device.id}/revisions/diff/")
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertEqual(res.data["revision"]["id"], rev2_id)
 
     def test_revision_creation_forbidden_for_approver(self):
         self._auth(self.approver)
         res = self.client.post(
-            f"/api/configlets/{self.eos_configlet.id}/revisions/",
+            f"/api/devices/{self.eos_device.id}/revisions/",
             {"content": "hostname LEAF-01\n"},
             format="json",
         )
         self.assertEqual(res.status_code, status.HTTP_403_FORBIDDEN)
         res = self.client.post(
-            f"/api/configlets/{self.eos_configlet.id}/promote-revision/",
-            {"revision_id": self.eos_configlet.latest_revision.id},
+            f"/api/devices/{self.eos_device.id}/promote-revision/",
+            {"revision_id": self.eos_revision.id},
             format="json",
         )
         self.assertEqual(res.status_code, status.HTTP_403_FORBIDDEN)
 
-    def test_platform_mismatch_rejected(self):
-        self._auth(self.operator)
-        res = self.client.post(
-            f"/api/devices/{self.ios_device.id}/assign-configlet/",
-            {"configlet_id": self.eos_configlet.id},
-            format="json",
-        )
-        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
-
-    def test_assign_configlet_already_assigned_is_rejected(self):
-        self._auth(self.operator)
-        other_eos = Device.objects.create(
-            hostname="LEAF-02",
-            management_ip="10.0.0.3",
-            platform=PlatformChoices.EOS,
-            connection_mode=Device.ConnectionMode.SIMULATED,
-            transport=Device.Transport.SIMULATED,
-            running_config="hostname LEAF-02\n",
-        )
-        res = self.client.post(
-            f"/api/devices/{self.eos_device.id}/assign-configlet/",
-            {"configlet_id": self.eos_configlet.id},
-            format="json",
-        )
-        self.assertEqual(res.status_code, status.HTTP_200_OK)
-
-        res = self.client.post(
-            f"/api/devices/{other_eos.id}/assign-configlet/",
-            {"configlet_id": self.eos_configlet.id},
-            format="json",
-        )
-        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertIn("already assigned", res.data["detail"])
-        other_eos.refresh_from_db()
-        self.assertIsNone(other_eos.configlet)
-
-    def test_assign_same_configlet_to_same_device_is_idempotent(self):
-        self._auth(self.operator)
-        for _ in range(2):
-            res = self.client.post(
-                f"/api/devices/{self.eos_device.id}/assign-configlet/",
-                {"configlet_id": self.eos_configlet.id},
-                format="json",
-            )
-            self.assertEqual(res.status_code, status.HTTP_200_OK)
-        self.eos_device.refresh_from_db()
-        self.assertEqual(self.eos_device.configlet, self.eos_configlet)
-
     def test_full_change_control_workflow_with_sod(self):
-        self._auth(self.operator)
-        task_id = self._assign_and_promote(self.eos_configlet, self.eos_device)[0]
+        task_id = self._promote(self.eos_device, self.eos_revision)[0]
 
         # Create draft CC
         r_cc = self.client.post(
@@ -448,7 +335,7 @@ class NetworkConfigManagerWorkflowTests(TestCase):
         self.assertEqual(task.status, Task.Status.COMPLETED)
         self.eos_device.refresh_from_db()
         self.assertEqual(self.eos_device.status, Device.SyncStatus.IN_SYNC)
-        self.assertEqual(self.eos_device.running_config, self.eos_configlet.content)
+        self.assertEqual(self.eos_device.running_config, self.eos_revision.content)
 
         # Rollback task creation
         self._auth(self.operator)
@@ -458,8 +345,7 @@ class NetworkConfigManagerWorkflowTests(TestCase):
         self.assertIn("-   name NEW", r_rb.data["diff_unified"])
 
     def test_rejection_releases_tasks(self):
-        self._auth(self.operator)
-        task_id = self._assign_and_promote(self.eos_configlet, self.eos_device)[0]
+        task_id = self._promote(self.eos_device, self.eos_revision)[0]
         r_cc = self.client.post(
             "/api/change-controls/",
             {"title": "CC Rejet", "task_ids": [task_id]},
@@ -481,12 +367,8 @@ class NetworkConfigManagerWorkflowTests(TestCase):
         self.assertIsNone(task.change_control_id)
 
     def test_simulated_error_marks_cc_completed_with_errors(self):
-        bad_cfg = create_configlet(
-            name="EOS-Bad",
-            content="hostname LEAF-01\n__SIMULATE_ERROR__\n",
-            author=self.operator,
-        )
-        task_id = self._assign_and_promote(bad_cfg, self.eos_device)[0]
+        bad_revision = self._create_revision(self.eos_device, "hostname LEAF-01\n__SIMULATE_ERROR__\n")
+        task_id = self._promote(self.eos_device, DeviceRevision.objects.get(id=bad_revision["id"]))[0]
         r_cc = self.client.post(
             "/api/change-controls/",
             {"title": "CC Erreur", "task_ids": [task_id]},
@@ -510,8 +392,7 @@ class NetworkConfigManagerWorkflowTests(TestCase):
         self.assertEqual(r_cc.status_code, status.HTTP_403_FORBIDDEN)
 
     def test_execute_enqueues_celery_task_async(self):
-        self._auth(self.operator)
-        task_id = self._assign_and_promote(self.eos_configlet, self.eos_device)[0]
+        task_id = self._promote(self.eos_device, self.eos_revision)[0]
         r_cc = self.client.post(
             "/api/change-controls/",
             {"title": "CC Async", "task_ids": [task_id]},
@@ -534,8 +415,7 @@ class NetworkConfigManagerWorkflowTests(TestCase):
         self.assertEqual(r_exec.data["celery_task_id"], "celery-job-1234")
 
     def test_sync_running_config_and_refresh_diff_async_param(self):
-        self._auth(self.operator)
-        task_id = self._assign_and_promote(self.eos_configlet, self.eos_device)[0]
+        task_id = self._promote(self.eos_device, self.eos_revision)[0]
 
         fake_sync = MagicMock()
         fake_sync.id = "sync-job-1"
@@ -736,17 +616,17 @@ class SearchTests(TestCase):
             transport=Device.Transport.SIMULATED,
             running_config="hostname LEAF-01\n",
         )
-        self.configlet = create_configlet(
-            name="EOS-Leaf-Base",
+        self.revision = DeviceRevision.objects.create(
+            device=self.device,
+            version=1,
             content="hostname LEAF-01\nvlan 10\n",
             author=self.operator,
         )
         self.task = Task.objects.create(
             device=self.device,
-            configlet=self.configlet,
-            configlet_name=self.configlet.name,
-            configlet_version=1,
-            description="Apply EOS-Leaf-Base on LEAF-01",
+            revision=self.revision,
+            revision_version=1,
+            description="Apply revision v1 on LEAF-01",
             proposed_config="hostname LEAF-01\n",
         )
         self.cc = ChangeControl.objects.create(
@@ -768,10 +648,9 @@ class SearchTests(TestCase):
         res = self.client.get("/api/search/?q=leaf")
         self.assertEqual(res.status_code, status.HTTP_200_OK)
         groups = {g["type"]: g for g in res.data["groups"]}
-        self.assertEqual(set(groups), {"devices", "configlets", "tasks", "changeControls"})
+        self.assertEqual(set(groups), {"devices", "tasks", "changeControls"})
         self.assertEqual(groups["devices"]["results"][0]["label"], "LEAF-01")
         self.assertEqual(groups["devices"]["results"][0]["detail"], "10.0.0.1")
-        self.assertEqual(groups["configlets"]["total"], 1)
         self.assertEqual(groups["tasks"]["total"], 1)
         self.assertEqual(groups["tasks"]["results"][0]["label"], f"#{self.task.id}")
         self.assertEqual(groups["changeControls"]["total"], 0)
@@ -876,19 +755,23 @@ class TaskActionTests(TestCase):
             transport=Device.Transport.SIMULATED,
             running_config="hostname LEAF-02\n",
         )
-        self.device_no_cfg = Device.objects.create(
-            hostname="NO-CFG",
+        self.device_no_rev = Device.objects.create(
+            hostname="NO-REV",
             management_ip="10.0.0.3",
             platform=PlatformChoices.EOS,
             connection_mode=Device.ConnectionMode.SIMULATED,
             transport=Device.Transport.SIMULATED,
         )
-        self.configlet1 = create_configlet("EOS-Base-1", "hostname LEAF-01\nvlan 10\n", author=self.operator)
-        self.configlet2 = create_configlet("EOS-Base-2", "hostname LEAF-02\nvlan 20\n", author=self.operator)
-        from .services.task_service import assign_configlet_to_device
-
-        assign_configlet_to_device(self.device1, self.configlet1)
-        assign_configlet_to_device(self.device2, self.configlet2)
+        rev1 = DeviceRevision.objects.create(
+            device=self.device1, version=1, content="hostname LEAF-01\nvlan 10\n", author=self.operator
+        )
+        self.device1.intended_revision = rev1
+        self.device1.save(update_fields=["intended_revision"])
+        rev2 = DeviceRevision.objects.create(
+            device=self.device2, version=1, content="hostname LEAF-02\nvlan 20\n", author=self.operator
+        )
+        self.device2.intended_revision = rev2
+        self.device2.save(update_fields=["intended_revision"])
 
     def _auth(self, user):
         self.client.force_authenticate(user=user)
@@ -896,9 +779,8 @@ class TaskActionTests(TestCase):
     def _make_task(self, device, **kwargs):
         return Task.objects.create(
             device=device,
-            configlet=device.configlet,
-            configlet_name=device.configlet.name if device.configlet else "",
-            configlet_version=1,
+            revision=device.intended_revision,
+            revision_version=device.intended_revision.version if device.intended_revision else None,
             description="Test task",
             proposed_config="hostname X\n",
             **kwargs,
@@ -952,21 +834,21 @@ class TaskActionTests(TestCase):
             self.assertEqual(task.status, Task.Status.PENDING)
             self.assertEqual(task.action, Task.Action.APPLY_CONFIGLET)
             self.assertEqual(task.device_id, item["device_id"])
-            self.assertEqual(task.configlet_revision, task.device.configlet.intended_revision)
+            self.assertEqual(task.revision, task.device.intended_revision)
             self.assertIn("(forced)", task.description)
 
-    def test_bulk_apply_intended_skips_devices_without_configlet(self):
+    def test_bulk_apply_intended_skips_devices_without_revision(self):
         self._auth(self.operator)
         res = self.client.post(
             "/api/devices/bulk-apply-intended/",
-            {"device_ids": [self.device1.id, self.device_no_cfg.id, 99999]},
+            {"device_ids": [self.device1.id, self.device_no_rev.id, 99999]},
             format="json",
         )
         self.assertEqual(res.status_code, status.HTTP_200_OK)
         self.assertEqual(len(res.data["created"]), 1)
         self.assertEqual(len(res.data["skipped"]), 2)
         reasons = [s["reason"] for s in res.data["skipped"]]
-        self.assertTrue(any("no configlet" in r for r in reasons))
+        self.assertTrue(any("no intended revision" in r for r in reasons))
         self.assertTrue(any("not found" in r for r in reasons))
 
     def test_bulk_apply_intended_supersedes_previous_pending_task(self):

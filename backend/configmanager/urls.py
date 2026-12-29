@@ -7,7 +7,6 @@ from . import views
 router = DefaultRouter()
 router.register(r"users", views.UserViewSet, basename="user")
 router.register(r"roles", views.RoleViewSet, basename="role")
-router.register(r"configlets", views.ConfigletViewSet, basename="configlet")
 router.register(r"devices", views.DeviceViewSet, basename="device")
 router.register(r"tasks", views.TaskViewSet, basename="task")
 router.register(r"change-controls", views.ChangeControlViewSet, basename="change-control")

@@ -3,9 +3,8 @@ from django.utils import timezone
 
 from configmanager.models import (
     ChangeControl,
-    Configlet,
-    ConfigletRevision,
     Device,
+    DeviceRevision,
     PlatformChoices,
     Role,
     Task,
@@ -15,11 +14,11 @@ from configmanager.services.change_control_service import (
     create_change_control,
     submit_change_control,
 )
-from configmanager.services.task_service import assign_configlet_to_device, promote_revision_to_intended
+from configmanager.services.task_service import promote_revision_to_intended, update_device_sync_status
 
 
 class Command(BaseCommand):
-    help = "Initialize realistic demo data (EOS, IOS, IOS XE, configlets, tasks and Change Control)."
+    help = "Initialize realistic demo data (EOS, IOS, IOS XE, device revisions, tasks and Change Control)."
 
     def handle(self, *args, **options):
         # 1. Users with distinct RBAC roles
@@ -65,7 +64,7 @@ class Command(BaseCommand):
             self.stdout.write(self.style.WARNING("Devices already exist — seed skipped to avoid duplicates."))
             return
 
-        # 2. Configlets
+        # 2. Devices
         eos_spine_cfg = """!
 hostname PAR-DC1-SPINE01
 !
@@ -168,52 +167,8 @@ line vty 0 4
 !
 end"""
 
-        c_eos_spine = Configlet.objects.create(
-            name="EOS-Spine-DC1-Standard",
-            description="Reference BGP/ECMP configuration for Arista EOS spines in the PAR-DC1 datacenter.",
-            platform=Configlet.TargetPlatform.EOS,
-        )
-        revision = ConfigletRevision.objects.create(
-            configlet=c_eos_spine, version=1, content=eos_spine_cfg, comment="Initial baseline", author=operator
-        )
-        c_eos_spine.intended_revision = revision
-        c_eos_spine.save(update_fields=["intended_revision"])
-
-        c_eos_leaf = Configlet.objects.create(
-            name="EOS-Leaf-DC1-VLANs",
-            description="VLANs and L3 uplink template for Arista EOS Leaf switches.",
-            platform=Configlet.TargetPlatform.EOS,
-        )
-        revision = ConfigletRevision.objects.create(
-            configlet=c_eos_leaf, version=1, content=eos_leaf_cfg, comment="Initial baseline", author=operator
-        )
-        c_eos_leaf.intended_revision = revision
-        c_eos_leaf.save(update_fields=["intended_revision"])
-
-        c_iosxe_core = Configlet.objects.create(
-            name="IOSXE-Core-Campus",
-            description="SSH, NTP, Syslog and VLANs security baseline for Cisco Catalyst 9500 cores (IOS XE).",
-            platform=Configlet.TargetPlatform.IOSXE,
-        )
-        revision = ConfigletRevision.objects.create(
-            configlet=c_iosxe_core, version=1, content=iosxe_core_cfg, comment="Initial baseline", author=operator
-        )
-        c_iosxe_core.intended_revision = revision
-        c_iosxe_core.save(update_fields=["intended_revision"])
-
-        c_ios_access = Configlet.objects.create(
-            name="IOS-Access-Edge",
-            description="Standard hardening and access VLANs for Cisco IOS 2960X switches.",
-            platform=Configlet.TargetPlatform.IOS,
-        )
-        revision = ConfigletRevision.objects.create(
-            configlet=c_ios_access, version=1, content=ios_access_cfg, comment="Initial baseline", author=operator
-        )
-        c_ios_access.intended_revision = revision
-        c_ios_access.save(update_fields=["intended_revision"])
-
         # 3. Devices (simulated so full workflow works immediately)
-        Device.objects.create(
+        d_spine = Device.objects.create(
             hostname="PAR-DC1-SPINE01",
             management_ip="10.255.1.1",
             platform=PlatformChoices.EOS,
@@ -222,12 +177,15 @@ end"""
             site="Paris DC1",
             connection_mode=Device.ConnectionMode.SIMULATED,
             transport=Device.Transport.SIMULATED,
-            configlet=c_eos_spine,
             running_config=eos_spine_cfg,
-            intended_config=eos_spine_cfg,
-            status=Device.SyncStatus.IN_SYNC,
             last_sync_at=timezone.now(),
         )
+        spine_rev = DeviceRevision.objects.create(
+            device=d_spine, version=1, content=eos_spine_cfg, comment="Initial baseline", author=operator
+        )
+        d_spine.intended_revision = spine_rev
+        d_spine.save(update_fields=["intended_revision", "updated_at"])
+        update_device_sync_status(d_spine)
 
         d_leaf = Device.objects.create(
             hostname="PAR-DC1-LEAF01",
@@ -251,7 +209,6 @@ management api http-commands
    no shutdown
 !
 end""",
-            status=Device.SyncStatus.UNASSIGNED,
             last_sync_at=timezone.now(),
         )
 
@@ -280,7 +237,6 @@ line vty 0 15
  transport input telnet ssh
 !
 end""",
-            status=Device.SyncStatus.UNASSIGNED,
             last_sync_at=timezone.now(),
         )
 
@@ -305,20 +261,25 @@ line vty 0 4
  transport input telnet ssh
 !
 end""",
-            status=Device.SyncStatus.UNASSIGNED,
             last_sync_at=timezone.now(),
         )
 
-        # 4. Assign configlets (linkage only), then promote intended revisions
-        # to generate the push tasks + 1 Change Control awaiting approval
-        assign_configlet_to_device(d_leaf, c_eos_leaf, user=operator)
-        assign_configlet_to_device(d_iosxe, c_iosxe_core, user=operator)
-        # Keep MRS-ACC task standalone pending so operator can also practice creating a new CC
-        assign_configlet_to_device(d_ios, c_ios_access, user=operator)
+        # 4. Create initial revisions, then promote intended revisions to
+        # generate the push tasks + 1 Change Control awaiting approval
+        leaf_rev = DeviceRevision.objects.create(
+            device=d_leaf, version=1, content=eos_leaf_cfg, comment="Initial baseline", author=operator
+        )
+        iosxe_rev = DeviceRevision.objects.create(
+            device=d_iosxe, version=1, content=iosxe_core_cfg, comment="Initial baseline", author=operator
+        )
+        ios_rev = DeviceRevision.objects.create(
+            device=d_ios, version=1, content=ios_access_cfg, comment="Initial baseline", author=operator
+        )
 
-        t_leaf = promote_revision_to_intended(c_eos_leaf, c_eos_leaf.intended_revision, user=operator)[0]
-        t_iosxe = promote_revision_to_intended(c_iosxe_core, c_iosxe_core.intended_revision, user=operator)[0]
-        promote_revision_to_intended(c_ios_access, c_ios_access.intended_revision, user=operator)
+        t_leaf = promote_revision_to_intended(d_leaf, leaf_rev, user=operator)[0]
+        t_iosxe = promote_revision_to_intended(d_iosxe, iosxe_rev, user=operator)[0]
+        # Keep MRS-ACC task standalone pending so operator can also practice creating a new CC
+        promote_revision_to_intended(d_ios, ios_rev, user=operator)
 
         cc = create_change_control(
             title="Q4 baseline deployment — PAR-DC1 & Lyon",
@@ -331,7 +292,7 @@ end""",
         self.stdout.write(
             self.style.SUCCESS(
                 f"Seed complete: 3 users (admin/operator/approver), "
-                f"{Configlet.objects.count()} configlets, {Device.objects.count()} devices, "
+                f"{DeviceRevision.objects.count()} revisions, {Device.objects.count()} devices, "
                 f"{Task.objects.count()} tasks, {ChangeControl.objects.count()} Change Control."
             )
         )

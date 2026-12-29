@@ -96,7 +96,7 @@
     <clr-dg-column>{{ "common.platform" | translate }}</clr-dg-column>
     <clr-dg-column>{{ "devices.modeTransport" | translate }}</clr-dg-column>
     <clr-dg-column>{{
-      "devices.associatedConfiglet" | translate
+      "deviceDetail.intendedRevision" | translate
     }}</clr-dg-column>
     <clr-dg-column>{{ "devices.compliance" | translate }}</clr-dg-column>
     <clr-dg-column>{{ "common.actions" | translate }}</clr-dg-column>
@@ -131,10 +131,9 @@
         </div>
       </clr-dg-cell>
       <clr-dg-cell>
-        @if (d.configlet_name) {
+        @if (d.intended_version) {
           <span class="small"
-            ><strong>{{ d.configlet_name }}</strong>
-            <span class="muted">v{{ d.configlet_version }}</span></span
+            ><strong>v{{ d.intended_version }}</strong></span
           >
         } @else {
           <span class="muted small">{{ "common.none" | translate }}</span>
@@ -196,10 +195,10 @@
               >
             </div>
             <div class="small muted mt-1">
-              @if (d.configlet_name) {
-                {{ d.configlet_name }} (v{{ d.configlet_version }})
+              @if (d.intended_version) {
+                v{{ d.intended_version }}
               } @else {
-                {{ "devices.noConfiglet" | translate }}
+                {{ "common.none" | translate }}
               }
             </div>
             <div class="mt-2">

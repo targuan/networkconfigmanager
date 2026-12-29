@@ -10,9 +10,8 @@ from rest_framework_simplejwt.views import TokenObtainPairView
 from .drivers.factory import get_driver
 from .models import (
     ChangeControl,
-    Configlet,
-    ConfigletRevision,
     Device,
+    DeviceRevision,
     Role,
     RunningConfigSnapshot,
     Task,
@@ -27,9 +26,8 @@ from .permissions import (
 from .serializers import (
     ChangeControlDetailSerializer,
     ChangeControlListSerializer,
-    ConfigletRevisionSerializer,
-    ConfigletSerializer,
     CustomTokenObtainPairSerializer,
+    DeviceRevisionSerializer,
     DeviceSerializer,
     RoleSerializer,
     TaskDetailSerializer,
@@ -49,7 +47,6 @@ from .services.change_control_service import (
 )
 from .services.diff_engine import compute_diff, compute_side_by_side
 from .services.task_service import (
-    assign_configlet_to_device,
     create_task_for_device,
     promote_revision_to_intended,
     refresh_task_diff,
@@ -117,7 +114,6 @@ def dashboard_stats(request):
         {
             "totals": {
                 "devices": devices_qs.count(),
-                "configlets": Configlet.objects.count(),
                 "pending_tasks": tasks_qs.filter(status=Task.Status.PENDING).count(),
                 "pending_approval_ccs": cc_qs.filter(status=ChangeControl.Status.PENDING_APPROVAL).count(),
                 "approved_ccs": cc_qs.filter(status=ChangeControl.Status.APPROVED).count(),
@@ -149,74 +145,66 @@ class RoleViewSet(viewsets.ReadOnlyModelViewSet):
     pagination_class = None
 
 
-class ConfigletViewSet(viewsets.ModelViewSet):
-    queryset = Configlet.objects.all()
-    serializer_class = ConfigletSerializer
+class DeviceViewSet(viewsets.ModelViewSet):
+    queryset = Device.objects.select_related("intended_revision")
+    serializer_class = DeviceSerializer
     permission_classes = [IsOperatorOrAdminOrReadOnly]
-    filterset_fields = ["platform"]
-    search_fields = ["name", "description", "platform", "revisions__content"]
-    ordering_fields = ["name"]
+    filterset_fields = ["platform", "connection_mode", "status", "site"]
+    search_fields = ["hostname", "management_ip", "model", "site"]
+    ordering_fields = ["hostname", "platform", "status", "updated_at"]
 
-    def create(self, request, *args, **kwargs):
-        serializer = self.get_serializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        comment = serializer.validated_data.pop("comment", "Initial creation")
-        content = serializer.validated_data.pop("content", "")
-        configlet = serializer.save()
-        revision = ConfigletRevision.objects.create(
-            configlet=configlet,
-            version=1,
-            content=content,
-            comment=comment or "Initial creation",
-            author=request.user,
-        )
-        # The initial revision becomes the intended baseline (no push task).
-        configlet.intended_revision = revision
-        configlet.save(update_fields=["intended_revision"])
-        headers = self.get_success_headers(serializer.data)
-        return Response(ConfigletSerializer(configlet).data, status=status.HTTP_201_CREATED, headers=headers)
-
-    def update(self, request, *args, **kwargs):
-        if "content" in request.data:
-            return Response(
-                {
-                    "detail": "Content changes must go through the revisions endpoint: POST /api/configlets/<id>/revisions/."
-                },
-                status=status.HTTP_400_BAD_REQUEST,
+    def perform_create(self, serializer):
+        device = serializer.save()
+        if device.running_config:
+            # The initial running config becomes the first intended revision.
+            revision = DeviceRevision.objects.create(
+                device=device,
+                version=1,
+                content=device.running_config,
+                comment="Initial creation",
+                author=self.request.user,
             )
-        return super().update(request, *args, **kwargs)
+            device.intended_revision = revision
+            device.save(update_fields=["intended_revision", "updated_at"])
+        update_device_sync_status(device)
 
     @action(detail=True, methods=["get", "post"])
     def revisions(self, request, pk=None):
-        configlet = self.get_object()
+        device = self.get_object()
         if request.method == "POST":
+            if not request.user.can_edit_config:
+                return Response(
+                    {"detail": "Only an Operator or Administrator can create a revision."},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
             content = request.data.get("content")
             if content is None:
                 return Response({"detail": "content is required."}, status=status.HTTP_400_BAD_REQUEST)
-            latest = configlet.revisions.order_by("-version").first()
+            latest = device.revisions.order_by("-version").first()
             version = (latest.version if latest else 0) + 1
-            revision = ConfigletRevision.objects.create(
-                configlet=configlet,
+            revision = DeviceRevision.objects.create(
+                device=device,
                 version=version,
                 content=content,
                 comment=request.data.get("comment", "") or f"Update v{version}",
                 author=request.user,
             )
-            return Response(ConfigletRevisionSerializer(revision).data, status=status.HTTP_201_CREATED)
-        revs = configlet.revisions.select_related("author", "configlet").all()
-        return Response(ConfigletRevisionSerializer(revs, many=True).data)
+            return Response(DeviceRevisionSerializer(revision).data, status=status.HTTP_201_CREATED)
+        revs = device.revisions.select_related("author", "device").all()
+        return Response(DeviceRevisionSerializer(revs, many=True).data)
 
     @action(detail=True, methods=["post"], url_path="promote-revision", permission_classes=[IsOperatorOrAdmin])
     def promote_revision(self, request, pk=None):
-        configlet = self.get_object()
+        device = self.get_object()
         try:
-            revision = configlet.revisions.get(pk=request.data.get("revision_id"))
-        except ConfigletRevision.DoesNotExist:
-            return Response({"detail": "Revision not found for this configlet."}, status=status.HTTP_404_NOT_FOUND)
-        created_tasks = promote_revision_to_intended(configlet, revision, user=request.user)
+            revision = device.revisions.get(pk=request.data.get("revision_id"))
+        except DeviceRevision.DoesNotExist:
+            return Response({"detail": "Revision not found for this device."}, status=status.HTTP_404_NOT_FOUND)
+        created_tasks = promote_revision_to_intended(device, revision, user=request.user)
+        device.refresh_from_db()
         return Response(
             {
-                "configlet": ConfigletSerializer(configlet).data,
+                "device": DeviceSerializer(device).data,
                 "created_task_ids": [t.id for t in created_tasks],
                 "created_tasks": [TaskDetailSerializer(t).data for t in created_tasks],
             }
@@ -224,51 +212,45 @@ class ConfigletViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=["get"], url_path="revisions/diff")
     def revisions_diff(self, request, pk=None):
-        configlet = self.get_object()
-        revisions = configlet.revisions.all()
+        device = self.get_object()
+        revisions = device.revisions.all()
         revision_id = request.query_params.get("revision")
         if revision_id:
             try:
                 target = revisions.get(pk=revision_id)
-            except ConfigletRevision.DoesNotExist:
-                return Response({"detail": "Revision not found for this configlet."}, status=status.HTTP_404_NOT_FOUND)
+            except DeviceRevision.DoesNotExist:
+                return Response({"detail": "Revision not found for this device."}, status=status.HTTP_404_NOT_FOUND)
         else:
-            target = configlet.latest_revision
+            target = revisions.order_by("-version").first()
             if target is None:
-                return Response({"detail": "This configlet has no revision."}, status=status.HTTP_400_BAD_REQUEST)
+                return Response({"detail": "This device has no revision."}, status=status.HTTP_400_BAD_REQUEST)
 
         compare = request.query_params.get("compare", "running")
         if compare == "running":
-            device = Device.objects.filter(configlet=configlet).first()
-            if device is None:
-                return Response(
-                    {"detail": "No associated device to compare with the running config."},
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
             left_content = device.running_config
             from_label = f"{device.hostname}:running-config"
             compare_label = "running"
         else:
             try:
                 base = revisions.get(pk=compare)
-            except ConfigletRevision.DoesNotExist:
+            except DeviceRevision.DoesNotExist:
                 return Response(
-                    {"detail": "Comparison revision not found for this configlet."}, status=status.HTTP_404_NOT_FOUND
+                    {"detail": "Comparison revision not found for this device."}, status=status.HTTP_404_NOT_FOUND
                 )
             if base.id == target.id:
                 return Response(
                     {"detail": "Choose a different revision to compare."}, status=status.HTTP_400_BAD_REQUEST
                 )
             left_content = base.content
-            from_label = f"{configlet.name}:v{base.version}"
+            from_label = f"{device.hostname}:v{base.version}"
             compare_label = f"v{base.version}"
 
-        to_label = f"{configlet.name}:v{target.version}"
+        to_label = f"{device.hostname}:v{target.version}"
         diff_unified, diff_stats = compute_diff(left_content, target.content, from_label=from_label, to_label=to_label)
         return Response(
             {
-                "configlet_id": configlet.id,
-                "revision": ConfigletRevisionSerializer(target).data,
+                "device_id": device.id,
+                "revision": DeviceRevisionSerializer(target).data,
                 "compare": compare_label,
                 "from_label": from_label,
                 "to_label": to_label,
@@ -277,41 +259,6 @@ class ConfigletViewSet(viewsets.ModelViewSet):
                 "diff_rows": compute_side_by_side(left_content, target.content),
             }
         )
-
-
-class DeviceViewSet(viewsets.ModelViewSet):
-    queryset = Device.objects.select_related("configlet")
-    serializer_class = DeviceSerializer
-    permission_classes = [IsOperatorOrAdminOrReadOnly]
-    filterset_fields = ["platform", "connection_mode", "status", "site", "configlet"]
-    search_fields = ["hostname", "management_ip", "model", "site", "configlet__name"]
-    ordering_fields = ["hostname", "platform", "status", "updated_at"]
-
-    def perform_create(self, serializer):
-        device = serializer.save()
-        if device.configlet:
-            assign_configlet_to_device(device, device.configlet, user=self.request.user)
-        else:
-            update_device_sync_status(device)
-
-    @action(detail=True, methods=["post"], url_path="assign-configlet", permission_classes=[IsOperatorOrAdmin])
-    def assign_configlet(self, request, pk=None):
-        device = self.get_object()
-        configlet_id = request.data.get("configlet_id")
-        configlet = None
-        if configlet_id not in (None, "", "null"):
-            try:
-                configlet = Configlet.objects.get(pk=configlet_id)
-            except Configlet.DoesNotExist:
-                return Response({"detail": "Configlet not found."}, status=status.HTTP_404_NOT_FOUND)
-
-        try:
-            device = assign_configlet_to_device(device, configlet, user=request.user)
-        except ValueError as exc:
-            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
-
-        device.refresh_from_db()
-        return Response({"device": DeviceSerializer(device).data}, status=status.HTTP_200_OK)
 
     @action(detail=True, methods=["post"], url_path="test-connection")
     def test_connection(self, request, pk=None):
@@ -380,13 +327,17 @@ class DeviceViewSet(viewsets.ModelViewSet):
             device.running_config,
             device.intended_config,
             from_label=f"{device.hostname}:running-config",
-            to_label=f"{device.hostname}:{device.configlet.name if device.configlet else 'none'}",
+            to_label=(
+                f"{device.hostname}:v{device.intended_revision.version}"
+                if device.intended_revision
+                else f"{device.hostname}:none"
+            ),
         )
         return Response(
             {
                 "device_id": device.id,
                 "hostname": device.hostname,
-                "configlet_name": device.configlet.name if device.configlet else None,
+                "intended_version": (device.intended_revision.version if device.intended_revision else None),
                 "diff_unified": diff_unified,
                 "diff_stats": diff_stats,
                 "diff_rows": compute_side_by_side(device.running_config, device.intended_config),
@@ -456,9 +407,9 @@ class DeviceViewSet(viewsets.ModelViewSet):
 
 
 class TaskViewSet(viewsets.ReadOnlyModelViewSet):
-    queryset = Task.objects.select_related("device", "configlet", "change_control", "created_by")
-    filterset_fields = ["status", "action", "device", "configlet", "change_control"]
-    search_fields = ["description", "device__hostname", "configlet_name"]
+    queryset = Task.objects.select_related("device", "revision", "change_control", "created_by")
+    filterset_fields = ["status", "action", "device", "change_control"]
+    search_fields = ["description", "device__hostname"]
     ordering_fields = ["created_at", "updated_at", "status"]
 
     def get_queryset(self):
@@ -524,7 +475,6 @@ class TaskViewSet(viewsets.ReadOnlyModelViewSet):
             )
         rollback_task = create_task_for_device(
             device=source_task.device,
-            configlet=None,
             user=request.user,
             action=Task.Action.ROLLBACK,
             description=f"Rollback following task #{source_task.id} on {source_task.device.hostname}",
@@ -536,7 +486,7 @@ class TaskViewSet(viewsets.ReadOnlyModelViewSet):
 class ChangeControlViewSet(viewsets.ModelViewSet):
     queryset = ChangeControl.objects.select_related(
         "created_by", "submitted_by", "reviewed_by", "executed_by"
-    ).prefetch_related("tasks__device", "tasks__configlet", "events__actor")
+    ).prefetch_related("tasks__device", "tasks__revision", "events__actor")
     permission_classes = [IsAuthenticated]
     filterset_fields = ["status"]
     search_fields = ["title", "description"]
@@ -687,9 +637,9 @@ def search_view(request):
 @api_view(["POST"])
 @permission_classes([IsOperatorOrAdmin])
 def bulk_apply_intended_view(request):
-    """Create apply_configlet tasks for a list of devices (forced push of the
-    configlet intended revision). Devices without an assignable intended
-    revision are skipped with a reason."""
+    """Create apply tasks for a list of devices (forced push of each device's
+    intended revision). Devices without an intended revision are skipped with
+    a reason."""
     from .services.task_service import create_forced_apply_task
 
     device_ids = request.data.get("device_ids", [])
@@ -698,7 +648,7 @@ def bulk_apply_intended_view(request):
     created = []
     skipped = []
     for device_id in device_ids:
-        device = Device.objects.select_related("configlet").filter(pk=device_id).first()
+        device = Device.objects.select_related("intended_revision").filter(pk=device_id).first()
         if device is None:
             skipped.append({"device_id": device_id, "reason": "Device not found."})
             continue

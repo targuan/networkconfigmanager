@@ -3,23 +3,21 @@ import logging
 from django.conf import settings
 from elasticsearch import Elasticsearch
 
-from configmanager.models import ChangeControl, Configlet, Device, Task
+from configmanager.models import ChangeControl, Device, Task
 
 logger = logging.getLogger(__name__)
 
-SEARCH_TYPES = ("devices", "configlets", "tasks", "changeControls")
+SEARCH_TYPES = ("devices", "tasks", "changeControls")
 
 INDICES = {
     "devices": "ncm_devices",
-    "configlets": "ncm_configlets",
     "tasks": "ncm_tasks",
     "changeControls": "ncm_change_controls",
 }
 
 SEARCH_FIELDS = {
-    "devices": ["hostname", "management_ip", "model", "site", "platform", "configlet_name"],
-    "configlets": ["name", "description", "platform", "content"],
-    "tasks": ["description", "device_hostname", "configlet_name"],
+    "devices": ["hostname", "management_ip", "model", "site", "platform"],
+    "tasks": ["description", "device_hostname"],
     "changeControls": ["title", "description"],
 }
 
@@ -70,20 +68,8 @@ def device_document(device: Device) -> dict:
         "model": device.model,
         "site": device.site,
         "platform": device.platform,
-        "configlet_name": device.configlet.name if device.configlet else "",
         "label": device.hostname,
         "detail": device.management_ip,
-    }
-
-
-def configlet_document(configlet: Configlet) -> dict:
-    return {
-        "name": configlet.name,
-        "description": configlet.description,
-        "platform": configlet.platform,
-        "content": configlet.content,
-        "label": configlet.name,
-        "detail": f"v{configlet.version} · {configlet.get_platform_display()}",
     }
 
 
@@ -91,7 +77,6 @@ def task_document(task: Task) -> dict:
     return {
         "description": task.description,
         "device_hostname": task.device.hostname,
-        "configlet_name": task.configlet_name,
         "status": task.status,
         "label": f"#{task.id}",
         "detail": task.device.hostname,
@@ -112,24 +97,12 @@ def index_device(device_id: int) -> None:
     client = get_es_client()
     if client is None:
         return
-    device = Device.objects.select_related("configlet").filter(pk=device_id).first()
+    device = Device.objects.filter(pk=device_id).first()
     if device is not None:
         try:
             _index_doc(client, "devices", device.id, device_document(device))
         except Exception:
             logger.warning("Elasticsearch indexing failed for device %s", device_id, exc_info=True)
-
-
-def index_configlet(configlet_id: int) -> None:
-    client = get_es_client()
-    if client is None:
-        return
-    configlet = Configlet.objects.filter(pk=configlet_id).first()
-    if configlet is not None:
-        try:
-            _index_doc(client, "configlets", configlet.id, configlet_document(configlet))
-        except Exception:
-            logger.warning("Elasticsearch indexing failed for configlet %s", configlet_id, exc_info=True)
 
 
 def index_task(task_id: int) -> None:
@@ -163,8 +136,7 @@ def rebuild_all() -> dict:
         raise RuntimeError("ELASTICSEARCH_URL is not configured.")
     counts = {}
     builders = {
-        "devices": (Device.objects.select_related("configlet").all(), device_document),
-        "configlets": (Configlet.objects.all(), configlet_document),
+        "devices": (Device.objects.all(), device_document),
         "tasks": (Task.objects.select_related("device").all(), task_document),
         "changeControls": (ChangeControl.objects.all(), change_control_document),
     }
@@ -221,42 +193,18 @@ def _sql_search(query: str, types: list, page: int, page_size: int) -> dict:
     total = 0
     for search_type in types:
         if search_type == "devices":
-            qs = (
-                Device.objects.filter(
-                    Q(hostname__icontains=query)
-                    | Q(management_ip__icontains=query)
-                    | Q(model__icontains=query)
-                    | Q(site__icontains=query)
-                    | Q(platform__icontains=query)
-                    | Q(configlet__name__icontains=query)
-                )
-                .select_related("configlet")
-                .order_by("hostname")
-            )
+            qs = Device.objects.filter(
+                Q(hostname__icontains=query)
+                | Q(management_ip__icontains=query)
+                | Q(model__icontains=query)
+                | Q(site__icontains=query)
+                | Q(platform__icontains=query)
+            ).order_by("hostname")
             count, rows = _paged(qs, page, page_size)
             results = [{"id": d.id, "label": d.hostname, "detail": d.management_ip} for d in rows]
-        elif search_type == "configlets":
-            qs = (
-                Configlet.objects.filter(
-                    Q(name__icontains=query)
-                    | Q(description__icontains=query)
-                    | Q(platform__icontains=query)
-                    | Q(revisions__content__icontains=query)
-                )
-                .distinct()
-                .order_by("name")
-            )
-            count, rows = _paged(qs, page, page_size)
-            results = [
-                {"id": c.id, "label": c.name, "detail": f"v{c.version} · {c.get_platform_display()}"} for c in rows
-            ]
         elif search_type == "tasks":
             qs = (
-                Task.objects.filter(
-                    Q(description__icontains=query)
-                    | Q(device__hostname__icontains=query)
-                    | Q(configlet_name__icontains=query)
-                )
+                Task.objects.filter(Q(description__icontains=query) | Q(device__hostname__icontains=query))
                 .select_related("device")
                 .order_by("-id")
             )

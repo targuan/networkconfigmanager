@@ -54,88 +54,15 @@ class PlatformChoices(models.TextChoices):
     IOSXE = "iosxe", "Cisco IOS XE"
 
 
-class Configlet(models.Model):
-    class TargetPlatform(models.TextChoices):
-        EOS = "eos", "Arista EOS"
-        IOS = "ios", "Cisco IOS"
-        IOSXE = "iosxe", "Cisco IOS XE"
-        ANY = "any", "Multi-platform"
+class DeviceRevision(models.Model):
+    """A versioned configuration revision owned by a device.
 
-    name = models.CharField(max_length=120, unique=True)
-    description = models.TextField(blank=True, default="")
-    platform = models.CharField(
-        max_length=16,
-        choices=TargetPlatform.choices,
-        default=TargetPlatform.ANY,
-    )
-    # The revision promoted as intended configuration. Promoting a revision
-    # triggers the push task on the associated device (see task_service).
-    intended_revision = models.ForeignKey(
-        "ConfigletRevision",
-        null=True,
-        blank=True,
-        on_delete=models.SET_NULL,
-        related_name="intended_for_configlets",
-    )
+    The revision promoted as intended configuration triggers the push task
+    on its device (see task_service).
+    """
 
-    class Meta:
-        ordering = ["name"]
-
-    @property
-    def first_revision(self) -> "ConfigletRevision | None":
-        return self.revisions.order_by("version").first()
-
-    @property
-    def latest_revision(self) -> "ConfigletRevision | None":
-        return self.revisions.order_by("-version").first()
-
-    @property
-    def content(self) -> str:
-        revision = self.latest_revision
-        return revision.content if revision else ""
-
-    @property
-    def version(self) -> int:
-        revision = self.latest_revision
-        return revision.version if revision else 0
-
-    @property
-    def intended_content(self) -> str:
-        revision = self.intended_revision
-        return revision.content if revision else ""
-
-    @property
-    def intended_version(self) -> int:
-        revision = self.intended_revision
-        return revision.version if revision else 0
-
-    @property
-    def created_by(self):
-        revision = self.first_revision
-        return revision.author if revision else None
-
-    @property
-    def updated_by(self):
-        revision = self.latest_revision
-        return revision.author if revision else None
-
-    @property
-    def created_at(self):
-        revision = self.first_revision
-        return revision.created_at if revision else None
-
-    @property
-    def updated_at(self):
-        revision = self.latest_revision
-        return revision.created_at if revision else None
-
-    def __str__(self) -> str:
-        return f"{self.name} (v{self.version})"
-
-
-class ConfigletRevision(models.Model):
-    configlet = models.ForeignKey(
-        Configlet,
+    device = models.ForeignKey(
+        "Device",
         on_delete=models.CASCADE,
         related_name="revisions",
     )
@@ -152,10 +79,10 @@ class ConfigletRevision(models.Model):
 
     class Meta:
         ordering = ["-version"]
-        unique_together = ("configlet", "version")
+        unique_together = ("device", "version")
 
     def __str__(self) -> str:
-        return f"{self.configlet.name} v{self.version}"
+        return f"{self.device.hostname} v{self.version}"
 
 
 class Device(models.Model):
@@ -172,7 +99,7 @@ class Device(models.Model):
         IN_SYNC = "in_sync", "Compliant"
         OUT_OF_SYNC = "out_of_sync", "Drift detected"
         UNREACHABLE = "unreachable", "Unreachable"
-        UNASSIGNED = "unassigned", "No configlet"
+        UNASSIGNED = "unassigned", "No intended revision"
 
     hostname = models.CharField(max_length=120, unique=True)
     management_ip = models.CharField(max_length=64)
@@ -201,13 +128,13 @@ class Device(models.Model):
     enable_secret = models.CharField(max_length=255, blank=True, default="")
     verify_ssl = models.BooleanField(default=False)
 
-    # One-to-one: a device has at most one configlet, a configlet is linked to at most one device.
-    configlet = models.OneToOneField(
-        Configlet,
+    # The revision promoted as the intended configuration of this device.
+    intended_revision = models.ForeignKey(
+        "DeviceRevision",
         null=True,
         blank=True,
         on_delete=models.SET_NULL,
-        related_name="device",
+        related_name="intended_for_devices",
     )
     running_config = models.TextField(blank=True, default="")
     intended_config = models.TextField(blank=True, default="")
@@ -338,8 +265,8 @@ class ChangeControlEvent(models.Model):
 
 class Task(models.Model):
     class Action(models.TextChoices):
-        APPLY_CONFIGLET = "apply_configlet", "Apply configlet"
-        REMOVE_CONFIGLET = "remove_configlet", "Remove configlet"
+        APPLY_CONFIGLET = "apply_configlet", "Apply configuration"
+        REMOVE_CONFIGLET = "remove_configlet", "Remove configuration"
         ROLLBACK = "rollback", "Configuration rollback"
 
     class Status(models.TextChoices):
@@ -357,22 +284,14 @@ class Task(models.Model):
         on_delete=models.CASCADE,
         related_name="tasks",
     )
-    configlet = models.ForeignKey(
-        Configlet,
+    revision = models.ForeignKey(
+        DeviceRevision,
         null=True,
         blank=True,
         on_delete=models.SET_NULL,
         related_name="tasks",
     )
-    configlet_revision = models.ForeignKey(
-        ConfigletRevision,
-        null=True,
-        blank=True,
-        on_delete=models.SET_NULL,
-        related_name="tasks",
-    )
-    configlet_name = models.CharField(max_length=120, blank=True, default="")
-    configlet_version = models.PositiveIntegerField(null=True, blank=True)
+    revision_version = models.PositiveIntegerField(null=True, blank=True)
     action = models.CharField(
         max_length=24,
         choices=Action.choices,

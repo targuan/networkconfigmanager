@@ -6,8 +6,8 @@ import { ClrAlertModule, ClrModalModule } from "@clr/angular";
 import {
   ClarityIcons,
   ClrIcon,
-  codeIcon,
   pencilIcon,
+  plusIcon,
   refreshIcon,
   trashIcon,
   worldIcon,
@@ -17,11 +17,11 @@ import { ApiService } from "../../services/api.service";
 import { AuthService } from "../../services/auth.service";
 import { ToastService } from "../../services/toast.service";
 import {
-  Configlet,
   ConnectionMode,
   Device,
   DeviceDiffResponse,
-  Transport,
+  DeviceRevision,
+  DeviceRevisionDiffResponse,
 } from "../../models/api.models";
 import { DiffViewerComponent } from "../../components/diff-viewer/diff-viewer.component";
 import { BreadcrumbsComponent } from "../../components/breadcrumbs/breadcrumbs.component";
@@ -45,15 +45,14 @@ import { BreadcrumbsComponent } from "../../components/breadcrumbs/breadcrumbs.c
 export class DeviceDetailComponent implements OnInit {
   constructor() {
     ClarityIcons.addIcons(
-      codeIcon,
       pencilIcon,
+      plusIcon,
       refreshIcon,
       trashIcon,
       worldIcon,
     );
   }
   device = signal<Device | null>(null);
-  configlets = signal<Configlet[]>([]);
   loading = signal(true);
   saving = signal(false);
   deviceId = 0;
@@ -61,11 +60,19 @@ export class DeviceDetailComponent implements OnInit {
   editModalOpen = model(false);
   form: Partial<Device> = {};
 
-  assignModalOpen = model(false);
-  selectedConfigletId: number | null = null;
-
   diffLoading = signal(false);
   diffData = signal<DeviceDiffResponse | null>(null);
+
+  revisions = signal<DeviceRevision[]>([]);
+  revisionModalOpen = model(false);
+  revisionSaving = signal(false);
+  revisionForm = { content: "", comment: "" };
+
+  diffRevision: DeviceRevision | null = null;
+  diffBase = "running";
+  revDiffLoading = signal(false);
+  diffResult = signal<DeviceRevisionDiffResponse | null>(null);
+  diffError = signal("");
 
   historyLoading = signal(false);
   configHistory = signal<
@@ -99,31 +106,118 @@ export class DeviceDetailComponent implements OnInit {
     return Boolean(this.auth.currentUser()?.can_edit_config);
   }
 
-  get compatibleConfiglets(): Configlet[] {
-    const device = this.device();
-    if (!device) return [];
-    return this.configlets().filter((c) => {
-      if (c.platform !== "any" && c.platform !== device.platform) return false;
-      return (
-        c.assigned_devices.length === 0 ||
-        c.assigned_devices.some((d) => d.id === device.id)
-      );
-    });
-  }
-
-  get previewConfiglet(): Configlet | undefined {
-    return this.configlets().find((c) => c.id === this.selectedConfigletId);
-  }
-
   ngOnInit(): void {
     this.deviceId = Number(this.route.snapshot.paramMap.get("id"));
     this.load();
     this.loadConfigHistory();
-    this.api.getConfiglets().subscribe({
-      next: (res) => {
-        this.configlets.set(res.results);
+    this.loadRevisions();
+  }
+
+  loadRevisions(): void {
+    this.api.getDeviceRevisions(this.deviceId).subscribe({
+      next: (revs) => {
+        this.revisions.set(revs);
       },
     });
+  }
+
+  openRevisionModal(): void {
+    this.revisionForm = {
+      content: this.device()?.intended_content || "",
+      comment: "",
+    };
+    this.revisionModalOpen.set(true);
+  }
+
+  createRevision(): void {
+    if (!this.revisionForm.content.trim()) {
+      this.toast.error(
+        this.translate.instant("deviceDetail.revisionContentRequired"),
+      );
+      return;
+    }
+    this.revisionSaving.set(true);
+    this.api.createDeviceRevision(this.deviceId, this.revisionForm).subscribe({
+      next: () => {
+        this.revisionSaving.set(false);
+        this.revisionModalOpen.set(false);
+        this.toast.success(
+          this.translate.instant("deviceDetail.revisionCreated"),
+        );
+        this.loadRevisions();
+      },
+      error: (err) => {
+        this.revisionSaving.set(false);
+        this.toast.error(
+          err?.error?.detail ||
+            this.translate.instant("deviceDetail.updateError"),
+        );
+      },
+    });
+  }
+
+  promote(rev: DeviceRevision): void {
+    this.saving.set(true);
+    this.api.promoteDeviceRevision(this.deviceId, rev.id).subscribe({
+      next: (res) => {
+        this.saving.set(false);
+        const count = res.created_task_ids.length;
+        this.toast.success(
+          this.translate.instant(
+            count > 0
+              ? "deviceDetail.promotedWithTasks"
+              : "deviceDetail.promoted",
+            { version: rev.version, count },
+          ),
+        );
+        this.device.set(res.device);
+        this.loadRevisions();
+        this.loadDiff();
+      },
+      error: (err) => {
+        this.saving.set(false);
+        this.toast.error(
+          err?.error?.detail ||
+            this.translate.instant("deviceDetail.updateError"),
+        );
+      },
+    });
+  }
+
+  openDiff(rev: DeviceRevision): void {
+    this.diffRevision = rev;
+    this.diffResult.set(null);
+    this.diffError.set("");
+    this.diffBase = "running";
+    this.loadRevisionDiff();
+  }
+
+  loadRevisionDiff(): void {
+    if (!this.diffRevision || !this.diffBase) return;
+    this.revDiffLoading.set(true);
+    this.diffError.set("");
+    this.api
+      .getDeviceRevisionDiff(this.deviceId, this.diffRevision.id, this.diffBase)
+      .subscribe({
+        next: (res) => {
+          this.diffResult.set(res);
+          this.revDiffLoading.set(false);
+        },
+        error: (err) => {
+          this.revDiffLoading.set(false);
+          this.diffResult.set(null);
+          this.diffError.set(
+            err?.error?.detail ||
+              this.translate.instant("deviceDetail.diffError"),
+          );
+        },
+      });
+  }
+
+  closeDiff(): void {
+    this.diffRevision = null;
+    this.diffResult.set(null);
+    this.diffError.set("");
   }
 
   loadConfigHistory(): void {
@@ -229,38 +323,6 @@ export class DeviceDetailComponent implements OnInit {
         );
       },
     });
-  }
-
-  openAssignModal(): void {
-    const device = this.device();
-    if (!device) return;
-    this.selectedConfigletId = device.configlet;
-    this.assignModalOpen.set(true);
-  }
-
-  confirmAssign(): void {
-    this.saving.set(true);
-    this.api
-      .assignConfiglet(this.deviceId, this.selectedConfigletId)
-      .subscribe({
-        next: (res) => {
-          this.saving.set(false);
-          this.assignModalOpen.set(false);
-          this.toast.success(
-            this.translate.instant("deviceDetail.assignedSuccess", {
-              hostname: res.device.hostname,
-            }),
-          );
-          this.load();
-        },
-        error: (err) => {
-          this.saving.set(false);
-          this.toast.error(
-            err?.error?.detail ||
-              this.translate.instant("deviceDetail.assignError"),
-          );
-        },
-      });
   }
 
   testConnection(): void {

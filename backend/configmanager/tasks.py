@@ -91,7 +91,7 @@ def refresh_task_diff_task(self, task_id: int) -> dict:
 @shared_task(name="configmanager.detect_drift")
 def detect_drift_task() -> dict:
     """Periodically sync real devices and alert on newly detected drifts."""
-    real_devices = Device.objects.filter(connection_mode=Device.ConnectionMode.REAL).select_related("configlet")
+    real_devices = Device.objects.filter(connection_mode=Device.ConnectionMode.REAL).select_related("intended_revision")
     checked = 0
     new_drifts = 0
     for device in real_devices:

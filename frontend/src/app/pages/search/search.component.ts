@@ -30,12 +30,7 @@ export class SearchComponent implements OnInit {
     const qp = this.route.snapshot.queryParamMap;
     this.query = qp.get("q") || "";
     const type = qp.get("type") || "";
-    const knownTypes: string[] = [
-      "devices",
-      "configlets",
-      "tasks",
-      "changeControls",
-    ];
+    const knownTypes: string[] = ["devices", "tasks", "changeControls"];
     this.typeFilter = knownTypes.includes(type) ? (type as SearchType) : "";
     this.page = Number(qp.get("page")) || 1;
     if (this.query.trim().length >= 2) {
@@ -111,7 +106,6 @@ export class SearchComponent implements OnInit {
   groupLabel(type: SearchType): string {
     const keys: Record<SearchType, string> = {
       devices: "nav.devices",
-      configlets: "nav.configlets",
       tasks: "nav.tasks",
       changeControls: "nav.changeControls",
     };
@@ -121,7 +115,6 @@ export class SearchComponent implements OnInit {
   resultLink(type: SearchType, id: number): unknown[] {
     const routes: Record<SearchType, string> = {
       devices: "/devices",
-      configlets: "/configlets",
       tasks: "/tasks",
       changeControls: "/change-controls",
     };

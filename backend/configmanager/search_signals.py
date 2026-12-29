@@ -4,7 +4,7 @@ from django.db import transaction
 from django.db.models.signals import post_delete, post_save
 from django.dispatch import receiver
 
-from .models import ChangeControl, Configlet, ConfigletRevision, Device, Task
+from .models import ChangeControl, Device, Task
 from .services import search_service
 
 logger = logging.getLogger(__name__)
@@ -18,21 +18,6 @@ def device_saved(sender, instance, **kwargs):
 @receiver(post_delete, sender=Device)
 def device_deleted(sender, instance, **kwargs):
     transaction.on_commit(lambda: search_service.delete_document("devices", instance.pk))
-
-
-@receiver(post_save, sender=Configlet)
-def configlet_saved(sender, instance, **kwargs):
-    transaction.on_commit(lambda: search_service.index_configlet(instance.pk))
-
-
-@receiver(post_delete, sender=Configlet)
-def configlet_deleted(sender, instance, **kwargs):
-    transaction.on_commit(lambda: search_service.delete_document("configlets", instance.pk))
-
-
-@receiver(post_save, sender=ConfigletRevision)
-def configlet_revision_saved(sender, instance, **kwargs):
-    transaction.on_commit(lambda: search_service.index_configlet(instance.configlet_id))
 
 
 @receiver(post_save, sender=Task)

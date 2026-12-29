@@ -33,9 +33,6 @@
       <button class="btn btn-outline btn-sm" (click)="openEditModal()">
         <clr-icon shape="pencil"></clr-icon> {{ "common.edit" | translate }}
       </button>
-      <button class="btn btn-primary btn-sm" (click)="openAssignModal()">
-        <clr-icon shape="code"></clr-icon> {{ "common.configlet" | translate }}
-      </button>
       <button class="btn btn-danger-outline btn-sm" (click)="deleteDevice()">
         <clr-icon shape="trash"></clr-icon> {{ "common.delete" | translate }}
       </button>
@@ -96,12 +93,11 @@
               }
               <tr>
                 <th class="left">
-                  {{ "deviceDetail.associatedConfiglet" | translate }}
+                  {{ "deviceDetail.intendedRevision" | translate }}
                 </th>
                 <td class="left">
-                  @if (device.configlet_name) {
-                    <strong>{{ device.configlet_name }}</strong>
-                    <span class="muted">v{{ device.configlet_version }}</span>
+                  @if (device.intended_version) {
+                    <strong>v{{ device.intended_version }}</strong>
                   } @else {
                     <span class="muted small">{{
                       "common.none" | translate
@@ -181,11 +177,8 @@
           } @else if (diffData(); as diffData) {
             <app-diff-viewer
               [title]="
-                device.configlet_name
-                  ? device.configlet_name +
-                    ' (v' +
-                    device.configlet_version +
-                    ')'
+                device.intended_version
+                  ? 'v' + device.intended_version
                   : ('deviceDetail.activeConfig' | translate)
               "
               [unifiedDiff]="diffData.diff_unified"
@@ -195,6 +188,149 @@
           }
         </div>
       </div>
+    </div>
+  </div>
+}
+
+@if (device()) {
+  <div class="card mt-2">
+    <div
+      class="card-header"
+      style="display: flex; justify-content: space-between; align-items: center"
+    >
+      <span>{{ "deviceDetail.revisionsTitle" | translate }}</span>
+      @if (canEdit) {
+        <button class="btn btn-sm btn-primary" (click)="openRevisionModal()">
+          <clr-icon shape="plus"></clr-icon>
+          {{ "deviceDetail.newRevision" | translate }}
+        </button>
+      }
+    </div>
+    <div class="card-block" style="padding: 0">
+      @if (revisions().length === 0) {
+        <div style="padding: 1rem" class="muted small">
+          {{ "deviceDetail.noRevisions" | translate }}
+        </div>
+      } @else {
+        <table class="table" style="margin: 0">
+          <thead>
+            <tr>
+              <th class="left">{{ "deviceDetail.version" | translate }}</th>
+              <th class="left">
+                {{ "deviceDetail.revisionComment" | translate }}
+              </th>
+              <th class="left">{{ "deviceDetail.author" | translate }}</th>
+              <th class="left">{{ "deviceDetail.createdAt" | translate }}</th>
+              <th class="left"></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (rev of revisions(); track rev.id) {
+              <tr>
+                <td class="left">
+                  <strong>v{{ rev.version }}</strong>
+                  @if (rev.is_intended) {
+                    <span
+                      class="label label-success"
+                      style="margin-left: 0.4rem"
+                      >{{ "deviceDetail.intendedBadge" | translate }}</span
+                    >
+                  }
+                </td>
+                <td class="left">{{ rev.comment || "—" }}</td>
+                <td class="left muted">{{ rev.author_username || "—" }}</td>
+                <td class="left muted small">
+                  {{ rev.created_at | date: "dd/MM/yyyy HH:mm" }}
+                </td>
+                <td class="left">
+                  <button class="btn btn-sm btn-link" (click)="openDiff(rev)">
+                    {{ "deviceDetail.diff" | translate }}
+                  </button>
+                  @if (canEdit && !rev.is_intended) {
+                    <button
+                      class="btn btn-sm btn-primary"
+                      (click)="promote(rev)"
+                      [disabled]="saving()"
+                    >
+                      {{ "deviceDetail.promote" | translate }}
+                    </button>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
+      @if (diffRevision) {
+        <div class="card mb-2" style="margin: 1rem">
+          <div
+            class="card-header"
+            style="
+              display: flex;
+              justify-content: space-between;
+              align-items: center;
+            "
+          >
+            <strong>
+              {{ "deviceDetail.diff" | translate }} — v{{
+                diffRevision.version
+              }}
+            </strong>
+            <button class="btn btn-sm btn-link" (click)="closeDiff()">
+              {{ "deviceDetail.closeDiff" | translate }}
+            </button>
+          </div>
+          <div class="card-block">
+            <div class="flex-row mb-2" style="align-items: center">
+              <label class="clr-control-label" for="diff-base">{{
+                "deviceDetail.compareBase" | translate
+              }}</label>
+              <select
+                id="diff-base"
+                class="clr-select"
+                [(ngModel)]="diffBase"
+                (ngModelChange)="loadRevisionDiff()"
+              >
+                <option value="running">
+                  {{
+                    "deviceDetail.compareRunning"
+                      | translate: { hostname: device()?.hostname }
+                  }}
+                </option>
+                @for (rev of revisions(); track rev.id) {
+                  @if (rev.id !== diffRevision.id) {
+                    <option [value]="rev.id">
+                      {{
+                        "deviceDetail.compareRevision"
+                          | translate: { version: rev.version }
+                      }}
+                    </option>
+                  }
+                }
+              </select>
+            </div>
+            @if (revDiffLoading()) {
+              <div class="muted small">
+                <span class="spinner spinner-inline"></span>
+                {{ "common.loading" | translate }}
+              </div>
+            }
+            @if (diffError(); as diffError) {
+              <p style="color: #c92100">{{ diffError }}</p>
+            }
+            @if (diffResult(); as diffResult) {
+              <app-diff-viewer
+                [title]="'deviceDetail.diff' | translate"
+                [leftLabel]="diffResult.from_label"
+                [rightLabel]="diffResult.to_label"
+                [unifiedDiff]="diffResult.diff_unified"
+                [rows]="diffResult.diff_rows"
+                [stats]="diffResult.diff_stats"
+              ></app-diff-viewer>
+            }
+          </div>
+        </div>
+      }
     </div>
   </div>
 }
@@ -253,6 +389,55 @@
     </div>
   </div>
 }
+
+<!-- New Revision Modal -->
+<clr-modal [(clrModalOpen)]="revisionModalOpen" [clrModalSize]="'lg'">
+  <h3 class="modal-title">{{ "deviceDetail.newRevision" | translate }}</h3>
+  <div class="modal-body">
+    <label class="clr-control-label" for="revision-content">
+      {{ "deviceDetail.cliContent" | translate }} *
+    </label>
+    <textarea
+      id="revision-content"
+      class="mono-editor"
+      rows="16"
+      [(ngModel)]="revisionForm.content"
+      [placeholder]="'deviceDetail.cliPlaceholder' | translate"
+    ></textarea>
+    <div class="mt-2">
+      <label class="clr-control-label" for="revision-comment">{{
+        "deviceDetail.revisionNote" | translate
+      }}</label>
+      <input
+        id="revision-comment"
+        class="clr-input w-full"
+        [(ngModel)]="revisionForm.comment"
+        [placeholder]="'deviceDetail.revisionNotePlaceholder' | translate"
+      />
+    </div>
+  </div>
+  <div class="modal-footer">
+    <button
+      type="button"
+      class="btn btn-outline"
+      (click)="revisionModalOpen.set(false)"
+    >
+      {{ "common.cancel" | translate }}
+    </button>
+    <button
+      type="button"
+      class="btn btn-primary"
+      (click)="createRevision()"
+      [disabled]="revisionSaving()"
+    >
+      {{
+        revisionSaving()
+          ? ("common.saving" | translate)
+          : ("common.create" | translate)
+      }}
+    </button>
+  </div>
+</clr-modal>
 
 <!-- Edit Device Modal -->
 <clr-modal [(clrModalOpen)]="editModalOpen" [clrModalSize]="'lg'">
@@ -455,77 +640,6 @@
       {{
         saving() ? ("common.saving" | translate) : ("common.save" | translate)
       }}
-    </button>
-  </div>
-</clr-modal>
-
-<!-- Assign Configlet Modal -->
-<clr-modal [(clrModalOpen)]="assignModalOpen" [clrModalSize]="'lg'">
-  <h3 class="modal-title">
-    {{
-      "deviceDetail.assignTitle" | translate: { hostname: device()?.hostname }
-    }}
-  </h3>
-  <div class="modal-body">
-    @if (device(); as device) {
-      <clr-alert clrAlertType="info" [clrAlertClosable]="false">
-        <clr-alert-item>
-          <span class="alert-text">{{
-            "deviceDetail.assignInfo" | translate
-          }}</span>
-        </clr-alert-item>
-      </clr-alert>
-
-      <div class="mt-2">
-        <label class="clr-control-label" for="assign-configlet">
-          {{
-            "deviceDetail.compatibleConfiglet"
-              | translate
-                : { platform: ("platform." + device.platform | translate) }
-          }}
-        </label>
-        <select
-          id="assign-configlet"
-          class="clr-select w-full"
-          [(ngModel)]="selectedConfigletId"
-        >
-          <option [ngValue]="null">
-            {{ "deviceDetail.noConfigletOption" | translate }}
-          </option>
-          @for (c of compatibleConfiglets; track c.id) {
-            <option [ngValue]="c.id">
-              {{ c.name }} (v{{ c.version }} —
-              {{ "platform." + c.platform | translate }})
-            </option>
-          }
-        </select>
-      </div>
-
-      @if (previewConfiglet) {
-        <div class="mt-2">
-          <div class="small muted mb-1">
-            {{ "devices.previewConfiglet" | translate }}
-          </div>
-          <pre class="mono-log">{{ previewConfiglet.content }}</pre>
-        </div>
-      }
-    }
-  </div>
-  <div class="modal-footer">
-    <button
-      type="button"
-      class="btn btn-outline"
-      (click)="assignModalOpen.set(false)"
-    >
-      {{ "common.cancel" | translate }}
-    </button>
-    <button
-      type="button"
-      class="btn btn-primary"
-      (click)="confirmAssign()"
-      [disabled]="saving()"
-    >
-      {{ "deviceDetail.assignConfiglet" | translate }}
     </button>
   </div>
 </clr-modal>

@@ -17,7 +17,6 @@ import {
   ClarityIcons,
   ClrIcon,
   cloudNetworkIcon,
-  codeIcon,
   dashboardIcon,
   logoutIcon,
   shieldCheckIcon,
@@ -55,7 +54,6 @@ export class AppComponent implements OnInit {
   constructor() {
     ClarityIcons.addIcons(
       cloudNetworkIcon,
-      codeIcon,
       dashboardIcon,
       logoutIcon,
       shieldCheckIcon,
