@@ -3,7 +3,7 @@
   [attr.aria-label]="'breadcrumbs.ariaLabel' | translate"
 >
   <ol>
-    @for (item of items; track $index) {
+    @for (item of items(); track $index) {
       <li>
         @if (item.link && !$last) {
           <a [routerLink]="item.link">{{

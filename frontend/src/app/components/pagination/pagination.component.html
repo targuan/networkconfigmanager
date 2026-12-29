@@ -3,18 +3,18 @@
     type="button"
     class="btn btn-sm btn-outline"
     (click)="previousPage()"
-    [disabled]="!hasPrevious"
+    [disabled]="!hasPrevious()"
   >
     {{ "pagination.previous" | translate }}
   </button>
   <span class="small muted">{{
-    "pagination.pageInfo" | translate: { page: page, count: totalCount }
+    "pagination.pageInfo" | translate: { page: page(), count: totalCount() }
   }}</span>
   <button
     type="button"
     class="btn btn-sm btn-outline"
     (click)="nextPage()"
-    [disabled]="!hasNext"
+    [disabled]="!hasNext()"
   >
     {{ "pagination.next" | translate }}
   </button>

@@ -1,16 +1,17 @@
 import {
   Component,
-  CUSTOM_ELEMENTS_SCHEMA,
+  DestroyRef,
   OnDestroy,
   OnInit,
   inject,
   model,
   signal,
 } from "@angular/core";
-import { CommonModule } from "@angular/common";
+import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
+import { DatePipe, NgClass } from "@angular/common";
 import { FormsModule } from "@angular/forms";
 import { ActivatedRoute, Router } from "@angular/router";
-import { ClarityModule } from "@clr/angular";
+import { ClrAlertModule, ClrModalModule } from "@clr/angular";
 import {
   ClarityIcons,
   ClrIcon,
@@ -34,15 +35,16 @@ import { BreadcrumbsComponent } from "../../components/breadcrumbs/breadcrumbs.c
   selector: "app-change-control-detail",
   standalone: true,
   imports: [
-    CommonModule,
+    DatePipe,
+    NgClass,
     FormsModule,
-    ClarityModule,
+    ClrAlertModule,
+    ClrModalModule,
     ClrIcon,
     DiffViewerComponent,
     BreadcrumbsComponent,
     TranslatePipe,
   ],
-  schemas: [CUSTOM_ELEMENTS_SCHEMA],
   templateUrl: "./change-control-detail.component.html",
 })
 export class ChangeControlDetailComponent implements OnInit, OnDestroy {
@@ -76,6 +78,7 @@ export class ChangeControlDetailComponent implements OnInit, OnDestroy {
   private toast = inject(ToastService);
   private ws = inject(WebSocketService);
   private translate = inject(TranslateService);
+  private destroyRef = inject(DestroyRef);
 
   get canEdit(): boolean {
     return Boolean(this.auth.currentUser()?.can_edit_config);
@@ -86,12 +89,14 @@ export class ChangeControlDetailComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
-    this.route.paramMap.subscribe((params) => {
-      this.disconnectWs();
-      this.ccId = Number(params.get("id"));
-      this.load();
-      this.connectWs();
-    });
+    this.route.paramMap
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((params) => {
+        this.disconnectWs();
+        this.ccId = Number(params.get("id"));
+        this.load();
+        this.connectWs();
+      });
   }
 
   ngOnDestroy(): void {

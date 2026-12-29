@@ -1,8 +1,8 @@
 import { Component, OnInit, inject, model, signal } from "@angular/core";
-import { CommonModule } from "@angular/common";
+import { DatePipe, NgClass } from "@angular/common";
 import { FormsModule } from "@angular/forms";
 import { ActivatedRoute, Router } from "@angular/router";
-import { ClarityModule } from "@clr/angular";
+import { ClrDatagridModule, ClrModalModule } from "@clr/angular";
 import { ClarityIcons, ClrIcon, pencilIcon, plusIcon } from "@clr/angular/icon";
 import { TranslatePipe, TranslateService } from "@ngx-translate/core";
 import { ApiService } from "../../services/api.service";
@@ -24,9 +24,11 @@ interface UserForm {
   selector: "app-users",
   standalone: true,
   imports: [
-    CommonModule,
+    DatePipe,
+    NgClass,
     FormsModule,
-    ClarityModule,
+    ClrDatagridModule,
+    ClrModalModule,
     ClrIcon,
     PaginationComponent,
     TranslatePipe,

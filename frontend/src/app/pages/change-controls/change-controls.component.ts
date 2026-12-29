@@ -1,15 +1,8 @@
-import {
-  Component,
-  CUSTOM_ELEMENTS_SCHEMA,
-  OnInit,
-  inject,
-  model,
-  signal,
-} from "@angular/core";
-import { CommonModule } from "@angular/common";
+import { Component, OnInit, inject, model, signal } from "@angular/core";
+import { NgClass, SlicePipe } from "@angular/common";
 import { FormsModule } from "@angular/forms";
 import { ActivatedRoute, Router } from "@angular/router";
-import { ClarityModule } from "@clr/angular";
+import { ClrDatagridModule, ClrModalModule } from "@clr/angular";
 import {
   ClarityIcons,
   ClrIcon,
@@ -27,14 +20,15 @@ import { PaginationComponent } from "../../components/pagination/pagination.comp
   selector: "app-change-controls",
   standalone: true,
   imports: [
-    CommonModule,
+    NgClass,
+    SlicePipe,
     FormsModule,
-    ClarityModule,
+    ClrDatagridModule,
+    ClrModalModule,
     ClrIcon,
     PaginationComponent,
     TranslatePipe,
   ],
-  schemas: [CUSTOM_ELEMENTS_SCHEMA],
   templateUrl: "./change-controls.component.html",
 })
 export class ChangeControlsComponent implements OnInit {

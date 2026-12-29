@@ -2,9 +2,9 @@
   <div class="diff-toolbar">
     <div class="flex-row">
       <span class="diff-title">{{
-        title || ("diff.defaultTitle" | translate)
+        title() || ("diff.defaultTitle" | translate)
       }}</span>
-      @if (stats) {
+      @if (stats(); as stats) {
         <span class="diff-stat-add">+{{ stats.added }}</span>
         <span class="diff-stat-del">-{{ stats.removed }}</span>
         @if (!stats.has_changes) {
@@ -18,41 +18,41 @@
       <button
         type="button"
         class="btn"
-        [class.btn-primary]="viewMode === 'side-by-side'"
-        (click)="viewMode = 'side-by-side'"
+        [class.btn-primary]="viewMode() === 'side-by-side'"
+        (click)="viewMode.set('side-by-side')"
       >
         {{ "diff.sideBySide" | translate }}
       </button>
       <button
         type="button"
         class="btn"
-        [class.btn-primary]="viewMode === 'unified'"
-        (click)="viewMode = 'unified'"
+        [class.btn-primary]="viewMode() === 'unified'"
+        (click)="viewMode.set('unified')"
       >
         {{ "diff.unified" | translate }}
       </button>
     </div>
   </div>
 
-  @if (stats && !stats.has_changes && !unifiedDiff) {
+  @if (stats() && !stats()?.has_changes && !unifiedDiff()) {
     <div class="diff-empty">{{ "diff.identical" | translate }}</div>
-  } @else if (viewMode === "side-by-side" && rows.length > 0) {
+  } @else if (viewMode() === "side-by-side" && rows().length > 0) {
     <div class="diff-scroll">
       <table class="diff-table">
         <thead>
           <tr>
             <th class="num-col">#</th>
             <th class="code-col">
-              {{ leftLabel || ("diff.leftDefault" | translate) }}
+              {{ leftLabel() || ("diff.leftDefault" | translate) }}
             </th>
             <th class="num-col">#</th>
             <th class="code-col">
-              {{ rightLabel || ("diff.rightDefault" | translate) }}
+              {{ rightLabel() || ("diff.rightDefault" | translate) }}
             </th>
           </tr>
         </thead>
         <tbody>
-          @for (row of rows; track $index) {
+          @for (row of rows(); track $index) {
             <tr>
               <td class="num-col" [ngClass]="leftNumClass(row.type)">
                 {{ row.left_num ?? "" }}

@@ -1,8 +1,8 @@
 import { Component, OnInit, inject, model, signal } from "@angular/core";
-import { CommonModule } from "@angular/common";
+import { NgClass } from "@angular/common";
 import { FormsModule } from "@angular/forms";
 import { ActivatedRoute, Router } from "@angular/router";
-import { ClarityModule } from "@clr/angular";
+import { ClrDatagridModule, ClrModalModule } from "@clr/angular";
 import { ClarityIcons, ClrIcon, playIcon, plusIcon } from "@clr/angular/icon";
 import { TranslatePipe, TranslateService } from "@ngx-translate/core";
 import { ApiService } from "../../services/api.service";
@@ -20,9 +20,10 @@ import { PaginationComponent } from "../../components/pagination/pagination.comp
   selector: "app-devices",
   standalone: true,
   imports: [
-    CommonModule,
+    NgClass,
     FormsModule,
-    ClarityModule,
+    ClrDatagridModule,
+    ClrModalModule,
     ClrIcon,
     PaginationComponent,
     TranslatePipe,

@@ -1,26 +1,27 @@
-import { Component, Input } from "@angular/core";
-import { CommonModule } from "@angular/common";
+import { NgClass } from "@angular/common";
+import { Component, input, model } from "@angular/core";
 import { TranslatePipe } from "@ngx-translate/core";
 import { DiffRow, DiffStats } from "../../models/api.models";
 
 @Component({
   selector: "app-diff-viewer",
   standalone: true,
-  imports: [CommonModule, TranslatePipe],
+  imports: [NgClass, TranslatePipe],
   templateUrl: "./diff-viewer.component.html",
   styleUrl: "./diff-viewer.component.scss",
 })
 export class DiffViewerComponent {
-  @Input() title = "";
-  @Input() leftLabel = "";
-  @Input() rightLabel = "";
-  @Input() unifiedDiff = "";
-  @Input() rows: DiffRow[] = [];
-  @Input() stats: DiffStats | null = null;
-  @Input() viewMode: "side-by-side" | "unified" = "side-by-side";
+  title = input("");
+  leftLabel = input("");
+  rightLabel = input("");
+  unifiedDiff = input("");
+  rows = input<DiffRow[]>([]);
+  stats = input<DiffStats | null>(null);
+  viewMode = model<"side-by-side" | "unified">("side-by-side");
 
   get unifiedLines(): string[] {
-    return this.unifiedDiff ? this.unifiedDiff.split("\n") : [];
+    const diff = this.unifiedDiff();
+    return diff ? diff.split("\n") : [];
   }
 
   leftNumClass(type: DiffRow["type"]): string {
