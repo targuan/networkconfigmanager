@@ -3,18 +3,22 @@ import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
 import { Router } from "@angular/router";
 import { ClarityModule } from "@clr/angular";
+import { ClarityIcons, ClrIcon, cloudNetworkIcon } from "@clr/angular/icon";
 import { TranslatePipe, TranslateService } from "@ngx-translate/core";
 import { AuthService } from "../../services/auth.service";
 
 @Component({
   selector: "app-login",
   standalone: true,
-  imports: [CommonModule, FormsModule, ClarityModule, TranslatePipe],
+  imports: [CommonModule, FormsModule, ClarityModule, ClrIcon, TranslatePipe],
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
   templateUrl: "./login.component.html",
   styleUrl: "./login.component.scss",
 })
 export class LoginComponent {
+  constructor() {
+    ClarityIcons.addIcons(cloudNetworkIcon);
+  }
   username = "";
   password = "";
   loading = false;

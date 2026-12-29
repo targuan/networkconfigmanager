@@ -3,7 +3,7 @@
     <clr-header class="header-6">
       <div class="branding">
         <a routerLink="/dashboard" class="nav-link">
-          <cds-icon shape="cloud-network" size="24"></cds-icon>
+          <clr-icon shape="cloud-network" size="24"></clr-icon>
           <span class="title"
             >NetCM
             <span class="muted small" style="color: #94a3b8; font-weight: 400"
@@ -49,7 +49,7 @@
                 padding: 0 0.75rem;
               "
             >
-              <cds-icon shape="user" size="18"></cds-icon>
+              <clr-icon shape="user" size="18"></clr-icon>
               <span>{{ user.username }}</span>
               @for (role of user.roles; track role) {
                 <span
@@ -77,7 +77,7 @@
               </div>
               <div class="dropdown-divider"></div>
               <button type="button" clrDropdownItem (click)="logout()">
-                <cds-icon shape="logout" size="14"></cds-icon>
+                <clr-icon shape="logout" size="14"></clr-icon>
                 {{ "nav.logout" | translate }}
               </button>
             </clr-dropdown-menu>
@@ -92,11 +92,11 @@
         [(clrVerticalNavCollapsed)]="navCollapsed"
       >
         <a clrVerticalNavLink routerLink="/dashboard" routerLinkActive="active">
-          <cds-icon clrVerticalNavIcon shape="dashboard"></cds-icon>
+          <clr-icon clrVerticalNavIcon shape="dashboard"></clr-icon>
           {{ "nav.overview" | translate }}
         </a>
         <a clrVerticalNavLink routerLink="/devices" routerLinkActive="active">
-          <cds-icon clrVerticalNavIcon shape="switch"></cds-icon>
+          <clr-icon clrVerticalNavIcon shape="switch"></clr-icon>
           {{ "nav.devices" | translate }}
         </a>
         <a
@@ -104,12 +104,12 @@
           routerLink="/configlets"
           routerLinkActive="active"
         >
-          <cds-icon clrVerticalNavIcon shape="code"></cds-icon>
+          <clr-icon clrVerticalNavIcon shape="code"></clr-icon>
           {{ "nav.configlets" | translate }}
         </a>
         <div class="nav-divider"></div>
         <a clrVerticalNavLink routerLink="/tasks" routerLinkActive="active">
-          <cds-icon clrVerticalNavIcon shape="tasks"></cds-icon>
+          <clr-icon clrVerticalNavIcon shape="tasks"></clr-icon>
           {{ "nav.tasks" | translate }}
         </a>
         <a
@@ -117,13 +117,13 @@
           routerLink="/change-controls"
           routerLinkActive="active"
         >
-          <cds-icon clrVerticalNavIcon shape="shield-check"></cds-icon>
+          <clr-icon clrVerticalNavIcon shape="shield-check"></clr-icon>
           {{ "nav.changeControls" | translate }}
         </a>
         @if (auth.currentUser()?.is_admin) {
           <div class="nav-divider"></div>
           <a clrVerticalNavLink routerLink="/users" routerLinkActive="active">
-            <cds-icon clrVerticalNavIcon shape="user-group"></cds-icon>
+            <clr-icon clrVerticalNavIcon shape="users"></clr-icon>
             {{ "nav.users" | translate }}
           </a>
         }

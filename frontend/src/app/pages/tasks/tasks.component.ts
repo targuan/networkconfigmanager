@@ -9,6 +9,12 @@ import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
 import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 import { ClarityModule } from "@clr/angular";
+import {
+  ClarityIcons,
+  ClrIcon,
+  refreshIcon,
+  shieldCheckIcon,
+} from "@clr/angular/icon";
 import { TranslatePipe, TranslateService } from "@ngx-translate/core";
 import { Subscription } from "rxjs";
 import { ApiService } from "../../services/api.service";
@@ -26,6 +32,7 @@ import { PaginationComponent } from "../../components/pagination/pagination.comp
     FormsModule,
     RouterLink,
     ClarityModule,
+    ClrIcon,
     PaginationComponent,
     TranslatePipe,
   ],
@@ -33,6 +40,9 @@ import { PaginationComponent } from "../../components/pagination/pagination.comp
   templateUrl: "./tasks.component.html",
 })
 export class TasksComponent implements OnInit, OnDestroy {
+  constructor() {
+    ClarityIcons.addIcons(refreshIcon, shieldCheckIcon);
+  }
   tasks: TaskSummary[] = [];
   selectedTasks: TaskSummary[] = [];
   loading = true;

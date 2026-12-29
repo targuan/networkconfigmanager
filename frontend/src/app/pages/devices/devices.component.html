@@ -10,7 +10,7 @@
         (click)="applyIntendedSelected()"
         [disabled]="applying"
       >
-        <cds-icon shape="play"></cds-icon>
+        <clr-icon shape="play"></clr-icon>
         {{
           "devices.applyIntended" | translate: { count: selectedDevices.length }
         }}
@@ -18,7 +18,7 @@
     }
     @if (canEdit) {
       <button class="btn btn-primary btn-sm" (click)="openCreateModal()">
-        <cds-icon shape="plus"></cds-icon> {{ "devices.add" | translate }}
+        <clr-icon shape="plus"></clr-icon> {{ "devices.add" | translate }}
       </button>
     }
   </div>

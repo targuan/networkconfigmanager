@@ -31,13 +31,13 @@
   @if (device && canEdit) {
     <div class="page-actions">
       <button class="btn btn-outline btn-sm" (click)="openEditModal()">
-        <cds-icon shape="edit"></cds-icon> {{ "common.edit" | translate }}
+        <clr-icon shape="pencil"></clr-icon> {{ "common.edit" | translate }}
       </button>
       <button class="btn btn-primary btn-sm" (click)="openAssignModal()">
-        <cds-icon shape="code"></cds-icon> {{ "common.configlet" | translate }}
+        <clr-icon shape="code"></clr-icon> {{ "common.configlet" | translate }}
       </button>
       <button class="btn btn-danger-outline btn-sm" (click)="deleteDevice()">
-        <cds-icon shape="trash"></cds-icon> {{ "common.delete" | translate }}
+        <clr-icon shape="trash"></clr-icon> {{ "common.delete" | translate }}
       </button>
     </div>
   }
@@ -128,13 +128,13 @@
               @if (testLoading) {
                 <span class="spinner spinner-inline"></span>
               } @else {
-                <cds-icon shape="world"></cds-icon>
+                <clr-icon shape="world"></clr-icon>
               }
               {{ "deviceDetail.testConnection" | translate }}
             </button>
             @if (canEdit) {
               <button class="btn btn-sm btn-outline" (click)="syncRunning()">
-                <cds-icon shape="refresh"></cds-icon>
+                <clr-icon shape="refresh"></clr-icon>
                 {{ "deviceDetail.syncRunning" | translate }}
               </button>
             }
@@ -170,7 +170,7 @@
         >
           <span>{{ "deviceDetail.diffTitle" | translate }}</span>
           <button class="btn btn-sm btn-outline" (click)="loadDiff()">
-            <cds-icon shape="refresh"></cds-icon>
+            <clr-icon shape="refresh"></clr-icon>
             {{ "common.refresh" | translate }}
           </button>
         </div>

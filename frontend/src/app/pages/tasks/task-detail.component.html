@@ -54,7 +54,7 @@
       <div class="page-actions">
         @if (task.status === "pending" || task.status === "in_change_control") {
           <button class="btn btn-sm btn-outline" (click)="refreshDiff()">
-            <cds-icon shape="refresh"></cds-icon>
+            <clr-icon shape="refresh"></clr-icon>
             {{ "taskDetail.refreshDiff" | translate }}
           </button>
         }
@@ -68,7 +68,7 @@
             class="btn btn-sm btn-warning-outline"
             (click)="createRollback()"
           >
-            <cds-icon shape="undo"></cds-icon>
+            <clr-icon shape="undo"></clr-icon>
             {{ "taskDetail.createRollback" | translate }}
           </button>
         }
