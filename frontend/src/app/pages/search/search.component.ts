@@ -20,6 +20,7 @@ import { PaginationComponent } from "../../components/pagination/pagination.comp
     TranslatePipe,
   ],
   templateUrl: "./search.component.html",
+  styleUrl: "./search.component.scss",
 })
 export class SearchComponent implements OnInit {
   query = "";
