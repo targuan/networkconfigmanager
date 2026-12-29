@@ -1,7 +1,7 @@
 <div class="page-header">
   <div>
     <h1>{{ "search.pageTitle" | translate }}</h1>
-    @if (response) {
+    @if (response(); as response) {
       <p class="subtitle">
         {{ "search.resultsFor" | translate: { q: response.query } }} ·
         {{ response.total }}
@@ -41,14 +41,14 @@
   </select>
 </div>
 
-@if (loading) {
+@if (loading()) {
   <div class="empty-state">
     <span class="spinner spinner-inline"></span>
     {{ "common.loading" | translate }}
   </div>
-} @else if (hasError) {
+} @else if (hasError()) {
   <p style="color: #c92100">{{ "search.error" | translate }}</p>
-} @else if (response) {
+} @else if (response(); as response) {
   @if (response.total === 0) {
     <div class="empty-state muted">{{ "search.noResults" | translate }}</div>
   } @else {

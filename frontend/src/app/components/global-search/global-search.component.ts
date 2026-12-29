@@ -1,10 +1,10 @@
 import {
-  ChangeDetectorRef,
   Component,
   ElementRef,
   HostListener,
   OnInit,
   inject,
+  signal,
 } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
@@ -29,11 +29,10 @@ import { SearchResponse, SearchType } from "../../models/api.models";
   styleUrl: "./global-search.component.scss",
 })
 export class GlobalSearchComponent implements OnInit {
-  private cdr = inject(ChangeDetectorRef);
   term = "";
-  loading = false;
+  loading = signal(false);
   opened = false;
-  results: SearchResponse | null = null;
+  results = signal<SearchResponse | null>(null);
 
   private termSubject = new Subject<string>();
   private api = inject(ApiService);
@@ -47,18 +46,17 @@ export class GlobalSearchComponent implements OnInit {
         distinctUntilChanged(),
         switchMap((term) => {
           if (term.trim().length < 2) {
-            this.loading = false;
-            this.results = null;
+            this.loading.set(false);
+            this.results.set(null);
             return of(null);
           }
-          this.loading = true;
+          this.loading.set(true);
           return this.api.search(term, undefined, 1, 5);
         }),
       )
       .subscribe((res) => {
-        this.cdr.markForCheck();
-        this.loading = false;
-        this.results = res;
+        this.loading.set(false);
+        this.results.set(res);
       });
   }
 
@@ -68,7 +66,7 @@ export class GlobalSearchComponent implements OnInit {
   }
 
   get hasResults(): boolean {
-    return Boolean(this.results?.groups.some((g) => g.results.length > 0));
+    return Boolean(this.results()?.groups.some((g) => g.results.length > 0));
   }
 
   groupLabel(type: SearchType): string {
@@ -105,7 +103,7 @@ export class GlobalSearchComponent implements OnInit {
   private close(): void {
     this.term = "";
     this.opened = false;
-    this.results = null;
+    this.results.set(null);
   }
 
   @HostListener("document:click", ["$event"])

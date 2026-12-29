@@ -30,7 +30,7 @@
   }
 </div>
 
-<clr-datagrid [clrDgLoading]="loading">
+<clr-datagrid [clrDgLoading]="loading()">
   <clr-dg-column>ID</clr-dg-column>
   <clr-dg-column>{{ "changeControls.title" | translate }}</clr-dg-column>
   <clr-dg-column>{{ "changeControls.devices" | translate }}</clr-dg-column>
@@ -41,7 +41,7 @@
   }}</clr-dg-column>
   <clr-dg-column>{{ "common.actions" | translate }}</clr-dg-column>
 
-  <clr-dg-row *clrDgItems="let cc of items">
+  <clr-dg-row *clrDgItems="let cc of items()">
     <clr-dg-cell
       ><strong>CC-{{ cc.id }}</strong></clr-dg-cell
     >
@@ -102,15 +102,15 @@
   </clr-dg-row>
 
   <clr-dg-footer>{{
-    "changeControls.count" | translate: { count: totalCount }
+    "changeControls.count" | translate: { count: totalCount() }
   }}</clr-dg-footer>
 </clr-datagrid>
 
 <app-pagination
   [page]="page"
-  [totalCount]="totalCount"
-  [hasNext]="hasNext"
-  [hasPrevious]="hasPrevious"
+  [totalCount]="totalCount()"
+  [hasNext]="hasNext()"
+  [hasPrevious]="hasPrevious()"
   (pageChange)="onPageChange($event)"
 ></app-pagination>
 
@@ -145,7 +145,7 @@
       <legend class="clr-control-label">
         {{ "changeControls.pendingTasksToInclude" | translate }}
       </legend>
-      @if (pendingTasks.length === 0) {
+      @if (pendingTasks().length === 0) {
         <div class="muted small mt-1">
           {{ "changeControls.noPendingTasks" | translate }}
         </div>
@@ -159,7 +159,7 @@
             margin-top: 0.35rem;
           "
         >
-          @for (t of pendingTasks; track t.id) {
+          @for (t of pendingTasks(); track t.id) {
             <label
               style="
                 display: flex;
@@ -191,17 +191,23 @@
     </fieldset>
   </div>
   <div class="modal-footer">
-    <button type="button" class="btn btn-outline" (click)="createOpen = false">
+    <button
+      type="button"
+      class="btn btn-outline"
+      (click)="createOpen.set(false)"
+    >
       {{ "common.cancel" | translate }}
     </button>
     <button
       type="button"
       class="btn btn-primary"
       (click)="create()"
-      [disabled]="saving"
+      [disabled]="saving()"
     >
       {{
-        saving ? ("common.creating" | translate) : ("common.create" | translate)
+        saving()
+          ? ("common.creating" | translate)
+          : ("common.create" | translate)
       }}
     </button>
   </div>

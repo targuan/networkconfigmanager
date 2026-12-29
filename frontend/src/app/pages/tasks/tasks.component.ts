@@ -1,10 +1,11 @@
 import {
-  ChangeDetectorRef,
   Component,
   CUSTOM_ELEMENTS_SCHEMA,
   OnDestroy,
   OnInit,
   inject,
+  model,
+  signal,
 } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
@@ -41,24 +42,23 @@ import { PaginationComponent } from "../../components/pagination/pagination.comp
   templateUrl: "./tasks.component.html",
 })
 export class TasksComponent implements OnInit, OnDestroy {
-  private cdr = inject(ChangeDetectorRef);
   constructor() {
     ClarityIcons.addIcons(refreshIcon, shieldCheckIcon);
   }
-  tasks: TaskSummary[] = [];
+  tasks = signal<TaskSummary[]>([]);
   selectedTasks: TaskSummary[] = [];
-  loading = true;
+  loading = signal(true);
   filterStatus = "";
   page = 1;
-  totalCount = 0;
-  hasNext = false;
-  hasPrevious = false;
+  totalCount = signal(0);
+  hasNext = signal(false);
+  hasPrevious = signal(false);
   private wsSub: Subscription | null = null;
 
-  ccModalOpen = false;
+  ccModalOpen = model(false);
   ccTitle = "";
   ccDescription = "";
-  savingCC = false;
+  savingCC = signal(false);
 
   statusFilters = [
     { value: "", labelKey: "tasks.filters.all" },
@@ -97,7 +97,6 @@ export class TasksComponent implements OnInit, OnDestroy {
     this.wsSub = this.ws.connectToTasks().subscribe({
       next: (event) => this.handleWsEvent(event),
       error: () => {
-        this.cdr.markForCheck();
         // Non-fatal: manual refresh remains available.
       },
     });
@@ -111,15 +110,22 @@ export class TasksComponent implements OnInit, OnDestroy {
   }
 
   private handleWsEvent(event: WsEvent): void {
-    this.cdr.markForCheck();
     if (event.type !== "task_status" && event.type !== "task_log") return;
 
-    const row = this.tasks.find((t) => t.id === event.task_id);
-    if (row && event.type === "task_status") {
-      row.status = event.status;
-      row.status_display = event.status_display;
-      if (event.executed_at) row.executed_at = event.executed_at;
-      if (event.diff_stats) row.diff_stats = event.diff_stats;
+    if (event.type === "task_status") {
+      this.tasks.update((tasks) =>
+        tasks.map((t) =>
+          t.id === event.task_id
+            ? {
+                ...t,
+                status: event.status,
+                status_display: event.status_display,
+                executed_at: event.executed_at ?? t.executed_at,
+                diff_stats: event.diff_stats ?? t.diff_stats,
+              }
+            : t,
+        ),
+      );
     }
   }
 
@@ -150,21 +156,19 @@ export class TasksComponent implements OnInit, OnDestroy {
   }
 
   load(): void {
-    this.loading = true;
+    this.loading.set(true);
     const filters: Record<string, string | number> = { page: this.page };
     if (this.filterStatus) filters["status"] = this.filterStatus;
     this.api.getTasks(filters).subscribe({
       next: (res) => {
-        this.cdr.markForCheck();
-        this.tasks = res.results;
-        this.totalCount = res.count;
-        this.hasNext = Boolean(res.next);
-        this.hasPrevious = Boolean(res.previous);
-        this.loading = false;
+        this.tasks.set(res.results);
+        this.totalCount.set(res.count);
+        this.hasNext.set(Boolean(res.next));
+        this.hasPrevious.set(Boolean(res.previous));
+        this.loading.set(false);
       },
       error: () => {
-        this.cdr.markForCheck();
-        this.loading = false;
+        this.loading.set(false);
       },
     });
   }
@@ -176,7 +180,7 @@ export class TasksComponent implements OnInit, OnDestroy {
   openCreateCCModal(): void {
     this.ccTitle = "";
     this.ccDescription = "";
-    this.ccModalOpen = true;
+    this.ccModalOpen.set(true);
   }
 
   createCC(): void {
@@ -184,7 +188,7 @@ export class TasksComponent implements OnInit, OnDestroy {
       this.toast.error(this.translate.instant("tasks.titleRequired"));
       return;
     }
-    this.savingCC = true;
+    this.savingCC.set(true);
     this.api
       .createChangeControl({
         title: this.ccTitle.trim(),
@@ -193,17 +197,15 @@ export class TasksComponent implements OnInit, OnDestroy {
       })
       .subscribe({
         next: (cc) => {
-          this.cdr.markForCheck();
-          this.savingCC = false;
-          this.ccModalOpen = false;
+          this.savingCC.set(false);
+          this.ccModalOpen.set(false);
           this.toast.success(
             this.translate.instant("tasks.ccCreated", { id: cc.id }),
           );
           this.router.navigate(["/change-controls", cc.id]);
         },
         error: (err) => {
-          this.cdr.markForCheck();
-          this.savingCC = false;
+          this.savingCC.set(false);
           this.toast.error(
             err?.error?.detail || this.translate.instant("tasks.createError"),
           );

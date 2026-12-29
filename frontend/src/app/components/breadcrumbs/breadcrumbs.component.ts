@@ -1,4 +1,4 @@
-import { ChangeDetectorRef, Component, Input, inject } from "@angular/core";
+import { Component, Input } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { RouterLink } from "@angular/router";
 import { TranslatePipe } from "@ngx-translate/core";
@@ -17,6 +17,5 @@ export interface BreadcrumbItem {
   styleUrl: "./breadcrumbs.component.scss",
 })
 export class BreadcrumbsComponent {
-  private cdr = inject(ChangeDetectorRef);
   @Input() items: BreadcrumbItem[] = [];
 }

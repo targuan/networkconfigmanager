@@ -10,7 +10,7 @@
   />
   @if (opened && term.trim().length >= 2) {
     <div class="search-dropdown">
-      @if (loading) {
+      @if (loading()) {
         <div class="search-status">
           <span class="spinner spinner-inline"></span>
           {{ "search.searching" | translate }}
@@ -20,7 +20,7 @@
           {{ "search.noResults" | translate }}
         </div>
       } @else {
-        @for (group of results?.groups ?? []; track group.type) {
+        @for (group of results()?.groups ?? []; track group.type) {
           @if (group.results.length > 0) {
             <div class="search-group-label">
               {{ groupLabel(group.type) | translate }}

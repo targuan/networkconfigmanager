@@ -1,4 +1,4 @@
-import { ChangeDetectorRef, Component, OnInit, inject } from "@angular/core";
+import { Component, OnInit, inject, model, signal } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
 import { ActivatedRoute, Router } from "@angular/router";
@@ -41,7 +41,6 @@ import { BreadcrumbsComponent } from "../../components/breadcrumbs/breadcrumbs.c
   templateUrl: "./device-detail.component.html",
 })
 export class DeviceDetailComponent implements OnInit {
-  private cdr = inject(ChangeDetectorRef);
   constructor() {
     ClarityIcons.addIcons(
       codeIcon,
@@ -51,39 +50,41 @@ export class DeviceDetailComponent implements OnInit {
       worldIcon,
     );
   }
-  device: Device | null = null;
-  configlets: Configlet[] = [];
-  loading = true;
-  saving = false;
+  device = signal<Device | null>(null);
+  configlets = signal<Configlet[]>([]);
+  loading = signal(true);
+  saving = signal(false);
   deviceId = 0;
 
-  editModalOpen = false;
+  editModalOpen = model(false);
   form: Partial<Device> = {};
 
-  assignModalOpen = false;
+  assignModalOpen = model(false);
   selectedConfigletId: number | null = null;
 
-  diffLoading = false;
-  diffData: DeviceDiffResponse | null = null;
+  diffLoading = signal(false);
+  diffData = signal<DeviceDiffResponse | null>(null);
 
-  historyLoading = false;
-  configHistory: {
-    id: number;
-    captured_at: string;
-    source: string;
-    source_display: string;
-  }[] = [];
-  historyDiff: DeviceDiffResponse | null = null;
-  historyDiffLoading = false;
+  historyLoading = signal(false);
+  configHistory = signal<
+    {
+      id: number;
+      captured_at: string;
+      source: string;
+      source_display: string;
+    }[]
+  >([]);
+  historyDiff = signal<DeviceDiffResponse | null>(null);
+  historyDiffLoading = signal(false);
   selectedSnapshotId: number | null = null;
 
-  testLoading = false;
-  testOutput: {
+  testLoading = signal(false);
+  testOutput = signal<{
     success: boolean;
     message: string;
     log: string;
     error?: string;
-  } | null = null;
+  } | null>(null);
 
   private api = inject(ApiService);
   private auth = inject(AuthService);
@@ -97,19 +98,19 @@ export class DeviceDetailComponent implements OnInit {
   }
 
   get compatibleConfiglets(): Configlet[] {
-    if (!this.device) return [];
-    return this.configlets.filter((c) => {
-      if (c.platform !== "any" && c.platform !== this.device?.platform)
-        return false;
+    const device = this.device();
+    if (!device) return [];
+    return this.configlets().filter((c) => {
+      if (c.platform !== "any" && c.platform !== device.platform) return false;
       return (
         c.assigned_devices.length === 0 ||
-        c.assigned_devices.some((d) => d.id === this.device?.id)
+        c.assigned_devices.some((d) => d.id === device.id)
       );
     });
   }
 
   get previewConfiglet(): Configlet | undefined {
-    return this.configlets.find((c) => c.id === this.selectedConfigletId);
+    return this.configlets().find((c) => c.id === this.selectedConfigletId);
   }
 
   ngOnInit(): void {
@@ -118,55 +119,48 @@ export class DeviceDetailComponent implements OnInit {
     this.loadConfigHistory();
     this.api.getConfiglets().subscribe({
       next: (res) => {
-        this.cdr.markForCheck();
-        this.configlets = res.results;
+        this.configlets.set(res.results);
       },
     });
   }
 
   loadConfigHistory(): void {
-    this.historyLoading = true;
+    this.historyLoading.set(true);
     this.api.getDeviceConfigHistory(this.deviceId).subscribe({
       next: (res) => {
-        this.cdr.markForCheck();
-        this.configHistory = res.snapshots;
-        this.historyLoading = false;
+        this.configHistory.set(res.snapshots);
+        this.historyLoading.set(false);
       },
       error: () => {
-        this.cdr.markForCheck();
-        this.historyLoading = false;
+        this.historyLoading.set(false);
       },
     });
   }
 
   compareSnapshot(snapshotId: number): void {
     this.selectedSnapshotId = snapshotId;
-    this.historyDiffLoading = true;
+    this.historyDiffLoading.set(true);
     this.api.getDeviceConfigSnapshot(this.deviceId, snapshotId).subscribe({
       next: (data) => {
-        this.cdr.markForCheck();
-        this.historyDiff = data;
-        this.historyDiffLoading = false;
+        this.historyDiff.set(data);
+        this.historyDiffLoading.set(false);
       },
       error: () => {
-        this.cdr.markForCheck();
-        this.historyDiffLoading = false;
+        this.historyDiffLoading.set(false);
         this.toast.error(this.translate.instant("deviceDetail.compareError"));
       },
     });
   }
 
   load(): void {
-    this.loading = true;
+    this.loading.set(true);
     this.api.getDevice(this.deviceId).subscribe({
       next: (d) => {
-        this.cdr.markForCheck();
-        this.device = d;
-        this.loading = false;
+        this.device.set(d);
+        this.loading.set(false);
       },
       error: () => {
-        this.cdr.markForCheck();
-        this.loading = false;
+        this.loading.set(false);
         this.toast.error(this.translate.instant("deviceDetail.notFound"));
         this.router.navigate(["/devices"]);
       },
@@ -175,24 +169,22 @@ export class DeviceDetailComponent implements OnInit {
   }
 
   loadDiff(): void {
-    this.diffLoading = true;
+    this.diffLoading.set(true);
     this.api.getDeviceDiff(this.deviceId).subscribe({
       next: (data) => {
-        this.cdr.markForCheck();
-        this.diffData = data;
-        this.diffLoading = false;
+        this.diffData.set(data);
+        this.diffLoading.set(false);
       },
       error: () => {
-        this.cdr.markForCheck();
-        this.diffLoading = false;
+        this.diffLoading.set(false);
         this.toast.error(this.translate.instant("deviceDetail.diffError"));
       },
     });
   }
 
   openEditModal(): void {
-    if (!this.device) return;
-    const d = this.device;
+    const d = this.device();
+    if (!d) return;
     this.form = {
       hostname: d.hostname,
       management_ip: d.management_ip,
@@ -208,7 +200,7 @@ export class DeviceDetailComponent implements OnInit {
       password: "",
       running_config: d.running_config,
     };
-    this.editModalOpen = true;
+    this.editModalOpen.set(true);
   }
 
   onModeChange(mode: ConnectionMode): void {
@@ -220,18 +212,16 @@ export class DeviceDetailComponent implements OnInit {
       this.toast.error(this.translate.instant("devices.requiredFields"));
       return;
     }
-    this.saving = true;
+    this.saving.set(true);
     this.api.updateDevice(this.deviceId, this.form).subscribe({
       next: () => {
-        this.cdr.markForCheck();
-        this.saving = false;
-        this.editModalOpen = false;
+        this.saving.set(false);
+        this.editModalOpen.set(false);
         this.toast.success(this.translate.instant("deviceDetail.updated"));
         this.load();
       },
       error: (err) => {
-        this.cdr.markForCheck();
-        this.saving = false;
+        this.saving.set(false);
         this.toast.error(
           err?.error?.detail || this.translate.instant("devices.saveError"),
         );
@@ -240,20 +230,20 @@ export class DeviceDetailComponent implements OnInit {
   }
 
   openAssignModal(): void {
-    if (!this.device) return;
-    this.selectedConfigletId = this.device.configlet;
-    this.assignModalOpen = true;
+    const device = this.device();
+    if (!device) return;
+    this.selectedConfigletId = device.configlet;
+    this.assignModalOpen.set(true);
   }
 
   confirmAssign(): void {
-    this.saving = true;
+    this.saving.set(true);
     this.api
       .assignConfiglet(this.deviceId, this.selectedConfigletId)
       .subscribe({
         next: (res) => {
-          this.cdr.markForCheck();
-          this.saving = false;
-          this.assignModalOpen = false;
+          this.saving.set(false);
+          this.assignModalOpen.set(false);
           this.toast.success(
             this.translate.instant("deviceDetail.assignedSuccess", {
               hostname: res.device.hostname,
@@ -262,8 +252,7 @@ export class DeviceDetailComponent implements OnInit {
           this.load();
         },
         error: (err) => {
-          this.cdr.markForCheck();
-          this.saving = false;
+          this.saving.set(false);
           this.toast.error(
             err?.error?.detail ||
               this.translate.instant("deviceDetail.assignError"),
@@ -273,17 +262,15 @@ export class DeviceDetailComponent implements OnInit {
   }
 
   testConnection(): void {
-    this.testLoading = true;
-    this.testOutput = null;
+    this.testLoading.set(true);
+    this.testOutput.set(null);
     this.api.testDeviceConnection(this.deviceId).subscribe({
       next: (res) => {
-        this.cdr.markForCheck();
-        this.testOutput = res;
-        this.testLoading = false;
+        this.testOutput.set(res);
+        this.testLoading.set(false);
       },
       error: (err) => {
-        this.cdr.markForCheck();
-        this.testOutput = {
+        this.testOutput.set({
           success: false,
           message:
             err?.error?.message ||
@@ -292,8 +279,8 @@ export class DeviceDetailComponent implements OnInit {
             err?.error?.log ||
             err?.error?.error ||
             this.translate.instant("deviceDetail.unknownError"),
-        };
-        this.testLoading = false;
+        });
+        this.testLoading.set(false);
         this.load();
       },
     });
@@ -302,7 +289,6 @@ export class DeviceDetailComponent implements OnInit {
   syncRunning(): void {
     this.api.syncDeviceRunningConfig(this.deviceId).subscribe({
       next: (res) => {
-        this.cdr.markForCheck();
         this.toast.success(res.message);
         this.load();
       },
@@ -315,21 +301,21 @@ export class DeviceDetailComponent implements OnInit {
   }
 
   deleteDevice(): void {
-    if (!this.device) return;
+    const device = this.device();
+    if (!device) return;
     if (
       !confirm(
         this.translate.instant("deviceDetail.confirmDelete", {
-          hostname: this.device.hostname,
+          hostname: device.hostname,
         }),
       )
     )
       return;
     this.api.deleteDevice(this.deviceId).subscribe({
       next: () => {
-        this.cdr.markForCheck();
         this.toast.success(
           this.translate.instant("deviceDetail.deletedSuccess", {
-            hostname: this.device?.hostname,
+            hostname: device.hostname,
           }),
         );
         this.router.navigate(["/devices"]);

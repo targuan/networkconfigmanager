@@ -1,4 +1,4 @@
-import { ChangeDetectorRef, Component, OnInit, inject } from "@angular/core";
+import { Component, OnInit, inject, model, signal } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
 import { ActivatedRoute, Router } from "@angular/router";
@@ -30,28 +30,27 @@ import { PaginationComponent } from "../../components/pagination/pagination.comp
   templateUrl: "./devices.component.html",
 })
 export class DevicesComponent implements OnInit {
-  private cdr = inject(ChangeDetectorRef);
   constructor() {
     ClarityIcons.addIcons(playIcon, plusIcon);
   }
-  devices: Device[] = [];
-  loading = true;
-  saving = false;
+  devices = signal<Device[]>([]);
+  loading = signal(true);
+  saving = signal(false);
 
   search = "";
   filterPlatform = "";
   filterStatus = "";
   view: "table" | "cards" = "table";
   page = 1;
-  totalCount = 0;
-  hasNext = false;
-  hasPrevious = false;
+  totalCount = signal(0);
+  hasNext = signal(false);
+  hasPrevious = signal(false);
 
-  createModalOpen = false;
+  createModalOpen = model(false);
   form: Partial<Device> = this.defaultForm();
 
-  selectedDevices: Device[] = [];
-  applying = false;
+  selectedDevices = model<Device[]>([]);
+  applying = signal(false);
 
   private api = inject(ApiService);
   private auth = inject(AuthService);
@@ -102,7 +101,7 @@ export class DevicesComponent implements OnInit {
   }
 
   load(): void {
-    this.loading = true;
+    this.loading.set(true);
     this.api
       .getDevices({
         page: this.page,
@@ -112,16 +111,14 @@ export class DevicesComponent implements OnInit {
       })
       .subscribe({
         next: (res) => {
-          this.cdr.markForCheck();
-          this.devices = res.results;
-          this.totalCount = res.count;
-          this.hasNext = Boolean(res.next);
-          this.hasPrevious = Boolean(res.previous);
-          this.loading = false;
+          this.devices.set(res.results);
+          this.totalCount.set(res.count);
+          this.hasNext.set(Boolean(res.next));
+          this.hasPrevious.set(Boolean(res.previous));
+          this.loading.set(false);
         },
         error: () => {
-          this.cdr.markForCheck();
-          this.loading = false;
+          this.loading.set(false);
         },
       });
   }
@@ -159,7 +156,7 @@ export class DevicesComponent implements OnInit {
 
   openCreateModal(): void {
     this.form = this.defaultForm();
-    this.createModalOpen = true;
+    this.createModalOpen.set(true);
   }
 
   saveDevice(): void {
@@ -167,18 +164,16 @@ export class DevicesComponent implements OnInit {
       this.toast.error(this.translate.instant("devices.requiredFields"));
       return;
     }
-    this.saving = true;
+    this.saving.set(true);
     this.api.createDevice(this.form).subscribe({
       next: () => {
-        this.cdr.markForCheck();
-        this.saving = false;
-        this.createModalOpen = false;
+        this.saving.set(false);
+        this.createModalOpen.set(false);
         this.toast.success(this.translate.instant("deviceDetail.added"));
         this.load();
       },
       error: (err) => {
-        this.cdr.markForCheck();
-        this.saving = false;
+        this.saving.set(false);
         this.toast.error(
           err?.error?.detail || this.translate.instant("devices.saveError"),
         );
@@ -187,15 +182,14 @@ export class DevicesComponent implements OnInit {
   }
 
   applyIntendedSelected(): void {
-    if (this.selectedDevices.length === 0) return;
-    this.applying = true;
+    if (this.selectedDevices().length === 0) return;
+    this.applying.set(true);
     this.api
-      .bulkApplyIntended(this.selectedDevices.map((d) => d.id))
+      .bulkApplyIntended(this.selectedDevices().map((d) => d.id))
       .subscribe({
         next: (res) => {
-          this.cdr.markForCheck();
-          this.applying = false;
-          this.selectedDevices = [];
+          this.applying.set(false);
+          this.selectedDevices.set([]);
           this.toast.success(
             this.translate.instant("devices.applyIntendedSuccess", {
               created: res.created.length,
@@ -205,8 +199,7 @@ export class DevicesComponent implements OnInit {
           this.load();
         },
         error: (err) => {
-          this.cdr.markForCheck();
-          this.applying = false;
+          this.applying.set(false);
           this.toast.error(
             err?.error?.detail ||
               this.translate.instant("devices.applyIntendedError"),

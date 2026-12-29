@@ -14,12 +14,12 @@
   </div>
 </div>
 
-@if (loading) {
+@if (loading()) {
   <div class="empty-state">
     <span class="spinner spinner-inline"></span>
     {{ "dashboard.loadingStats" | translate }}
   </div>
-} @else if (stats) {
+} @else if (stats(); as stats) {
   <div class="kpi-grid">
     <div
       class="kpi-card"

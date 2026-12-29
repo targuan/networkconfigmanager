@@ -6,7 +6,7 @@
         {
           label: creatingNew
             ? 'configletDetail.new'
-            : configlet?.name || 'configletDetail.detailLabel',
+            : configlet()?.name || 'configletDetail.detailLabel',
         },
       ]"
     ></app-breadcrumbs>
@@ -14,25 +14,27 @@
       {{
         creatingNew
           ? ("configletDetail.new" | translate)
-          : configlet?.name || ("configletDetail.defaultLabel" | translate)
+          : configlet()?.name || ("configletDetail.defaultLabel" | translate)
       }}
-      @if (!creatingNew && configlet) {
-        <span class="label label-info" style="margin-left: 0.4rem"
-          >v{{ configlet.version }}</span
-        >
-        @if (configlet.intended_revision) {
-          <span class="label label-success" style="margin-left: 0.4rem"
-            >{{ "configletDetail.intendedBadge" | translate }} v{{
-              configlet.intended_version
-            }}</span
+      @if (configlet(); as configlet) {
+        @if (!creatingNew) {
+          <span class="label label-info" style="margin-left: 0.4rem"
+            >v{{ configlet.version }}</span
           >
+          @if (configlet.intended_revision) {
+            <span class="label label-success" style="margin-left: 0.4rem"
+              >{{ "configletDetail.intendedBadge" | translate }} v{{
+                configlet.intended_version
+              }}</span
+            >
+          }
         }
       }
     </h1>
     <p class="subtitle">{{ "configletDetail.subtitle" | translate }}</p>
   </div>
   <div class="page-actions">
-    @if (!creatingNew && configlet && canEdit) {
+    @if (!creatingNew && canEdit && configlet()) {
       <button class="btn btn-sm btn-danger-outline" (click)="deleteConfiglet()">
         <clr-icon shape="trash"></clr-icon> {{ "common.delete" | translate }}
       </button>
@@ -40,7 +42,7 @@
   </div>
 </div>
 
-@if (loading) {
+@if (loading()) {
   <div class="empty-state">
     <span class="spinner spinner-inline"></span>
     {{ "configletDetail.loading" | translate }}
@@ -94,27 +96,27 @@
           />
         </div>
 
-        @if (
-          !creatingNew && configlet && configlet.assigned_devices.length > 0
-        ) {
-          <div class="mt-2">
-            <span class="small muted">{{
-              "configletDetail.associatedDevices" | translate
-            }}</span>
-            <div class="flex-row mt-1">
-              @for (d of configlet.assigned_devices; track d.id) {
-                <span
-                  class="label"
-                  [ngClass]="
-                    d.status === 'in_sync' ? 'label-success' : 'label-warning'
-                  "
-                  style="margin: 0"
-                >
-                  {{ d.hostname }}
-                </span>
-              }
+        @if (configlet(); as configlet) {
+          @if (!creatingNew && configlet.assigned_devices.length > 0) {
+            <div class="mt-2">
+              <span class="small muted">{{
+                "configletDetail.associatedDevices" | translate
+              }}</span>
+              <div class="flex-row mt-1">
+                @for (d of configlet.assigned_devices; track d.id) {
+                  <span
+                    class="label"
+                    [ngClass]="
+                      d.status === 'in_sync' ? 'label-success' : 'label-warning'
+                    "
+                    style="margin: 0"
+                  >
+                    {{ d.hostname }}
+                  </span>
+                }
+              </div>
             </div>
-          </div>
+          }
         }
 
         @if (creatingNew) {
@@ -154,10 +156,10 @@
                 <button
                   class="btn btn-primary"
                   (click)="save()"
-                  [disabled]="saving"
+                  [disabled]="saving()"
                 >
                   {{
-                    saving
+                    saving()
                       ? ("common.saving" | translate)
                       : ("configletDetail.createConfiglet" | translate)
                   }}
@@ -165,7 +167,7 @@
               </div>
             </div>
           }
-        } @else if (configlet) {
+        } @else if (configlet(); as configlet) {
           <div class="mt-2">
             <span class="clr-control-label">
               {{ "configletDetail.intendedConfig" | translate }}
@@ -187,10 +189,10 @@
               <button
                 class="btn btn-primary"
                 (click)="save()"
-                [disabled]="saving"
+                [disabled]="saving()"
               >
                 {{
-                  saving
+                  saving()
                     ? ("common.saving" | translate)
                     : ("common.save" | translate)
                 }}
@@ -201,166 +203,171 @@
       </clr-tab-content>
     </clr-tab>
 
-    @if (!creatingNew && configlet) {
-      <clr-tab>
-        <button clrTabLink (click)="loadRevisions()">
-          {{ "configletDetail.revisionsTab" | translate }}
-        </button>
-        <clr-tab-content *clrIfActive>
-          <div class="flex-row mb-2">
-            @if (canEdit) {
-              <button
-                class="btn btn-primary btn-sm"
-                (click)="openRevisionModal()"
-              >
-                <clr-icon shape="plus"></clr-icon>
-                {{ "configletDetail.newRevision" | translate }}
-              </button>
-            }
-          </div>
-
-          @if (diffRevision) {
-            <div class="card mb-2">
-              <div
-                class="card-header"
-                style="
-                  display: flex;
-                  justify-content: space-between;
-                  align-items: center;
-                "
-              >
-                <strong>
-                  {{ "configletDetail.diff" | translate }} — v{{
-                    diffRevision.version
-                  }}
-                </strong>
-                <button class="btn btn-sm btn-link" (click)="closeDiff()">
-                  {{ "configletDetail.closeDiff" | translate }}
+    @if (configlet(); as configlet) {
+      @if (!creatingNew) {
+        <clr-tab>
+          <button clrTabLink (click)="loadRevisions()">
+            {{ "configletDetail.revisionsTab" | translate }}
+          </button>
+          <clr-tab-content *clrIfActive>
+            <div class="flex-row mb-2">
+              @if (canEdit) {
+                <button
+                  class="btn btn-primary btn-sm"
+                  (click)="openRevisionModal()"
+                >
+                  <clr-icon shape="plus"></clr-icon>
+                  {{ "configletDetail.newRevision" | translate }}
                 </button>
-              </div>
-              <div class="card-block">
-                <div class="flex-row mb-2" style="align-items: center">
-                  <label class="clr-control-label" for="diff-base">{{
-                    "configletDetail.compareBase" | translate
-                  }}</label>
-                  <select
-                    id="diff-base"
-                    class="clr-select"
-                    [(ngModel)]="diffBase"
-                    (ngModelChange)="loadDiff()"
-                  >
-                    @if (hasAssociatedDevice) {
-                      <option value="running">
-                        {{
-                          "configletDetail.compareRunning"
-                            | translate
-                              : {
-                                  hostname:
-                                    configlet.assigned_devices[0].hostname,
-                                }
-                        }}
-                      </option>
-                    }
-                    @for (rev of revisions; track rev.id) {
-                      @if (rev.id !== diffRevision.id) {
-                        <option [value]="rev.id">
+              }
+            </div>
+
+            @if (diffRevision) {
+              <div class="card mb-2">
+                <div
+                  class="card-header"
+                  style="
+                    display: flex;
+                    justify-content: space-between;
+                    align-items: center;
+                  "
+                >
+                  <strong>
+                    {{ "configletDetail.diff" | translate }} — v{{
+                      diffRevision.version
+                    }}
+                  </strong>
+                  <button class="btn btn-sm btn-link" (click)="closeDiff()">
+                    {{ "configletDetail.closeDiff" | translate }}
+                  </button>
+                </div>
+                <div class="card-block">
+                  <div class="flex-row mb-2" style="align-items: center">
+                    <label class="clr-control-label" for="diff-base">{{
+                      "configletDetail.compareBase" | translate
+                    }}</label>
+                    <select
+                      id="diff-base"
+                      class="clr-select"
+                      [(ngModel)]="diffBase"
+                      (ngModelChange)="loadDiff()"
+                    >
+                      @if (hasAssociatedDevice) {
+                        <option value="running">
                           {{
-                            "configletDetail.compareRevision"
+                            "configletDetail.compareRunning"
                               | translate
                                 : {
-                                    version: rev.version,
+                                    hostname:
+                                      configlet.assigned_devices[0].hostname,
                                   }
                           }}
                         </option>
                       }
-                    }
-                  </select>
-                </div>
-                @if (diffLoading) {
-                  <div class="muted small">
-                    <span class="spinner spinner-inline"></span>
-                    {{ "common.loading" | translate }}
+                      @for (rev of revisions(); track rev.id) {
+                        @if (rev.id !== diffRevision.id) {
+                          <option [value]="rev.id">
+                            {{
+                              "configletDetail.compareRevision"
+                                | translate
+                                  : {
+                                      version: rev.version,
+                                    }
+                            }}
+                          </option>
+                        }
+                      }
+                    </select>
                   </div>
-                }
-                @if (diffError) {
-                  <p style="color: #c92100">{{ diffError }}</p>
-                }
-                @if (diffResult) {
-                  <app-diff-viewer
-                    [title]="'configletDetail.diff' | translate"
-                    [leftLabel]="diffResult.from_label"
-                    [rightLabel]="diffResult.to_label"
-                    [unifiedDiff]="diffResult.diff_unified"
-                    [rows]="diffResult.diff_rows"
-                    [stats]="diffResult.diff_stats"
-                  ></app-diff-viewer>
+                  @if (diffLoading()) {
+                    <div class="muted small">
+                      <span class="spinner spinner-inline"></span>
+                      {{ "common.loading" | translate }}
+                    </div>
+                  }
+                  @if (diffError(); as diffError) {
+                    <p style="color: #c92100">{{ diffError }}</p>
+                  }
+                  @if (diffResult(); as diffResult) {
+                    <app-diff-viewer
+                      [title]="'configletDetail.diff' | translate"
+                      [leftLabel]="diffResult.from_label"
+                      [rightLabel]="diffResult.to_label"
+                      [unifiedDiff]="diffResult.diff_unified"
+                      [rows]="diffResult.diff_rows"
+                      [stats]="diffResult.diff_stats"
+                    ></app-diff-viewer>
+                  }
+                </div>
+              </div>
+            }
+
+            @if (revisions().length === 0) {
+              <div class="muted small mt-2">
+                {{ "configletDetail.noRevisions" | translate }}
+              </div>
+            } @else {
+              <div class="mt-2">
+                @for (rev of revisions(); track rev.id) {
+                  <div class="card mb-2">
+                    <div
+                      class="card-header"
+                      style="
+                        display: flex;
+                        justify-content: space-between;
+                        align-items: center;
+                      "
+                    >
+                      <span
+                        ><strong>v{{ rev.version }}</strong> —
+                        {{
+                          rev.comment ||
+                            ("configletDetail.updateDefault" | translate)
+                        }}
+                        @if (rev.is_intended) {
+                          <span
+                            class="label label-success"
+                            style="margin-left: 0.4rem"
+                            >{{
+                              "configletDetail.intendedBadge" | translate
+                            }}</span
+                          >
+                        }
+                      </span>
+                      <span class="muted small"
+                        >{{ rev.author_username || "system" }} ·
+                        {{ rev.created_at | date: "dd/MM/yyyy HH:mm" }}</span
+                      >
+                    </div>
+                    <div class="card-block" style="padding: 0">
+                      <pre class="mono-log" style="border-radius: 0">{{
+                        rev.content
+                      }}</pre>
+                    </div>
+                    <div class="card-footer" style="display: flex; gap: 0.4rem">
+                      <button
+                        class="btn btn-sm btn-link"
+                        (click)="openDiff(rev)"
+                      >
+                        {{ "configletDetail.diff" | translate }}
+                      </button>
+                      @if (canEdit && !rev.is_intended) {
+                        <button
+                          class="btn btn-sm btn-primary"
+                          (click)="promote(rev)"
+                          [disabled]="saving()"
+                        >
+                          {{ "configletDetail.promote" | translate }}
+                        </button>
+                      }
+                    </div>
+                  </div>
                 }
               </div>
-            </div>
-          }
-
-          @if (revisions.length === 0) {
-            <div class="muted small mt-2">
-              {{ "configletDetail.noRevisions" | translate }}
-            </div>
-          } @else {
-            <div class="mt-2">
-              @for (rev of revisions; track rev.id) {
-                <div class="card mb-2">
-                  <div
-                    class="card-header"
-                    style="
-                      display: flex;
-                      justify-content: space-between;
-                      align-items: center;
-                    "
-                  >
-                    <span
-                      ><strong>v{{ rev.version }}</strong> —
-                      {{
-                        rev.comment ||
-                          ("configletDetail.updateDefault" | translate)
-                      }}
-                      @if (rev.is_intended) {
-                        <span
-                          class="label label-success"
-                          style="margin-left: 0.4rem"
-                          >{{
-                            "configletDetail.intendedBadge" | translate
-                          }}</span
-                        >
-                      }
-                    </span>
-                    <span class="muted small"
-                      >{{ rev.author_username || "system" }} ·
-                      {{ rev.created_at | date: "dd/MM/yyyy HH:mm" }}</span
-                    >
-                  </div>
-                  <div class="card-block" style="padding: 0">
-                    <pre class="mono-log" style="border-radius: 0">{{
-                      rev.content
-                    }}</pre>
-                  </div>
-                  <div class="card-footer" style="display: flex; gap: 0.4rem">
-                    <button class="btn btn-sm btn-link" (click)="openDiff(rev)">
-                      {{ "configletDetail.diff" | translate }}
-                    </button>
-                    @if (canEdit && !rev.is_intended) {
-                      <button
-                        class="btn btn-sm btn-primary"
-                        (click)="promote(rev)"
-                        [disabled]="saving"
-                      >
-                        {{ "configletDetail.promote" | translate }}
-                      </button>
-                    }
-                  </div>
-                </div>
-              }
-            </div>
-          }
-        </clr-tab-content>
-      </clr-tab>
+            }
+          </clr-tab-content>
+        </clr-tab>
+      }
     }
   </clr-tabs>
 }
@@ -394,7 +401,7 @@
     <button
       type="button"
       class="btn btn-outline"
-      (click)="revisionModalOpen = false"
+      (click)="revisionModalOpen.set(false)"
     >
       {{ "common.cancel" | translate }}
     </button>
@@ -402,10 +409,10 @@
       type="button"
       class="btn btn-primary"
       (click)="createRevision()"
-      [disabled]="revisionSaving"
+      [disabled]="revisionSaving()"
     >
       {{
-        revisionSaving
+        revisionSaving()
           ? ("common.saving" | translate)
           : ("common.create" | translate)
       }}

@@ -4,15 +4,16 @@
     <p class="subtitle">{{ "devices.subtitle" | translate }}</p>
   </div>
   <div class="page-actions">
-    @if (canEdit && selectedDevices.length > 0) {
+    @if (canEdit && selectedDevices().length > 0) {
       <button
         class="btn btn-primary btn-sm"
         (click)="applyIntendedSelected()"
-        [disabled]="applying"
+        [disabled]="applying()"
       >
         <clr-icon shape="play"></clr-icon>
         {{
-          "devices.applyIntended" | translate: { count: selectedDevices.length }
+          "devices.applyIntended"
+            | translate: { count: selectedDevices().length }
         }}
       </button>
     }
@@ -86,7 +87,7 @@
 
 @if (view === "table") {
   <clr-datagrid
-    [clrDgLoading]="loading"
+    [clrDgLoading]="loading()"
     [clrDgSelectionType]="'multi'"
     [(clrDgSelected)]="selectedDevices"
   >
@@ -100,7 +101,7 @@
     <clr-dg-column>{{ "devices.compliance" | translate }}</clr-dg-column>
     <clr-dg-column>{{ "common.actions" | translate }}</clr-dg-column>
 
-    <clr-dg-row *clrDgItems="let d of devices" [clrDgItem]="d">
+    <clr-dg-row *clrDgItems="let d of devices()" [clrDgItem]="d">
       <clr-dg-cell>
         <strong>{{ d.hostname }}</strong>
         @if (d.site) {
@@ -156,20 +157,20 @@
     </clr-dg-row>
 
     <clr-dg-footer>{{
-      "devices.count" | translate: { count: totalCount }
+      "devices.count" | translate: { count: totalCount() }
     }}</clr-dg-footer>
   </clr-datagrid>
 } @else {
-  @if (loading) {
+  @if (loading()) {
     <div class="empty-state">
       <span class="spinner spinner-inline"></span>
       {{ "common.loading" | translate }}
     </div>
-  } @else if (devices.length === 0) {
+  } @else if (devices().length === 0) {
     <div class="empty-state muted">{{ "devices.notFound" | translate }}</div>
   } @else {
     <div class="cards-grid">
-      @for (d of devices; track d.id) {
+      @for (d of devices(); track d.id) {
         <div class="card device-card">
           <div class="card-block">
             <div
@@ -215,9 +216,9 @@
 
 <app-pagination
   [page]="page"
-  [totalCount]="totalCount"
-  [hasNext]="hasNext"
-  [hasPrevious]="hasPrevious"
+  [totalCount]="totalCount()"
+  [hasNext]="hasNext()"
+  [hasPrevious]="hasPrevious()"
   (pageChange)="onPageChange($event)"
 ></app-pagination>
 
@@ -407,7 +408,7 @@
     <button
       type="button"
       class="btn btn-outline"
-      (click)="createModalOpen = false"
+      (click)="createModalOpen.set(false)"
     >
       {{ "common.cancel" | translate }}
     </button>
@@ -415,9 +416,11 @@
       type="button"
       class="btn btn-primary"
       (click)="saveDevice()"
-      [disabled]="saving"
+      [disabled]="saving()"
     >
-      {{ saving ? ("common.saving" | translate) : ("common.save" | translate) }}
+      {{
+        saving() ? ("common.saving" | translate) : ("common.save" | translate)
+      }}
     </button>
   </div>
 </clr-modal>

@@ -1,5 +1,4 @@
 import {
-  ChangeDetectorRef,
   Component,
   CUSTOM_ELEMENTS_SCHEMA,
   OnInit,
@@ -49,7 +48,6 @@ import { GlobalSearchComponent } from "./components/global-search/global-search.
   templateUrl: "./app.component.html",
 })
 export class AppComponent implements OnInit {
-  private cdr = inject(ChangeDetectorRef);
   constructor() {
     ClarityIcons.addIcons(
       cloudNetworkIcon,
@@ -74,7 +72,7 @@ export class AppComponent implements OnInit {
     if (this.auth.isAuthenticated) {
       this.auth.refreshMe().subscribe({
         error: () => {
-          this.cdr.markForCheck();
+          // Current user stays as-is; manual refresh remains available.
         },
       });
     }

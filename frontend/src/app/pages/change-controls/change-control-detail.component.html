@@ -5,12 +5,12 @@
   ]"
 ></app-breadcrumbs>
 
-@if (loading) {
+@if (loading()) {
   <div class="empty-state">
     <span class="spinner spinner-inline"></span>
     {{ "ccDetail.loading" | translate }}
   </div>
-} @else if (cc) {
+} @else if (cc(); as cc) {
   <div class="page-header">
     <div>
       <div class="flex-row">
@@ -21,7 +21,7 @@
           style="margin: 0"
           >{{ "ccStatus." + cc.status | translate }}</span
         >
-        @if (wsConnected) {
+        @if (wsConnected()) {
           <span
             class="label label-success"
             style="margin: 0"
@@ -56,7 +56,7 @@
         <button
           class="btn btn-primary btn-sm"
           (click)="submitForApproval()"
-          [disabled]="actionBusy || cc.tasks.length === 0"
+          [disabled]="actionBusy() || cc.tasks.length === 0"
         >
           {{ "ccDetail.submitForApproval" | translate }}
         </button>
@@ -65,11 +65,11 @@
         <button
           class="btn btn-success btn-sm"
           (click)="execute()"
-          [disabled]="actionBusy"
+          [disabled]="actionBusy()"
         >
           <clr-icon shape="play"></clr-icon>
           {{
-            actionBusy
+            actionBusy()
               ? ("ccDetail.executing" | translate)
               : ("ccDetail.execute" | translate)
           }}
@@ -83,7 +83,7 @@
         <button
           class="btn btn-danger-outline btn-sm"
           (click)="cancel()"
-          [disabled]="actionBusy"
+          [disabled]="actionBusy()"
         >
           {{ "common.cancel" | translate }}
         </button>
@@ -153,7 +153,7 @@
             <button
               class="btn btn-success"
               (click)="approve()"
-              [disabled]="!diffsReviewed || actionBusy"
+              [disabled]="!diffsReviewed || actionBusy()"
             >
               <clr-icon shape="check-circle"></clr-icon>
               {{ "ccDetail.approve" | translate }}
@@ -161,7 +161,7 @@
             <button
               class="btn btn-danger-outline"
               (click)="reject()"
-              [disabled]="actionBusy"
+              [disabled]="actionBusy()"
             >
               <clr-icon shape="times-circle"></clr-icon>
               {{ "ccDetail.reject" | translate }}
@@ -337,7 +337,7 @@
 <clr-modal [(clrModalOpen)]="addModalOpen" [clrModalSize]="'lg'">
   <h3 class="modal-title">{{ "ccDetail.addPendingTasks" | translate }}</h3>
   <div class="modal-body">
-    @if (availableTasks.length === 0) {
+    @if (availableTasks().length === 0) {
       <div class="muted small">{{ "ccDetail.noPendingTasks" | translate }}</div>
     } @else {
       <div
@@ -348,7 +348,7 @@
           overflow: auto;
         "
       >
-        @for (t of availableTasks; track t.id) {
+        @for (t of availableTasks(); track t.id) {
           <label
             style="
               display: flex;
@@ -380,7 +380,7 @@
     <button
       type="button"
       class="btn btn-outline"
-      (click)="addModalOpen = false"
+      (click)="addModalOpen.set(false)"
     >
       {{ "common.cancel" | translate }}
     </button>

@@ -31,7 +31,7 @@
 </div>
 
 <clr-datagrid
-  [clrDgLoading]="loading"
+  [clrDgLoading]="loading()"
   [clrDgSelectionType]="'multi'"
   [(clrDgSelected)]="selectedTasks"
 >
@@ -45,7 +45,7 @@
   <clr-dg-column>{{ "common.actions" | translate }}</clr-dg-column>
 
   <clr-dg-row
-    *clrDgItems="let t of tasks"
+    *clrDgItems="let t of tasks()"
     [clrDgItem]="t"
     [clrDgSelectable]="t.status === 'pending'"
   >
@@ -99,15 +99,15 @@
   </clr-dg-row>
 
   <clr-dg-footer>{{
-    "tasks.count" | translate: { count: totalCount }
+    "tasks.count" | translate: { count: totalCount() }
   }}</clr-dg-footer>
 </clr-datagrid>
 
 <app-pagination
   [page]="page"
-  [totalCount]="totalCount"
-  [hasNext]="hasNext"
-  [hasPrevious]="hasPrevious"
+  [totalCount]="totalCount()"
+  [hasNext]="hasNext()"
+  [hasPrevious]="hasPrevious()"
   (pageChange)="onPageChange($event)"
 ></app-pagination>
 
@@ -146,17 +146,21 @@
     </div>
   </div>
   <div class="modal-footer">
-    <button type="button" class="btn btn-outline" (click)="ccModalOpen = false">
+    <button
+      type="button"
+      class="btn btn-outline"
+      (click)="ccModalOpen.set(false)"
+    >
       {{ "common.cancel" | translate }}
     </button>
     <button
       type="button"
       class="btn btn-primary"
       (click)="createCC()"
-      [disabled]="savingCC"
+      [disabled]="savingCC()"
     >
       {{
-        savingCC
+        savingCC()
           ? ("common.creating" | translate)
           : ("tasks.createCCSubmit" | translate)
       }}

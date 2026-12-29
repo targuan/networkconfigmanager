@@ -1,11 +1,4 @@
-import {
-  ChangeDetectorRef,
-  Component,
-  EventEmitter,
-  Input,
-  Output,
-  inject,
-} from "@angular/core";
+import { Component, EventEmitter, Input, Output } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { TranslatePipe } from "@ngx-translate/core";
 
@@ -17,7 +10,6 @@ import { TranslatePipe } from "@ngx-translate/core";
   styleUrl: "./pagination.component.scss",
 })
 export class PaginationComponent {
-  private cdr = inject(ChangeDetectorRef);
   @Input() page = 1;
   @Input() totalCount = 0;
   @Input() hasNext = false;

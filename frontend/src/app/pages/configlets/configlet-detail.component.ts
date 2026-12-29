@@ -1,4 +1,4 @@
-import { ChangeDetectorRef, Component, OnInit, inject } from "@angular/core";
+import { Component, OnInit, inject, model, signal } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
 import { ActivatedRoute, Router } from "@angular/router";
@@ -32,15 +32,14 @@ import { DiffViewerComponent } from "../../components/diff-viewer/diff-viewer.co
   templateUrl: "./configlet-detail.component.html",
 })
 export class ConfigletDetailComponent implements OnInit {
-  private cdr = inject(ChangeDetectorRef);
   constructor() {
     ClarityIcons.addIcons(plusIcon, trashIcon);
   }
-  configlet: Configlet | null = null;
+  configlet = signal<Configlet | null>(null);
   creatingNew = false;
-  loading = true;
-  saving = false;
-  revisions: ConfigletRevision[] = [];
+  loading = signal(true);
+  saving = signal(false);
+  revisions = signal<ConfigletRevision[]>([]);
   configletId = 0;
 
   form = {
@@ -51,15 +50,15 @@ export class ConfigletDetailComponent implements OnInit {
     comment: "",
   };
 
-  revisionModalOpen = false;
-  revisionSaving = false;
+  revisionModalOpen = model(false);
+  revisionSaving = signal(false);
   revisionForm = { content: "", comment: "" };
 
   diffRevision: ConfigletRevision | null = null;
   diffBase = "running";
-  diffLoading = false;
-  diffResult: ConfigletRevisionDiffResponse | null = null;
-  diffError = "";
+  diffLoading = signal(false);
+  diffResult = signal<ConfigletRevisionDiffResponse | null>(null);
+  diffError = signal("");
 
   private api = inject(ApiService);
   private auth = inject(AuthService);
@@ -73,14 +72,14 @@ export class ConfigletDetailComponent implements OnInit {
   }
 
   get hasAssociatedDevice(): boolean {
-    return Boolean(this.configlet?.assigned_devices.length);
+    return Boolean(this.configlet()?.assigned_devices.length);
   }
 
   ngOnInit(): void {
     const idParam = this.route.snapshot.paramMap.get("id");
     this.creatingNew = idParam === "new" || idParam === null;
     if (this.creatingNew) {
-      this.loading = false;
+      this.loading.set(false);
       this.form = {
         name: "",
         description: "",
@@ -95,11 +94,10 @@ export class ConfigletDetailComponent implements OnInit {
   }
 
   load(silent = false): void {
-    if (!silent) this.loading = true;
+    if (!silent) this.loading.set(true);
     this.api.getConfiglet(this.configletId).subscribe({
       next: (c) => {
-        this.cdr.markForCheck();
-        this.configlet = c;
+        this.configlet.set(c);
         this.form = {
           name: c.name,
           description: c.description,
@@ -107,11 +105,10 @@ export class ConfigletDetailComponent implements OnInit {
           content: "",
           comment: "",
         };
-        this.loading = false;
+        this.loading.set(false);
       },
       error: () => {
-        this.cdr.markForCheck();
-        this.loading = false;
+        this.loading.set(false);
         this.toast.error(this.translate.instant("configletDetail.notFound"));
         this.router.navigate(["/configlets"]);
       },
@@ -121,8 +118,7 @@ export class ConfigletDetailComponent implements OnInit {
   loadRevisions(): void {
     this.api.getConfigletRevisions(this.configletId).subscribe({
       next: (revs) => {
-        this.cdr.markForCheck();
-        this.revisions = revs;
+        this.revisions.set(revs);
       },
     });
   }
@@ -132,12 +128,11 @@ export class ConfigletDetailComponent implements OnInit {
       this.toast.error(this.translate.instant("configletDetail.nameRequired"));
       return;
     }
-    this.saving = true;
+    this.saving.set(true);
     if (this.creatingNew) {
       this.api.createConfiglet(this.form).subscribe({
         next: (created) => {
-          this.cdr.markForCheck();
-          this.saving = false;
+          this.saving.set(false);
           this.toast.success(
             this.translate.instant("configletDetail.created", {
               name: created.name,
@@ -146,8 +141,7 @@ export class ConfigletDetailComponent implements OnInit {
           this.router.navigate(["/configlets", created.id]);
         },
         error: (err) => {
-          this.cdr.markForCheck();
-          this.saving = false;
+          this.saving.set(false);
           this.toast.error(
             err?.error?.name?.[0] ||
               err?.error?.detail ||
@@ -155,27 +149,26 @@ export class ConfigletDetailComponent implements OnInit {
           );
         },
       });
-    } else if (this.configlet) {
+    } else if (this.configlet()) {
+      const current = this.configlet();
       this.api
-        .updateConfiglet(this.configlet.id, {
+        .updateConfiglet(current!.id, {
           name: this.form.name,
           description: this.form.description,
           platform: this.form.platform,
         })
         .subscribe({
           next: (updated) => {
-            this.cdr.markForCheck();
-            this.saving = false;
+            this.saving.set(false);
             this.toast.success(
               this.translate.instant("configletDetail.updated", {
                 version: updated.version,
               }),
             );
-            this.configlet = updated;
+            this.configlet.set(updated);
           },
           error: (err) => {
-            this.cdr.markForCheck();
-            this.saving = false;
+            this.saving.set(false);
             this.toast.error(
               err?.error?.detail ||
                 this.translate.instant("configletDetail.updateError"),
@@ -187,10 +180,10 @@ export class ConfigletDetailComponent implements OnInit {
 
   openRevisionModal(): void {
     this.revisionForm = {
-      content: this.configlet?.intended_content || "",
+      content: this.configlet()?.intended_content || "",
       comment: "",
     };
-    this.revisionModalOpen = true;
+    this.revisionModalOpen.set(true);
   }
 
   createRevision(): void {
@@ -200,14 +193,13 @@ export class ConfigletDetailComponent implements OnInit {
       );
       return;
     }
-    this.revisionSaving = true;
+    this.revisionSaving.set(true);
     this.api
       .createConfigletRevision(this.configletId, this.revisionForm)
       .subscribe({
         next: (rev) => {
-          this.cdr.markForCheck();
-          this.revisionSaving = false;
-          this.revisionModalOpen = false;
+          this.revisionSaving.set(false);
+          this.revisionModalOpen.set(false);
           this.toast.success(
             this.translate.instant("configletDetail.revisionCreated", {
               version: rev.version,
@@ -217,8 +209,7 @@ export class ConfigletDetailComponent implements OnInit {
           this.load(true);
         },
         error: (err) => {
-          this.cdr.markForCheck();
-          this.revisionSaving = false;
+          this.revisionSaving.set(false);
           this.toast.error(
             err?.error?.detail ||
               this.translate.instant("configletDetail.updateError"),
@@ -228,11 +219,10 @@ export class ConfigletDetailComponent implements OnInit {
   }
 
   promote(rev: ConfigletRevision): void {
-    this.saving = true;
+    this.saving.set(true);
     this.api.promoteConfigletRevision(this.configletId, rev.id).subscribe({
       next: (res) => {
-        this.cdr.markForCheck();
-        this.saving = false;
+        this.saving.set(false);
         const count = res.created_task_ids.length;
         this.toast.success(
           this.translate.instant(
@@ -242,12 +232,11 @@ export class ConfigletDetailComponent implements OnInit {
             { version: rev.version, count },
           ),
         );
-        this.configlet = res.configlet;
+        this.configlet.set(res.configlet);
         this.loadRevisions();
       },
       error: (err) => {
-        this.cdr.markForCheck();
-        this.saving = false;
+        this.saving.set(false);
         this.toast.error(
           err?.error?.detail ||
             this.translate.instant("configletDetail.updateError"),
@@ -258,12 +247,12 @@ export class ConfigletDetailComponent implements OnInit {
 
   openDiff(rev: ConfigletRevision): void {
     this.diffRevision = rev;
-    this.diffResult = null;
-    this.diffError = "";
+    this.diffResult.set(null);
+    this.diffError.set("");
     if (this.hasAssociatedDevice) {
       this.diffBase = "running";
     } else {
-      const other = this.revisions.find((r) => r.id !== rev.id);
+      const other = this.revisions().find((r) => r.id !== rev.id);
       this.diffBase = other ? String(other.id) : "";
     }
     this.loadDiff();
@@ -272,14 +261,14 @@ export class ConfigletDetailComponent implements OnInit {
   loadDiff(): void {
     if (!this.diffRevision || !this.diffBase) return;
     if (this.diffBase === "running" && !this.hasAssociatedDevice) {
-      this.diffResult = null;
-      this.diffError = this.translate.instant(
-        "configletDetail.noDeviceRunning",
+      this.diffResult.set(null);
+      this.diffError.set(
+        this.translate.instant("configletDetail.noDeviceRunning"),
       );
       return;
     }
-    this.diffLoading = true;
-    this.diffError = "";
+    this.diffLoading.set(true);
+    this.diffError.set("");
     this.api
       .getConfigletRevisionDiff(
         this.configletId,
@@ -288,40 +277,39 @@ export class ConfigletDetailComponent implements OnInit {
       )
       .subscribe({
         next: (res) => {
-          this.cdr.markForCheck();
-          this.diffResult = res;
-          this.diffLoading = false;
+          this.diffResult.set(res);
+          this.diffLoading.set(false);
         },
         error: (err) => {
-          this.cdr.markForCheck();
-          this.diffLoading = false;
-          this.diffResult = null;
-          this.diffError =
+          this.diffLoading.set(false);
+          this.diffResult.set(null);
+          this.diffError.set(
             err?.error?.detail ||
-            this.translate.instant("configletDetail.diffError");
+              this.translate.instant("configletDetail.diffError"),
+          );
         },
       });
   }
 
   closeDiff(): void {
     this.diffRevision = null;
-    this.diffResult = null;
-    this.diffError = "";
+    this.diffResult.set(null);
+    this.diffError.set("");
   }
 
   deleteConfiglet(): void {
-    if (!this.configlet) return;
+    const configlet = this.configlet();
+    if (!configlet) return;
     if (
       !confirm(
         this.translate.instant("configletDetail.confirmDelete", {
-          name: this.configlet.name,
+          name: configlet.name,
         }),
       )
     )
       return;
-    this.api.deleteConfiglet(this.configlet.id).subscribe({
+    this.api.deleteConfiglet(configlet.id).subscribe({
       next: () => {
-        this.cdr.markForCheck();
         this.toast.success(this.translate.instant("configletDetail.deleted"));
         this.router.navigate(["/configlets"]);
       },

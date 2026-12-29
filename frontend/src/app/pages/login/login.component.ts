@@ -1,8 +1,8 @@
 import {
-  ChangeDetectorRef,
   Component,
   CUSTOM_ELEMENTS_SCHEMA,
   inject,
+  signal,
 } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
@@ -21,14 +21,13 @@ import { AuthService } from "../../services/auth.service";
   styleUrl: "./login.component.scss",
 })
 export class LoginComponent {
-  private cdr = inject(ChangeDetectorRef);
   constructor() {
     ClarityIcons.addIcons(cloudNetworkIcon);
   }
   username = "";
   password = "";
-  loading = false;
-  error = "";
+  loading = signal(false);
+  error = signal("");
 
   private auth = inject(AuthService);
   private router = inject(Router);
@@ -37,25 +36,24 @@ export class LoginComponent {
   fill(u: string, p: string): void {
     this.username = u;
     this.password = p;
-    this.error = "";
+    this.error.set("");
   }
 
   submit(): void {
     if (!this.username || !this.password) return;
-    this.loading = true;
-    this.error = "";
+    this.loading.set(true);
+    this.error.set("");
     this.auth.login(this.username, this.password).subscribe({
       next: () => {
-        this.cdr.markForCheck();
-        this.loading = false;
+        this.loading.set(false);
         this.router.navigate(["/dashboard"]);
       },
       error: (err) => {
-        this.cdr.markForCheck();
-        this.loading = false;
-        this.error =
+        this.loading.set(false);
+        this.error.set(
           err?.error?.detail ||
-          this.translate.instant("login.invalidCredentials");
+            this.translate.instant("login.invalidCredentials"),
+        );
       },
     });
   }

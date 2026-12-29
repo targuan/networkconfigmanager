@@ -1,4 +1,4 @@
-import { ChangeDetectorRef, Component, Input, inject } from "@angular/core";
+import { Component, Input } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { TranslatePipe } from "@ngx-translate/core";
 import { DiffRow, DiffStats } from "../../models/api.models";
@@ -11,7 +11,6 @@ import { DiffRow, DiffStats } from "../../models/api.models";
   styleUrl: "./diff-viewer.component.scss",
 })
 export class DiffViewerComponent {
-  private cdr = inject(ChangeDetectorRef);
   @Input() title = "";
   @Input() leftLabel = "";
   @Input() rightLabel = "";

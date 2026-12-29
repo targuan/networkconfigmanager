@@ -3,12 +3,12 @@
     <app-breadcrumbs
       [items]="[
         { label: 'nav.devices', link: '/devices' },
-        { label: device?.hostname || 'deviceDetail.detailLabel' },
+        { label: device()?.hostname || 'deviceDetail.detailLabel' },
       ]"
     ></app-breadcrumbs>
-    @if (loading) {
+    @if (loading()) {
       <h1>{{ "deviceDetail.title" | translate }}</h1>
-    } @else if (device) {
+    } @else if (device(); as device) {
       <div class="flex-row">
         <h1 style="margin: 0">{{ device.hostname }}</h1>
         <span
@@ -28,7 +28,7 @@
       </p>
     }
   </div>
-  @if (device && canEdit) {
+  @if (device() && canEdit) {
     <div class="page-actions">
       <button class="btn btn-outline btn-sm" (click)="openEditModal()">
         <clr-icon shape="pencil"></clr-icon> {{ "common.edit" | translate }}
@@ -43,12 +43,12 @@
   }
 </div>
 
-@if (loading) {
+@if (loading()) {
   <div class="empty-state">
     <span class="spinner spinner-inline"></span>
     {{ "deviceDetail.loading" | translate }}
   </div>
-} @else if (device) {
+} @else if (device(); as device) {
   <div class="clr-row">
     <div class="clr-col-lg-4 clr-col-12">
       <div class="card">
@@ -123,9 +123,9 @@
             <button
               class="btn btn-sm btn-outline"
               (click)="testConnection()"
-              [disabled]="testLoading"
+              [disabled]="testLoading()"
             >
-              @if (testLoading) {
+              @if (testLoading()) {
                 <span class="spinner spinner-inline"></span>
               } @else {
                 <clr-icon shape="world"></clr-icon>
@@ -139,7 +139,7 @@
               </button>
             }
           </div>
-          @if (testOutput) {
+          @if (testOutput(); as testOutput) {
             <div class="mt-2">
               <clr-alert
                 [clrAlertType]="testOutput.success ? 'success' : 'danger'"
@@ -175,10 +175,10 @@
           </button>
         </div>
         <div class="card-block">
-          @if (diffLoading) {
+          @if (diffLoading()) {
             <span class="spinner spinner-inline"></span>
             {{ "deviceDetail.computingDiff" | translate }}
-          } @else if (diffData) {
+          } @else if (diffData(); as diffData) {
             <app-diff-viewer
               [title]="
                 device.configlet_name
@@ -199,20 +199,20 @@
   </div>
 }
 
-@if (device) {
+@if (device()) {
   <div class="card mt-2">
     <div class="card-header">{{ "deviceDetail.historyTitle" | translate }}</div>
     <div class="card-block">
-      @if (historyLoading) {
+      @if (historyLoading()) {
         <span class="spinner spinner-inline"></span>
         {{ "common.loading" | translate }}
-      } @else if (configHistory.length === 0) {
+      } @else if (configHistory().length === 0) {
         <div class="muted small">
           {{ "deviceDetail.noHistory" | translate }}
         </div>
       } @else {
         <div class="history-list">
-          @for (snap of configHistory; track snap.id) {
+          @for (snap of configHistory(); track snap.id) {
             <div class="history-item">
               <span>
                 <strong>{{
@@ -232,12 +232,12 @@
           }
         </div>
       }
-      @if (historyDiffLoading) {
+      @if (historyDiffLoading()) {
         <div class="mt-2">
           <span class="spinner spinner-inline"></span>
           {{ "deviceDetail.computingComparison" | translate }}
         </div>
-      } @else if (historyDiff) {
+      } @else if (historyDiff(); as historyDiff) {
         <div class="mt-2">
           <app-diff-viewer
             [title]="
@@ -257,7 +257,7 @@
 <!-- Edit Device Modal -->
 <clr-modal [(clrModalOpen)]="editModalOpen" [clrModalSize]="'lg'">
   <h3 class="modal-title">
-    {{ "deviceDetail.editTitle" | translate: { hostname: device?.hostname } }}
+    {{ "deviceDetail.editTitle" | translate: { hostname: device()?.hostname } }}
   </h3>
   <div class="modal-body">
     <div class="clr-row">
@@ -442,7 +442,7 @@
     <button
       type="button"
       class="btn btn-outline"
-      (click)="editModalOpen = false"
+      (click)="editModalOpen.set(false)"
     >
       {{ "common.cancel" | translate }}
     </button>
@@ -450,9 +450,11 @@
       type="button"
       class="btn btn-primary"
       (click)="saveDevice()"
-      [disabled]="saving"
+      [disabled]="saving()"
     >
-      {{ saving ? ("common.saving" | translate) : ("common.save" | translate) }}
+      {{
+        saving() ? ("common.saving" | translate) : ("common.save" | translate)
+      }}
     </button>
   </div>
 </clr-modal>
@@ -460,10 +462,12 @@
 <!-- Assign Configlet Modal -->
 <clr-modal [(clrModalOpen)]="assignModalOpen" [clrModalSize]="'lg'">
   <h3 class="modal-title">
-    {{ "deviceDetail.assignTitle" | translate: { hostname: device?.hostname } }}
+    {{
+      "deviceDetail.assignTitle" | translate: { hostname: device()?.hostname }
+    }}
   </h3>
   <div class="modal-body">
-    @if (device) {
+    @if (device(); as device) {
       <clr-alert clrAlertType="info" [clrAlertClosable]="false">
         <clr-alert-item>
           <span class="alert-text">{{
@@ -511,7 +515,7 @@
     <button
       type="button"
       class="btn btn-outline"
-      (click)="assignModalOpen = false"
+      (click)="assignModalOpen.set(false)"
     >
       {{ "common.cancel" | translate }}
     </button>
@@ -519,7 +523,7 @@
       type="button"
       class="btn btn-primary"
       (click)="confirmAssign()"
-      [disabled]="saving"
+      [disabled]="saving()"
     >
       {{ "deviceDetail.assignConfiglet" | translate }}
     </button>

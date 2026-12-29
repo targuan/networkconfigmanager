@@ -1,9 +1,9 @@
 import {
-  ChangeDetectorRef,
   Component,
   CUSTOM_ELEMENTS_SCHEMA,
   OnInit,
   inject,
+  signal,
 } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { Router, RouterLink } from "@angular/router";
@@ -26,12 +26,11 @@ import { DashboardStats } from "../../models/api.models";
   templateUrl: "./dashboard.component.html",
 })
 export class DashboardComponent implements OnInit {
-  private cdr = inject(ChangeDetectorRef);
   constructor() {
     ClarityIcons.addIcons(refreshIcon, switchIcon);
   }
-  stats: DashboardStats | null = null;
-  loading = true;
+  stats = signal<DashboardStats | null>(null);
+  loading = signal(true);
 
   private api = inject(ApiService);
   private router = inject(Router);
@@ -41,16 +40,14 @@ export class DashboardComponent implements OnInit {
   }
 
   load(): void {
-    this.loading = true;
+    this.loading.set(true);
     this.api.getDashboardStats().subscribe({
       next: (data) => {
-        this.cdr.markForCheck();
-        this.stats = data;
-        this.loading = false;
+        this.stats.set(data);
+        this.loading.set(false);
       },
       error: () => {
-        this.cdr.markForCheck();
-        this.loading = false;
+        this.loading.set(false);
       },
     });
   }
@@ -61,15 +58,16 @@ export class DashboardComponent implements OnInit {
     count: number;
     pct: number;
   }[] {
-    if (!this.stats) return [];
-    const total = this.stats.totals.devices || 1;
+    const stats = this.stats();
+    if (!stats) return [];
+    const total = stats.totals.devices || 1;
     const defs = [
       { key: "eos", label: "Arista EOS" },
       { key: "iosxe", label: "Cisco IOS XE" },
       { key: "ios", label: "Cisco IOS" },
     ];
     return defs.map((d) => {
-      const count = this.stats?.devices_by_platform[d.key] || 0;
+      const count = stats.devices_by_platform[d.key] || 0;
       return { ...d, count, pct: Math.round((count / total) * 100) };
     });
   }
