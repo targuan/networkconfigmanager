@@ -1,4 +1,9 @@
-import { Component, OnInit, inject } from "@angular/core";
+import {
+  ChangeDetectionStrategy,
+  Component,
+  OnInit,
+  inject,
+} from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
 import { ActivatedRoute, Router } from "@angular/router";
@@ -11,6 +16,7 @@ import { Configlet } from "../../models/api.models";
 import { PaginationComponent } from "../../components/pagination/pagination.component";
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: "app-configlets",
   standalone: true,
   imports: [

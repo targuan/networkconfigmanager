@@ -21,7 +21,7 @@ export default defineConfig({
       timeout: 120000,
     },
     {
-      command: "npm start",
+      command: "PORT=4200 npm start",
       url: "http://localhost:4200",
       reuseExistingServer: !process.env.CI,
       timeout: 180000,

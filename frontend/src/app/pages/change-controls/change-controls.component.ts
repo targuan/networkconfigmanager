@@ -1,4 +1,5 @@
 import {
+  ChangeDetectionStrategy,
   Component,
   CUSTOM_ELEMENTS_SCHEMA,
   OnInit,
@@ -22,6 +23,7 @@ import { ChangeControlSummary, TaskSummary } from "../../models/api.models";
 import { PaginationComponent } from "../../components/pagination/pagination.component";
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: "app-change-controls",
   standalone: true,
   imports: [

@@ -1,4 +1,5 @@
 import {
+  ChangeDetectionStrategy,
   Component,
   ElementRef,
   HostListener,
@@ -21,6 +22,7 @@ import { ApiService } from "../../services/api.service";
 import { SearchResponse, SearchType } from "../../models/api.models";
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: "app-global-search",
   standalone: true,
   imports: [CommonModule, FormsModule, ClarityModule, TranslatePipe],

@@ -1,4 +1,5 @@
 import {
+  ChangeDetectionStrategy,
   Component,
   CUSTOM_ELEMENTS_SCHEMA,
   OnInit,
@@ -18,6 +19,7 @@ import { ApiService } from "../../services/api.service";
 import { DashboardStats } from "../../models/api.models";
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: "app-dashboard",
   standalone: true,
   imports: [CommonModule, RouterLink, ClarityModule, ClrIcon, TranslatePipe],

@@ -1,4 +1,9 @@
-import { Component, OnInit, inject } from "@angular/core";
+import {
+  ChangeDetectionStrategy,
+  Component,
+  OnInit,
+  inject,
+} from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
 import { ActivatedRoute, Router } from "@angular/router";
@@ -21,6 +26,7 @@ interface UserForm {
 }
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: "app-users",
   standalone: true,
   imports: [

@@ -1,9 +1,10 @@
-import { Component, Input } from "@angular/core";
+import { ChangeDetectionStrategy, Component, Input } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { TranslatePipe } from "@ngx-translate/core";
 import { DiffRow, DiffStats } from "../../models/api.models";
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: "app-diff-viewer",
   standalone: true,
   imports: [CommonModule, TranslatePipe],

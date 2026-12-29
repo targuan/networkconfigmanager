@@ -1,4 +1,5 @@
 import {
+  ChangeDetectionStrategy,
   Component,
   CUSTOM_ELEMENTS_SCHEMA,
   OnDestroy,
@@ -29,6 +30,7 @@ import { DiffViewerComponent } from "../../components/diff-viewer/diff-viewer.co
 import { BreadcrumbsComponent } from "../../components/breadcrumbs/breadcrumbs.component";
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: "app-change-control-detail",
   standalone: true,
   imports: [

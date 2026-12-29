@@ -1,4 +1,10 @@
-import { Component, OnDestroy, OnInit, inject } from "@angular/core";
+import {
+  ChangeDetectionStrategy,
+  Component,
+  OnDestroy,
+  OnInit,
+  inject,
+} from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 import { ClarityModule } from "@clr/angular";
@@ -19,6 +25,7 @@ import { DiffViewerComponent } from "../../components/diff-viewer/diff-viewer.co
 import { BreadcrumbsComponent } from "../../components/breadcrumbs/breadcrumbs.component";
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: "app-task-detail",
   standalone: true,
   imports: [

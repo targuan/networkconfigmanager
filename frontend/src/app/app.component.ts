@@ -1,4 +1,5 @@
 import {
+  ChangeDetectionStrategy,
   Component,
   CUSTOM_ELEMENTS_SCHEMA,
   OnInit,
@@ -32,6 +33,7 @@ import { ToastService } from "./services/toast.service";
 import { GlobalSearchComponent } from "./components/global-search/global-search.component";
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: "app-root",
   standalone: true,
   imports: [
