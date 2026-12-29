@@ -13,19 +13,12 @@ import {
   Subject,
   debounceTime,
   distinctUntilChanged,
-  forkJoin,
   of,
   switchMap,
 } from "rxjs";
 import { TranslatePipe } from "@ngx-translate/core";
 import { ApiService } from "../../services/api.service";
-
-interface SearchResults {
-  devices: { id: number; hostname: string }[];
-  configlets: { id: number; name: string }[];
-  tasks: { id: number; device_hostname: string }[];
-  changeControls: { id: number; title: string }[];
-}
+import { SearchResponse, SearchType } from "../../models/api.models";
 
 @Component({
   selector: "app-global-search",
@@ -38,12 +31,7 @@ export class GlobalSearchComponent implements OnInit {
   term = "";
   loading = false;
   opened = false;
-  results: SearchResults = {
-    devices: [],
-    configlets: [],
-    tasks: [],
-    changeControls: [],
-  };
+  results: SearchResponse | null = null;
 
   private termSubject = new Subject<string>();
   private api = inject(ApiService);
@@ -58,34 +46,16 @@ export class GlobalSearchComponent implements OnInit {
         switchMap((term) => {
           if (term.trim().length < 2) {
             this.loading = false;
-            this.resetResults();
+            this.results = null;
             return of(null);
           }
           this.loading = true;
-          return forkJoin({
-            devices: this.api.getDevices({ search: term }),
-            configlets: this.api.getConfiglets(undefined, undefined, term),
-            tasks: this.api.getTasks({ search: term }),
-            changeControls: this.api.getChangeControls(
-              undefined,
-              undefined,
-              term,
-            ),
-          });
+          return this.api.search(term, undefined, 1, 5);
         }),
       )
       .subscribe((res) => {
         this.loading = false;
-        if (res) {
-          this.results = {
-            devices: res.devices.results.slice(0, 5),
-            configlets: res.configlets.results.slice(0, 5),
-            tasks: res.tasks.results.slice(0, 5),
-            changeControls: res.changeControls.results.slice(0, 5),
-          };
-        } else {
-          this.resetResults();
-        }
+        this.results = res;
       });
   }
 
@@ -94,30 +64,45 @@ export class GlobalSearchComponent implements OnInit {
     this.termSubject.next(this.term);
   }
 
-  private resetResults(): void {
-    this.results = {
-      devices: [],
-      configlets: [],
-      tasks: [],
-      changeControls: [],
-    };
+  get hasResults(): boolean {
+    return Boolean(this.results?.groups.some((g) => g.results.length > 0));
   }
 
-  get hasResults(): boolean {
-    return (
-      this.results.devices.length +
-        this.results.configlets.length +
-        this.results.tasks.length +
-        this.results.changeControls.length >
-      0
-    );
+  groupLabel(type: SearchType): string {
+    const keys: Record<SearchType, string> = {
+      devices: "nav.devices",
+      configlets: "nav.configlets",
+      tasks: "nav.tasks",
+      changeControls: "nav.changeControls",
+    };
+    return keys[type];
+  }
+
+  resultLink(type: SearchType, id: number): unknown[] {
+    const routes: Record<SearchType, string> = {
+      devices: "/devices",
+      configlets: "/configlets",
+      tasks: "/tasks",
+      changeControls: "/change-controls",
+    };
+    return [routes[type], id];
   }
 
   go(link: unknown[]): void {
+    this.close();
+    this.router.navigate(link);
+  }
+
+  viewAllResults(): void {
+    const q = this.term;
+    this.close();
+    this.router.navigate(["/search"], { queryParams: { q } });
+  }
+
+  private close(): void {
     this.term = "";
     this.opened = false;
-    this.resetResults();
-    this.router.navigate(link);
+    this.results = null;
   }
 
   @HostListener("document:click", ["$event"])

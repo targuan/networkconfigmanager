@@ -60,7 +60,14 @@
     "placeholder": "Search...",
     "ariaLabel": "Global search",
     "searching": "Searching...",
-    "noResults": "No results."
+    "noResults": "No results.",
+    "viewAll": "See all results for \"{{q}}\"",
+    "pageTitle": "Search",
+    "resultsFor": "Results for \"{{q}}\"",
+    "allTypes": "All types",
+    "searchButton": "Search",
+    "error": "Search failed.",
+    "hint": "Type at least 2 characters to search across devices, configlets, tasks and change controls."
   },
   "role": {
     "operator": "Operator",

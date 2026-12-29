@@ -9,3 +9,4 @@ class ConfigmanagerConfig(AppConfig):
     def ready(self):
         # Register custom Prometheus metrics at startup.
         from . import metrics  # noqa: F401
+        from . import search_signals  # noqa: F401

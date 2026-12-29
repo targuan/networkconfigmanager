@@ -719,3 +719,131 @@ class UserManagementTests(TestCase):
         user.refresh_from_db()
         self.assertTrue(user.can_edit_config)
         self.assertFalse(user.can_approve_cc)
+
+
+@override_settings(ELASTICSEARCH_URL="")
+class SearchTests(TestCase):
+    def setUp(self):
+        self.operator = User.objects.create_user(username="op1", password="password123")
+        self.operator.roles.add(Role.objects.get_or_create(name=Role.Name.OPERATOR)[0])
+        self.client = APIClient()
+        self.client.force_authenticate(user=self.operator)
+        self.device = Device.objects.create(
+            hostname="LEAF-01",
+            management_ip="10.0.0.1",
+            platform=PlatformChoices.EOS,
+            connection_mode=Device.ConnectionMode.SIMULATED,
+            transport=Device.Transport.SIMULATED,
+            running_config="hostname LEAF-01\n",
+        )
+        self.configlet = create_configlet(
+            name="EOS-Leaf-Base",
+            content="hostname LEAF-01\nvlan 10\n",
+            author=self.operator,
+        )
+        self.task = Task.objects.create(
+            device=self.device,
+            configlet=self.configlet,
+            configlet_name=self.configlet.name,
+            configlet_version=1,
+            description="Apply EOS-Leaf-Base on LEAF-01",
+            proposed_config="hostname LEAF-01\n",
+        )
+        self.cc = ChangeControl.objects.create(
+            title="Q4 deployment",
+            description="Core rollout",
+            created_by=self.operator,
+        )
+
+    def test_search_requires_authentication(self):
+        self.client.force_authenticate(user=None)
+        res = self.client.get("/api/search/?q=leaf")
+        self.assertIn(res.status_code, (status.HTTP_401_UNAUTHORIZED, status.HTTP_403_FORBIDDEN))
+
+    def test_search_query_too_short_is_rejected(self):
+        res = self.client.get("/api/search/?q=a")
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_sql_fallback_search_groups_results(self):
+        res = self.client.get("/api/search/?q=leaf")
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        groups = {g["type"]: g for g in res.data["groups"]}
+        self.assertEqual(set(groups), {"devices", "configlets", "tasks", "changeControls"})
+        self.assertEqual(groups["devices"]["results"][0]["label"], "LEAF-01")
+        self.assertEqual(groups["devices"]["results"][0]["detail"], "10.0.0.1")
+        self.assertEqual(groups["configlets"]["total"], 1)
+        self.assertEqual(groups["tasks"]["total"], 1)
+        self.assertEqual(groups["tasks"]["results"][0]["label"], f"#{self.task.id}")
+        self.assertEqual(groups["changeControls"]["total"], 0)
+
+    def test_search_type_filter(self):
+        res = self.client.get("/api/search/?q=deployment&types=changeControls")
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(res.data["groups"]), 1)
+        self.assertEqual(res.data["groups"][0]["type"], "changeControls")
+        self.assertEqual(res.data["groups"][0]["total"], 1)
+        self.assertEqual(res.data["groups"][0]["results"][0]["label"], f"CC-{self.cc.id}")
+
+    @override_settings(ELASTICSEARCH_URL="http://elasticsearch:9200")
+    def test_elasticsearch_search_is_normalized(self):
+        mock_client = MagicMock()
+        mock_client.indices.exists.return_value = True
+        mock_client.search.return_value = {
+            "hits": {
+                "total": {"value": 1},
+                "hits": [{"_id": "5", "_source": {"label": "LEAF-01", "detail": "10.0.0.1"}}],
+            }
+        }
+        with patch("configmanager.services.search_service.Elasticsearch", return_value=mock_client):
+            res = self.client.get("/api/search/?q=leaf&types=devices")
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertEqual(res.data["total"], 1)
+        group = res.data["groups"][0]
+        self.assertEqual(group["type"], "devices")
+        self.assertEqual(group["results"], [{"id": 5, "label": "LEAF-01", "detail": "10.0.0.1"}])
+        kwargs = mock_client.search.call_args.kwargs
+        self.assertEqual(kwargs["index"], "ncm_devices")
+        self.assertEqual(kwargs["query"]["multi_match"]["query"], "leaf")
+        self.assertEqual(kwargs["query"]["multi_match"]["fields"][0], "hostname")
+
+    @override_settings(ELASTICSEARCH_URL="http://elasticsearch:9200")
+    def test_elasticsearch_failure_falls_back_to_sql(self):
+        mock_client = MagicMock()
+        mock_client.indices.exists.side_effect = Exception("connection refused")
+        with patch("configmanager.services.search_service.Elasticsearch", return_value=mock_client):
+            res = self.client.get("/api/search/?q=leaf&types=devices")
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertEqual(res.data["groups"][0]["results"][0]["label"], "LEAF-01")
+
+    @override_settings(ELASTICSEARCH_URL="http://elasticsearch:9200")
+    def test_signals_index_documents_on_save(self):
+        mock_client = MagicMock()
+        mock_client.indices.exists.return_value = True
+        with (
+            patch("configmanager.services.search_service.Elasticsearch", return_value=mock_client),
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            Device.objects.create(
+                hostname="IDX-01",
+                management_ip="10.9.9.9",
+                platform=PlatformChoices.EOS,
+                connection_mode=Device.ConnectionMode.SIMULATED,
+                transport=Device.Transport.SIMULATED,
+            )
+        self.assertTrue(mock_client.index.called)
+        kwargs = mock_client.index.call_args.kwargs
+        self.assertEqual(kwargs["index"], "ncm_devices")
+        self.assertEqual(kwargs["document"]["label"], "IDX-01")
+
+    @override_settings(ELASTICSEARCH_URL="http://elasticsearch:9200")
+    def test_rebuild_search_index_command(self):
+        from io import StringIO
+
+        from django.core.management import call_command
+
+        mock_client = MagicMock()
+        mock_client.indices.exists.return_value = False
+        with patch("configmanager.services.search_service.Elasticsearch", return_value=mock_client):
+            call_command("rebuild_search_index", stdout=StringIO())
+        self.assertTrue(mock_client.index.called)
+        self.assertTrue(mock_client.indices.create.called)

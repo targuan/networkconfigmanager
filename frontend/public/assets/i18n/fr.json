@@ -60,7 +60,14 @@
     "placeholder": "Rechercher...",
     "ariaLabel": "Recherche globale",
     "searching": "Recherche...",
-    "noResults": "Aucun résultat."
+    "noResults": "Aucun résultat.",
+    "viewAll": "Voir tous les résultats pour « {{q}} »",
+    "pageTitle": "Recherche",
+    "resultsFor": "Résultats pour « {{q}} »",
+    "allTypes": "Tous les types",
+    "searchButton": "Rechercher",
+    "error": "Échec de la recherche.",
+    "hint": "Saisissez au moins 2 caractères pour rechercher parmi les équipements, configlets, tâches et change controls."
   },
   "role": {
     "operator": "Opérateur",

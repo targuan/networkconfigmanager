@@ -1,0 +1,92 @@
+<div class="page-header">
+  <div>
+    <h1>{{ "search.pageTitle" | translate }}</h1>
+    @if (response) {
+      <p class="subtitle">
+        {{ "search.resultsFor" | translate: { q: response.query } }} ·
+        {{ response.total }}
+      </p>
+    }
+  </div>
+</div>
+
+<div class="flex-row mb-2">
+  <input
+    type="text"
+    class="clr-input"
+    style="max-width: 320px"
+    [placeholder]="'search.placeholder' | translate"
+    [(ngModel)]="query"
+    (keyup.enter)="search()"
+  />
+  <button
+    class="btn btn-primary btn-sm"
+    (click)="search()"
+    [disabled]="query.trim().length < 2"
+  >
+    {{ "search.searchButton" | translate }}
+  </button>
+  <select
+    class="clr-select"
+    [(ngModel)]="typeFilter"
+    (ngModelChange)="onTypeChange()"
+  >
+    <option value="">{{ "search.allTypes" | translate }}</option>
+    <option value="devices">{{ "nav.devices" | translate }}</option>
+    <option value="configlets">{{ "nav.configlets" | translate }}</option>
+    <option value="tasks">{{ "nav.tasks" | translate }}</option>
+    <option value="changeControls">
+      {{ "nav.changeControls" | translate }}
+    </option>
+  </select>
+</div>
+
+@if (loading) {
+  <div class="empty-state">
+    <span class="spinner spinner-inline"></span>
+    {{ "common.loading" | translate }}
+  </div>
+} @else if (hasError) {
+  <p style="color: #c92100">{{ "search.error" | translate }}</p>
+} @else if (response) {
+  @if (response.total === 0) {
+    <div class="empty-state muted">{{ "search.noResults" | translate }}</div>
+  } @else {
+    @for (group of response.groups; track group.type) {
+      @if (group.results.length > 0) {
+        <div class="card mb-2">
+          <div class="card-header">
+            <strong>{{ groupLabel(group.type) | translate }}</strong>
+            <span class="muted small" style="margin-left: 0.5rem">{{
+              group.total
+            }}</span>
+          </div>
+          <div class="list-group">
+            @for (item of group.results; track item.id) {
+              <a
+                class="list-group-item"
+                [routerLink]="resultLink(group.type, item.id)"
+              >
+                <strong>{{ item.label }}</strong>
+                @if (item.detail) {
+                  <span class="muted small" style="margin-left: 0.5rem">{{
+                    item.detail
+                  }}</span>
+                }
+              </a>
+            }
+          </div>
+        </div>
+      }
+    }
+    <app-pagination
+      [page]="page"
+      [totalCount]="totalCount"
+      [hasNext]="hasNext"
+      [hasPrevious]="hasPrevious"
+      (pageChange)="onPageChange($event)"
+    ></app-pagination>
+  }
+} @else {
+  <div class="empty-state muted">{{ "search.hint" | translate }}</div>
+}
