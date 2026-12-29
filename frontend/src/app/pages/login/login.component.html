@@ -36,13 +36,13 @@
         />
       </clr-password-container>
 
-      @if (error) {
-        <div class="error active">{{ error }}</div>
+      @if (error()) {
+        <div class="error active">{{ error() }}</div>
       }
 
-      <button type="submit" class="btn btn-primary" [disabled]="loading">
+      <button type="submit" class="btn btn-primary" [disabled]="loading()">
         {{
-          loading
+          loading()
             ? ("login.connecting" | translate)
             : ("login.connect" | translate)
         }}

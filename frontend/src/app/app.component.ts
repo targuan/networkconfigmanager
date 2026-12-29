@@ -70,7 +70,11 @@ export class AppComponent implements OnInit {
 
   ngOnInit(): void {
     if (this.auth.isAuthenticated) {
-      this.auth.refreshMe().subscribe({ error: () => {} });
+      this.auth.refreshMe().subscribe({
+        error: () => {
+          // Current user stays as-is; manual refresh remains available.
+        },
+      });
     }
   }
 

@@ -1,4 +1,9 @@
-import { Component, CUSTOM_ELEMENTS_SCHEMA, inject } from "@angular/core";
+import {
+  Component,
+  CUSTOM_ELEMENTS_SCHEMA,
+  inject,
+  signal,
+} from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
 import { Router } from "@angular/router";
@@ -21,8 +26,8 @@ export class LoginComponent {
   }
   username = "";
   password = "";
-  loading = false;
-  error = "";
+  loading = signal(false);
+  error = signal("");
 
   private auth = inject(AuthService);
   private router = inject(Router);
@@ -31,23 +36,24 @@ export class LoginComponent {
   fill(u: string, p: string): void {
     this.username = u;
     this.password = p;
-    this.error = "";
+    this.error.set("");
   }
 
   submit(): void {
     if (!this.username || !this.password) return;
-    this.loading = true;
-    this.error = "";
+    this.loading.set(true);
+    this.error.set("");
     this.auth.login(this.username, this.password).subscribe({
       next: () => {
-        this.loading = false;
+        this.loading.set(false);
         this.router.navigate(["/dashboard"]);
       },
       error: (err) => {
-        this.loading = false;
-        this.error =
+        this.loading.set(false);
+        this.error.set(
           err?.error?.detail ||
-          this.translate.instant("login.invalidCredentials");
+            this.translate.instant("login.invalidCredentials"),
+        );
       },
     });
   }

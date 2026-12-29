@@ -1,4 +1,4 @@
-import { Component, OnInit, inject } from "@angular/core";
+import { Component, OnInit, inject, signal } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
 import { ActivatedRoute, Router, RouterLink } from "@angular/router";
@@ -27,9 +27,9 @@ export class SearchComponent implements OnInit {
   typeFilter: "" | SearchType = "";
   page = 1;
   pageSize = 20;
-  loading = false;
-  hasError = false;
-  response: SearchResponse | null = null;
+  loading = signal(false);
+  hasError = signal(false);
+  response = signal<SearchResponse | null>(null);
 
   private api = inject(ApiService);
   private router = inject(Router);
@@ -53,10 +53,9 @@ export class SearchComponent implements OnInit {
   }
 
   get hasNext(): boolean {
-    if (!this.response) return false;
-    return this.response.groups.some(
-      (g) => g.total > this.page * this.pageSize,
-    );
+    const response = this.response();
+    if (!response) return false;
+    return response.groups.some((g) => g.total > this.page * this.pageSize);
   }
 
   get hasPrevious(): boolean {
@@ -64,7 +63,7 @@ export class SearchComponent implements OnInit {
   }
 
   get totalCount(): number {
-    return this.response?.total ?? 0;
+    return this.response()?.total ?? 0;
   }
 
   search(): void {
@@ -100,20 +99,20 @@ export class SearchComponent implements OnInit {
 
   load(): void {
     if (this.query.trim().length < 2) {
-      this.response = null;
+      this.response.set(null);
       return;
     }
-    this.loading = true;
-    this.hasError = false;
+    this.loading.set(true);
+    this.hasError.set(false);
     const types = this.typeFilter ? [this.typeFilter] : undefined;
     this.api.search(this.query, types, this.page, this.pageSize).subscribe({
       next: (res) => {
-        this.response = res;
-        this.loading = false;
+        this.response.set(res);
+        this.loading.set(false);
       },
       error: () => {
-        this.loading = false;
-        this.hasError = true;
+        this.loading.set(false);
+        this.hasError.set(true);
       },
     });
   }

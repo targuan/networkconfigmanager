@@ -4,6 +4,8 @@ import {
   OnDestroy,
   OnInit,
   inject,
+  model,
+  signal,
 } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
@@ -54,17 +56,17 @@ export class ChangeControlDetailComponent implements OnInit, OnDestroy {
     );
   }
   ccId = 0;
-  cc: ChangeControlDetail | null = null;
-  loading = true;
-  actionBusy = false;
-  wsConnected = false;
+  cc = signal<ChangeControlDetail | null>(null);
+  loading = signal(true);
+  actionBusy = signal(false);
+  wsConnected = signal(false);
   private wsSub: Subscription | null = null;
 
   diffsReviewed = false;
   reviewComment = "";
 
-  addModalOpen = false;
-  availableTasks: TaskSummary[] = [];
+  addModalOpen = model(false);
+  availableTasks = signal<TaskSummary[]>([]);
   toAddIds = new Set<number>();
 
   private route = inject(ActivatedRoute);
@@ -98,14 +100,14 @@ export class ChangeControlDetailComponent implements OnInit, OnDestroy {
 
   private connectWs(): void {
     this.disconnectWs();
-    this.wsConnected = true;
+    this.wsConnected.set(true);
     this.wsSub = this.ws.connectToChangeControl(this.ccId).subscribe({
       next: (event) => this.handleWsEvent(event),
       error: () => {
-        this.wsConnected = false;
+        this.wsConnected.set(false);
       },
       complete: () => {
-        this.wsConnected = false;
+        this.wsConnected.set(false);
       },
     });
   }
@@ -115,19 +117,25 @@ export class ChangeControlDetailComponent implements OnInit, OnDestroy {
       this.wsSub.unsubscribe();
       this.wsSub = null;
     }
-    this.wsConnected = false;
+    this.wsConnected.set(false);
   }
 
   private handleWsEvent(event: WsEvent): void {
-    if (!this.cc) return;
+    const cc = this.cc();
+    if (!cc) return;
 
     if (event.type === "cc_status" || event.type === "cc_finished") {
-      if (event.change_control_id !== this.cc.id) return;
-      this.cc.status = event.status;
-      this.cc.status_display = event.status_display;
-      if (event.celery_task_id) {
-        this.cc.celery_task_id = event.celery_task_id;
-      }
+      if (event.change_control_id !== cc.id) return;
+      this.cc.update((c) =>
+        c && c.id === event.change_control_id
+          ? {
+              ...c,
+              status: event.status,
+              status_display: event.status_display,
+              celery_task_id: event.celery_task_id || c.celery_task_id,
+            }
+          : c,
+      );
       if (event.type === "cc_finished") {
         if (event.status === "completed") {
           this.toast.success(
@@ -146,38 +154,57 @@ export class ChangeControlDetailComponent implements OnInit, OnDestroy {
 
     if (event.type !== "task_status" && event.type !== "task_log") return;
 
-    const task = this.cc.tasks.find((t) => t.id === event.task_id);
-    if (!task) return;
-
     if (event.type === "task_status") {
-      task.status = event.status;
-      task.status_display = event.status_display;
-      task.error_message = event.error_message;
-      if (event.execution_log) {
-        task.execution_log = event.execution_log;
-      }
-      if (event.executed_at) {
-        task.executed_at = event.executed_at;
-      }
-      if (event.diff_stats) {
-        task.diff_stats = event.diff_stats;
-      }
+      this.cc.update((c) =>
+        c
+          ? {
+              ...c,
+              tasks: c.tasks.map((t) =>
+                t.id === event.task_id
+                  ? {
+                      ...t,
+                      status: event.status,
+                      status_display: event.status_display,
+                      error_message: event.error_message,
+                      execution_log: event.execution_log || t.execution_log,
+                      executed_at: event.executed_at ?? t.executed_at,
+                      diff_stats: event.diff_stats ?? t.diff_stats,
+                    }
+                  : t,
+              ),
+            }
+          : c,
+      );
     } else if (event.type === "task_log") {
-      task.execution_log = event.execution_log
-        ? event.execution_log
-        : `${task.execution_log || ""}\n${event.log_chunk}`.trim();
+      this.cc.update((c) =>
+        c
+          ? {
+              ...c,
+              tasks: c.tasks.map((t) =>
+                t.id === event.task_id
+                  ? {
+                      ...t,
+                      execution_log: event.execution_log
+                        ? event.execution_log
+                        : `${t.execution_log || ""}\n${event.log_chunk}`.trim(),
+                    }
+                  : t,
+              ),
+            }
+          : c,
+      );
     }
   }
 
   load(): void {
-    this.loading = true;
+    this.loading.set(true);
     this.api.getChangeControl(this.ccId).subscribe({
       next: (data) => {
-        this.cc = data;
-        this.loading = false;
+        this.cc.set(data);
+        this.loading.set(false);
       },
       error: () => {
-        this.loading = false;
+        this.loading.set(false);
         this.disconnectWs();
         this.toast.error(this.translate.instant("ccDetail.notFound"));
         this.router.navigate(["/change-controls"]);
@@ -186,8 +213,9 @@ export class ChangeControlDetailComponent implements OnInit, OnDestroy {
   }
 
   stepClass(step: number): string {
-    if (!this.cc) return "";
-    const s = this.cc.status;
+    const cc = this.cc();
+    if (!cc) return "";
+    const s = cc.status;
     if (s === "rejected" || s === "cancelled") {
       return step === 1 ? "done" : step === 2 ? "error" : "";
     }
@@ -209,9 +237,11 @@ export class ChangeControlDetailComponent implements OnInit, OnDestroy {
 
   openAddTasksModal(): void {
     this.toAddIds.clear();
-    this.addModalOpen = true;
+    this.addModalOpen.set(true);
     this.api.getTasks({ unassigned: "1" }).subscribe({
-      next: (res) => (this.availableTasks = res.results),
+      next: (res) => {
+        this.availableTasks.set(res.results);
+      },
     });
   }
 
@@ -223,8 +253,8 @@ export class ChangeControlDetailComponent implements OnInit, OnDestroy {
   confirmAddTasks(): void {
     this.api.addTasksToCC(this.ccId, Array.from(this.toAddIds)).subscribe({
       next: (updated) => {
-        this.cc = updated;
-        this.addModalOpen = false;
+        this.cc.set(updated);
+        this.addModalOpen.set(false);
         this.toast.success(this.translate.instant("ccDetail.tasksAdded"));
       },
       error: (err) =>
@@ -237,7 +267,7 @@ export class ChangeControlDetailComponent implements OnInit, OnDestroy {
   removeTask(taskId: number): void {
     this.api.removeTaskFromCC(this.ccId, taskId).subscribe({
       next: (updated) => {
-        this.cc = updated;
+        this.cc.set(updated);
         this.toast.success(
           this.translate.instant("ccDetail.taskRemoved", { id: taskId }),
         );
@@ -250,15 +280,15 @@ export class ChangeControlDetailComponent implements OnInit, OnDestroy {
   }
 
   submitForApproval(): void {
-    this.actionBusy = true;
+    this.actionBusy.set(true);
     this.api.submitCC(this.ccId).subscribe({
       next: (updated) => {
-        this.cc = updated;
-        this.actionBusy = false;
+        this.cc.set(updated);
+        this.actionBusy.set(false);
         this.toast.success(this.translate.instant("ccDetail.submittedSuccess"));
       },
       error: (err) => {
-        this.actionBusy = false;
+        this.actionBusy.set(false);
         this.toast.error(
           err?.error?.detail || this.translate.instant("ccDetail.submitError"),
         );
@@ -267,15 +297,15 @@ export class ChangeControlDetailComponent implements OnInit, OnDestroy {
   }
 
   approve(): void {
-    this.actionBusy = true;
+    this.actionBusy.set(true);
     this.api.approveCC(this.ccId, this.reviewComment).subscribe({
       next: (updated) => {
-        this.cc = updated;
-        this.actionBusy = false;
+        this.cc.set(updated);
+        this.actionBusy.set(false);
         this.toast.success(this.translate.instant("ccDetail.approvedSuccess"));
       },
       error: (err) => {
-        this.actionBusy = false;
+        this.actionBusy.set(false);
         this.toast.error(
           err?.error?.detail || this.translate.instant("ccDetail.approveError"),
         );
@@ -288,18 +318,18 @@ export class ChangeControlDetailComponent implements OnInit, OnDestroy {
       this.toast.error(this.translate.instant("ccDetail.rejectReasonRequired"));
       return;
     }
-    this.actionBusy = true;
+    this.actionBusy.set(true);
     this.api.rejectCC(this.ccId, this.reviewComment).subscribe({
       next: (updated) => {
-        this.cc = updated;
-        this.actionBusy = false;
+        this.cc.set(updated);
+        this.actionBusy.set(false);
         this.toast.show(
           this.translate.instant("ccDetail.rejectedSuccess"),
           "warning",
         );
       },
       error: (err) => {
-        this.actionBusy = false;
+        this.actionBusy.set(false);
         this.toast.error(
           err?.error?.detail || this.translate.instant("ccDetail.rejectError"),
         );
@@ -309,14 +339,14 @@ export class ChangeControlDetailComponent implements OnInit, OnDestroy {
 
   execute(): void {
     if (!confirm(this.translate.instant("ccDetail.confirmExecute"))) return;
-    this.actionBusy = true;
+    this.actionBusy.set(true);
     this.api.executeCC(this.ccId).subscribe({
       next: (updated) => {
-        this.cc = updated;
-        this.actionBusy = false;
+        this.cc.set(updated);
+        this.actionBusy.set(false);
         if (updated.status === "executing") {
           this.toast.show(this.translate.instant("ccDetail.queued"), "info");
-          if (!this.wsConnected) {
+          if (!this.wsConnected()) {
             this.connectWs();
           }
         } else if (updated.status === "completed") {
@@ -330,7 +360,7 @@ export class ChangeControlDetailComponent implements OnInit, OnDestroy {
         }
       },
       error: (err) => {
-        this.actionBusy = false;
+        this.actionBusy.set(false);
         this.toast.error(
           err?.error?.detail || this.translate.instant("ccDetail.executeError"),
         );
@@ -340,15 +370,15 @@ export class ChangeControlDetailComponent implements OnInit, OnDestroy {
 
   cancel(): void {
     if (!confirm(this.translate.instant("ccDetail.confirmCancel"))) return;
-    this.actionBusy = true;
+    this.actionBusy.set(true);
     this.api.cancelCC(this.ccId).subscribe({
       next: (updated) => {
-        this.cc = updated;
-        this.actionBusy = false;
+        this.cc.set(updated);
+        this.actionBusy.set(false);
         this.toast.show(this.translate.instant("ccDetail.cancelled"), "info");
       },
       error: (err) => {
-        this.actionBusy = false;
+        this.actionBusy.set(false);
         this.toast.error(
           err?.error?.detail || this.translate.instant("ccDetail.cancelError"),
         );

@@ -1,4 +1,4 @@
-import { Component, OnInit, inject } from "@angular/core";
+import { Component, OnInit, inject, model, signal } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
 import { ActivatedRoute, Router } from "@angular/router";
@@ -37,18 +37,18 @@ export class UsersComponent implements OnInit {
   constructor() {
     ClarityIcons.addIcons(pencilIcon, plusIcon);
   }
-  users: User[] = [];
-  roles: Role[] = [];
-  loading = true;
-  saving = false;
+  users = signal<User[]>([]);
+  roles = signal<Role[]>([]);
+  loading = signal(true);
+  saving = signal(false);
 
   search = "";
   page = 1;
-  totalCount = 0;
-  hasNext = false;
-  hasPrevious = false;
+  totalCount = signal(0);
+  hasNext = signal(false);
+  hasPrevious = signal(false);
 
-  modalOpen = false;
+  modalOpen = model(false);
   editingUser: User | null = null;
   form: UserForm = this.defaultForm();
 
@@ -64,8 +64,9 @@ export class UsersComponent implements OnInit {
     this.search = qp.get("search") || "";
     this.load();
     this.api.getRoles().subscribe({
-      next: (res) => (this.roles = res),
-      error: () => {},
+      next: (res) => {
+        this.roles.set(res);
+      },
     });
   }
 
@@ -94,16 +95,18 @@ export class UsersComponent implements OnInit {
   }
 
   load(): void {
-    this.loading = true;
+    this.loading.set(true);
     this.api.getUsers(this.page, this.search).subscribe({
       next: (res) => {
-        this.users = res.results;
-        this.totalCount = res.count;
-        this.hasNext = Boolean(res.next);
-        this.hasPrevious = Boolean(res.previous);
-        this.loading = false;
+        this.users.set(res.results);
+        this.totalCount.set(res.count);
+        this.hasNext.set(Boolean(res.next));
+        this.hasPrevious.set(Boolean(res.previous));
+        this.loading.set(false);
       },
-      error: () => (this.loading = false),
+      error: () => {
+        this.loading.set(false);
+      },
     });
   }
 
@@ -122,7 +125,7 @@ export class UsersComponent implements OnInit {
   openCreateModal(): void {
     this.editingUser = null;
     this.form = this.defaultForm();
-    this.modalOpen = true;
+    this.modalOpen.set(true);
   }
 
   openEditModal(user: User): void {
@@ -136,7 +139,7 @@ export class UsersComponent implements OnInit {
       roles: [...user.roles],
       is_active: user.is_active,
     };
-    this.modalOpen = true;
+    this.modalOpen.set(true);
   }
 
   toggleRole(role: UserRole): void {
@@ -170,21 +173,21 @@ export class UsersComponent implements OnInit {
     if (this.form.password) {
       payload.password = this.form.password;
     }
-    this.saving = true;
+    this.saving.set(true);
     const request = creating
       ? this.api.createUser(payload)
       : this.api.updateUser(this.editingUser!.id, payload);
     request.subscribe({
       next: () => {
-        this.saving = false;
-        this.modalOpen = false;
+        this.saving.set(false);
+        this.modalOpen.set(false);
         this.toast.success(
           this.translate.instant(creating ? "users.created" : "users.updated"),
         );
         this.load();
       },
       error: (err) => {
-        this.saving = false;
+        this.saving.set(false);
         this.toast.error(
           err?.error?.detail || this.translate.instant("users.saveError"),
         );

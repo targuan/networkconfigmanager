@@ -3,6 +3,8 @@ import {
   CUSTOM_ELEMENTS_SCHEMA,
   OnInit,
   inject,
+  model,
+  signal,
 } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
@@ -39,20 +41,20 @@ export class ChangeControlsComponent implements OnInit {
   constructor() {
     ClarityIcons.addIcons(plusIcon, refreshIcon);
   }
-  items: ChangeControlSummary[] = [];
-  pendingTasks: TaskSummary[] = [];
-  loading = true;
+  items = signal<ChangeControlSummary[]>([]);
+  pendingTasks = signal<TaskSummary[]>([]);
+  loading = signal(true);
   filterStatus = "";
   page = 1;
-  totalCount = 0;
-  hasNext = false;
-  hasPrevious = false;
+  totalCount = signal(0);
+  hasNext = signal(false);
+  hasPrevious = signal(false);
 
-  createOpen = false;
+  createOpen = model(false);
   title = "";
   description = "";
   selectedTaskIds = new Set<number>();
-  saving = false;
+  saving = signal(false);
 
   filters = [
     { value: "", labelKey: "changeControls.filters.all" },
@@ -89,18 +91,20 @@ export class ChangeControlsComponent implements OnInit {
   }
 
   load(): void {
-    this.loading = true;
+    this.loading.set(true);
     this.api
       .getChangeControls(this.filterStatus || undefined, this.page)
       .subscribe({
         next: (res) => {
-          this.items = res.results;
-          this.totalCount = res.count;
-          this.hasNext = Boolean(res.next);
-          this.hasPrevious = Boolean(res.previous);
-          this.loading = false;
+          this.items.set(res.results);
+          this.totalCount.set(res.count);
+          this.hasNext.set(Boolean(res.next));
+          this.hasPrevious.set(Boolean(res.previous));
+          this.loading.set(false);
         },
-        error: () => (this.loading = false),
+        error: () => {
+          this.loading.set(false);
+        },
       });
   }
 
@@ -133,9 +137,11 @@ export class ChangeControlsComponent implements OnInit {
     this.title = "";
     this.description = "";
     this.selectedTaskIds.clear();
-    this.createOpen = true;
+    this.createOpen.set(true);
     this.api.getTasks({ unassigned: "1" }).subscribe({
-      next: (res) => (this.pendingTasks = res.results),
+      next: (res) => {
+        this.pendingTasks.set(res.results);
+      },
     });
   }
 
@@ -149,7 +155,7 @@ export class ChangeControlsComponent implements OnInit {
       this.toast.error(this.translate.instant("changeControls.titleRequired"));
       return;
     }
-    this.saving = true;
+    this.saving.set(true);
     this.api
       .createChangeControl({
         title: this.title.trim(),
@@ -158,15 +164,15 @@ export class ChangeControlsComponent implements OnInit {
       })
       .subscribe({
         next: (cc) => {
-          this.saving = false;
-          this.createOpen = false;
+          this.saving.set(false);
+          this.createOpen.set(false);
           this.toast.success(
             this.translate.instant("changeControls.ccCreated", { id: cc.id }),
           );
           this.router.navigate(["/change-controls", cc.id]);
         },
         error: (err) => {
-          this.saving = false;
+          this.saving.set(false);
           this.toast.error(
             err?.error?.detail ||
               this.translate.instant("changeControls.createError"),

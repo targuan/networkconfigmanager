@@ -27,12 +27,12 @@
     />
   </div>
   <div class="card-block" style="padding: 0">
-    @if (loading) {
+    @if (loading()) {
       <div class="empty-state">
         <span class="spinner spinner-inline"></span>
         {{ "common.loading" | translate }}
       </div>
-    } @else if (configlets.length === 0) {
+    } @else if (configlets().length === 0) {
       <div style="padding: 1.25rem" class="muted small">
         {{ "configlets.notFound" | translate }}
       </div>
@@ -49,7 +49,7 @@
           </tr>
         </thead>
         <tbody>
-          @for (c of configlets; track c.id) {
+          @for (c of configlets(); track c.id) {
             <tr>
               <td class="left">
                 <strong>{{ c.name }}</strong>
@@ -84,8 +84,8 @@
 
 <app-pagination
   [page]="page"
-  [totalCount]="totalCount"
-  [hasNext]="hasNext"
-  [hasPrevious]="hasPrevious"
+  [totalCount]="totalCount()"
+  [hasNext]="hasNext()"
+  [hasPrevious]="hasPrevious()"
   (pageChange)="onPageChange($event)"
 ></app-pagination>

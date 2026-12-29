@@ -21,7 +21,7 @@
   />
 </div>
 
-<clr-datagrid [clrDgLoading]="loading">
+<clr-datagrid [clrDgLoading]="loading()">
   <clr-dg-column>{{ "users.username" | translate }}</clr-dg-column>
   <clr-dg-column>{{ "users.fullName" | translate }}</clr-dg-column>
   <clr-dg-column>{{ "users.email" | translate }}</clr-dg-column>
@@ -30,7 +30,7 @@
   <clr-dg-column>{{ "users.dateJoined" | translate }}</clr-dg-column>
   <clr-dg-column>{{ "common.actions" | translate }}</clr-dg-column>
 
-  <clr-dg-row *clrDgItems="let u of users" [clrDgItem]="u">
+  <clr-dg-row *clrDgItems="let u of users()" [clrDgItem]="u">
     <clr-dg-cell>
       <strong>{{ u.username }}</strong>
     </clr-dg-cell>
@@ -68,9 +68,9 @@
 
 <app-pagination
   [page]="page"
-  [totalCount]="totalCount"
-  [hasNext]="hasNext"
-  [hasPrevious]="hasPrevious"
+  [totalCount]="totalCount()"
+  [hasNext]="hasNext()"
+  [hasPrevious]="hasPrevious()"
   (pageChange)="onPageChange($event)"
 ></app-pagination>
 
@@ -162,7 +162,7 @@
     <div class="clr-row mt-2">
       <div class="clr-col-12">
         <span class="clr-control-label">{{ "users.roles" | translate }}</span>
-        @for (role of roles; track role.name) {
+        @for (role of roles(); track role.name) {
           <div class="clr-checkbox-wrapper">
             <input
               [id]="'role-' + role.name"
@@ -180,16 +180,22 @@
     </div>
   </div>
   <div class="modal-footer">
-    <button type="button" class="btn btn-outline" (click)="modalOpen = false">
+    <button
+      type="button"
+      class="btn btn-outline"
+      (click)="modalOpen.set(false)"
+    >
       {{ "common.cancel" | translate }}
     </button>
     <button
       type="button"
       class="btn btn-primary"
       (click)="saveUser()"
-      [disabled]="saving"
+      [disabled]="saving()"
     >
-      {{ saving ? ("common.saving" | translate) : ("common.save" | translate) }}
+      {{
+        saving() ? ("common.saving" | translate) : ("common.save" | translate)
+      }}
     </button>
   </div>
 </clr-modal>

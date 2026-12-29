@@ -5,12 +5,12 @@
   ]"
 ></app-breadcrumbs>
 
-@if (loading) {
+@if (loading()) {
   <div class="empty-state">
     <span class="spinner spinner-inline"></span>
     {{ "taskDetail.loading" | translate }}
   </div>
-} @else if (task) {
+} @else if (task(); as task) {
   <div class="page-header">
     <div>
       <div class="flex-row">
@@ -31,7 +31,7 @@
           [ngClass]="'platform-' + task.device_platform"
           >{{ "platform." + task.device_platform | translate }}</span
         >
-        @if (wsConnected) {
+        @if (wsConnected()) {
           <span
             class="label label-success"
             style="margin: 0"

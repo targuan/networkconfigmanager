@@ -1,4 +1,4 @@
-import { Component, OnInit, inject } from "@angular/core";
+import { Component, OnInit, inject, signal } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
 import { ActivatedRoute, Router } from "@angular/router";
@@ -27,13 +27,13 @@ export class ConfigletsComponent implements OnInit {
   constructor() {
     ClarityIcons.addIcons(plusIcon);
   }
-  configlets: Configlet[] = [];
-  loading = true;
+  configlets = signal<Configlet[]>([]);
+  loading = signal(true);
   search = "";
   page = 1;
-  totalCount = 0;
-  hasNext = false;
-  hasPrevious = false;
+  totalCount = signal(0);
+  hasNext = signal(false);
+  hasPrevious = signal(false);
 
   private api = inject(ApiService);
   private auth = inject(AuthService);
@@ -76,16 +76,18 @@ export class ConfigletsComponent implements OnInit {
   }
 
   load(): void {
-    this.loading = true;
+    this.loading.set(true);
     this.api.getConfiglets(undefined, this.page, this.search).subscribe({
       next: (res) => {
-        this.configlets = res.results;
-        this.totalCount = res.count;
-        this.hasNext = Boolean(res.next);
-        this.hasPrevious = Boolean(res.previous);
-        this.loading = false;
+        this.configlets.set(res.results);
+        this.totalCount.set(res.count);
+        this.hasNext.set(Boolean(res.next));
+        this.hasPrevious.set(Boolean(res.previous));
+        this.loading.set(false);
       },
-      error: () => (this.loading = false),
+      error: () => {
+        this.loading.set(false);
+      },
     });
   }
 
