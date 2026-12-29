@@ -61,15 +61,15 @@
               group.total
             }}</span>
           </div>
-          <div class="list-group">
+          <div class="search-results-list">
             @for (item of group.results; track item.id) {
               <a
-                class="list-group-item"
+                class="search-result-item"
                 [routerLink]="resultLink(group.type, item.id)"
               >
-                <strong>{{ item.label }}</strong>
+                <strong class="search-result-label">{{ item.label }}</strong>
                 @if (item.detail) {
-                  <span class="muted small" style="margin-left: 0.5rem">{{
+                  <span class="search-result-detail muted">{{
                     item.detail
                   }}</span>
                 }
