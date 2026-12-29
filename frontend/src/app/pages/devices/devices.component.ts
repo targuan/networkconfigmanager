@@ -44,6 +44,9 @@ export class DevicesComponent implements OnInit {
   createModalOpen = false;
   form: Partial<Device> = this.defaultForm();
 
+  selectedDevices: Device[] = [];
+  applying = false;
+
   private api = inject(ApiService);
   private auth = inject(AuthService);
   private toast = inject(ToastService);
@@ -169,6 +172,33 @@ export class DevicesComponent implements OnInit {
         );
       },
     });
+  }
+
+  applyIntendedSelected(): void {
+    if (this.selectedDevices.length === 0) return;
+    this.applying = true;
+    this.api
+      .bulkApplyIntended(this.selectedDevices.map((d) => d.id))
+      .subscribe({
+        next: (res) => {
+          this.applying = false;
+          this.selectedDevices = [];
+          this.toast.success(
+            this.translate.instant("devices.applyIntendedSuccess", {
+              created: res.created.length,
+              skipped: res.skipped.length,
+            }),
+          );
+          this.load();
+        },
+        error: (err) => {
+          this.applying = false;
+          this.toast.error(
+            err?.error?.detail ||
+              this.translate.instant("devices.applyIntendedError"),
+          );
+        },
+      });
   }
 
   statusBadgeClass(status: string): string {

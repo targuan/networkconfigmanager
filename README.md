@@ -128,6 +128,8 @@ To test error handling when executing a Change Control in simulated mode, add th
 - `GET /api/tasks/` — Task list
 - `GET /api/tasks/{id}/` — Detail and structured side-by-side / unified diff
 - `POST /api/tasks/{id}/refresh-diff/` — Recomputes the diff (`?async=1` to run via Celery)
+- `POST /api/tasks/{id}/cancel/` — Cancels a task (only `pending` tasks outside a Change Control)
+- `POST /api/devices/bulk-apply-intended/` — Forces apply_configlet tasks for a list of devices (`{device_ids: [...]}`), skipping devices without an intended revision
 - `POST /api/tasks/{id}/rollback/` — Creates a rollback task
 - `GET/POST /api/change-controls/` — Change Control management
 - `POST /api/change-controls/{id}/submit/` — Submits for approval
