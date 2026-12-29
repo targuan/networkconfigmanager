@@ -12,6 +12,19 @@ import {
   RouterOutlet,
 } from "@angular/router";
 import { ClarityModule } from "@clr/angular";
+import {
+  ClarityIcons,
+  ClrIcon,
+  cloudNetworkIcon,
+  codeIcon,
+  dashboardIcon,
+  logoutIcon,
+  shieldCheckIcon,
+  switchIcon,
+  tasksIcon,
+  userIcon,
+  usersIcon,
+} from "@clr/angular/icon";
 import { TranslatePipe } from "@ngx-translate/core";
 import { AuthService } from "./services/auth.service";
 import { LanguageService } from "./services/language.service";
@@ -27,6 +40,7 @@ import { GlobalSearchComponent } from "./components/global-search/global-search.
     RouterLink,
     RouterLinkActive,
     ClarityModule,
+    ClrIcon,
     TranslatePipe,
     GlobalSearchComponent,
   ],
@@ -34,6 +48,19 @@ import { GlobalSearchComponent } from "./components/global-search/global-search.
   templateUrl: "./app.component.html",
 })
 export class AppComponent implements OnInit {
+  constructor() {
+    ClarityIcons.addIcons(
+      cloudNetworkIcon,
+      codeIcon,
+      dashboardIcon,
+      logoutIcon,
+      shieldCheckIcon,
+      switchIcon,
+      tasksIcon,
+      userIcon,
+      usersIcon,
+    );
+  }
   navCollapsed = false;
 
   auth = inject(AuthService);

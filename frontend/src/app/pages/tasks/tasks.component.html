@@ -5,11 +5,11 @@
   </div>
   <div class="page-actions">
     <button class="btn btn-outline btn-sm" (click)="load()">
-      <cds-icon shape="refresh"></cds-icon> {{ "common.refresh" | translate }}
+      <clr-icon shape="refresh"></clr-icon> {{ "common.refresh" | translate }}
     </button>
     @if (canEdit && selectedPendingIds.length > 0) {
       <button class="btn btn-primary btn-sm" (click)="openCreateCCModal()">
-        <cds-icon shape="shield-check"></cds-icon>
+        <clr-icon shape="shield-check"></clr-icon>
         {{ "tasks.createCC" | translate: { count: selectedPendingIds.length } }}
       </button>
     }

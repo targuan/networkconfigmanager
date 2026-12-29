@@ -3,6 +3,7 @@ import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
 import { ActivatedRoute, Router } from "@angular/router";
 import { ClarityModule } from "@clr/angular";
+import { ClarityIcons, ClrIcon, plusIcon, trashIcon } from "@clr/angular/icon";
 import { TranslatePipe, TranslateService } from "@ngx-translate/core";
 import { ApiService } from "../../services/api.service";
 import { AuthService } from "../../services/auth.service";
@@ -23,6 +24,7 @@ import { DiffViewerComponent } from "../../components/diff-viewer/diff-viewer.co
     CommonModule,
     FormsModule,
     ClarityModule,
+    ClrIcon,
     BreadcrumbsComponent,
     DiffViewerComponent,
     TranslatePipe,
@@ -30,6 +32,9 @@ import { DiffViewerComponent } from "../../components/diff-viewer/diff-viewer.co
   templateUrl: "./configlet-detail.component.html",
 })
 export class ConfigletDetailComponent implements OnInit {
+  constructor() {
+    ClarityIcons.addIcons(plusIcon, trashIcon);
+  }
   configlet: Configlet | null = null;
   creatingNew = false;
   loading = true;

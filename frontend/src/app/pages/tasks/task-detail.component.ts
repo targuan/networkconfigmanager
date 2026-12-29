@@ -2,6 +2,12 @@ import { Component, OnDestroy, OnInit, inject } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 import { ClarityModule } from "@clr/angular";
+import {
+  ClarityIcons,
+  ClrIcon,
+  refreshIcon,
+  undoIcon,
+} from "@clr/angular/icon";
 import { TranslatePipe, TranslateService } from "@ngx-translate/core";
 import { Subscription } from "rxjs";
 import { ApiService } from "../../services/api.service";
@@ -19,6 +25,7 @@ import { BreadcrumbsComponent } from "../../components/breadcrumbs/breadcrumbs.c
     CommonModule,
     RouterLink,
     ClarityModule,
+    ClrIcon,
     DiffViewerComponent,
     BreadcrumbsComponent,
     TranslatePipe,
@@ -26,6 +33,9 @@ import { BreadcrumbsComponent } from "../../components/breadcrumbs/breadcrumbs.c
   templateUrl: "./task-detail.component.html",
 })
 export class TaskDetailComponent implements OnInit, OnDestroy {
+  constructor() {
+    ClarityIcons.addIcons(refreshIcon, undoIcon);
+  }
   task: TaskDetail | null = null;
   loading = true;
   taskId = 0;

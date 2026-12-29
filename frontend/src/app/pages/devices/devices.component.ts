@@ -3,6 +3,7 @@ import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
 import { ActivatedRoute, Router } from "@angular/router";
 import { ClarityModule } from "@clr/angular";
+import { ClarityIcons, ClrIcon, playIcon, plusIcon } from "@clr/angular/icon";
 import { TranslatePipe, TranslateService } from "@ngx-translate/core";
 import { ApiService } from "../../services/api.service";
 import { AuthService } from "../../services/auth.service";
@@ -22,12 +23,16 @@ import { PaginationComponent } from "../../components/pagination/pagination.comp
     CommonModule,
     FormsModule,
     ClarityModule,
+    ClrIcon,
     PaginationComponent,
     TranslatePipe,
   ],
   templateUrl: "./devices.component.html",
 })
 export class DevicesComponent implements OnInit {
+  constructor() {
+    ClarityIcons.addIcons(playIcon, plusIcon);
+  }
   devices: Device[] = [];
   loading = true;
   saving = false;

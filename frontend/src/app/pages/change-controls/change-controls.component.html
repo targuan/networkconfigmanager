@@ -5,11 +5,11 @@
   </div>
   <div class="page-actions">
     <button class="btn btn-outline btn-sm" (click)="load()">
-      <cds-icon shape="refresh"></cds-icon> {{ "common.refresh" | translate }}
+      <clr-icon shape="refresh"></clr-icon> {{ "common.refresh" | translate }}
     </button>
     @if (canEdit) {
       <button class="btn btn-primary btn-sm" (click)="openCreateModal()">
-        <cds-icon shape="plus"></cds-icon>
+        <clr-icon shape="plus"></clr-icon>
         {{ "changeControls.new" | translate }}
       </button>
     }

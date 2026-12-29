@@ -3,6 +3,15 @@ import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
 import { ActivatedRoute, Router } from "@angular/router";
 import { ClarityModule } from "@clr/angular";
+import {
+  ClarityIcons,
+  ClrIcon,
+  codeIcon,
+  pencilIcon,
+  refreshIcon,
+  trashIcon,
+  worldIcon,
+} from "@clr/angular/icon";
 import { TranslatePipe, TranslateService } from "@ngx-translate/core";
 import { ApiService } from "../../services/api.service";
 import { AuthService } from "../../services/auth.service";
@@ -24,6 +33,7 @@ import { BreadcrumbsComponent } from "../../components/breadcrumbs/breadcrumbs.c
     CommonModule,
     FormsModule,
     ClarityModule,
+    ClrIcon,
     DiffViewerComponent,
     BreadcrumbsComponent,
     TranslatePipe,
@@ -31,6 +41,15 @@ import { BreadcrumbsComponent } from "../../components/breadcrumbs/breadcrumbs.c
   templateUrl: "./device-detail.component.html",
 })
 export class DeviceDetailComponent implements OnInit {
+  constructor() {
+    ClarityIcons.addIcons(
+      codeIcon,
+      pencilIcon,
+      refreshIcon,
+      trashIcon,
+      worldIcon,
+    );
+  }
   device: Device | null = null;
   configlets: Configlet[] = [];
   loading = true;

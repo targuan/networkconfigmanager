@@ -7,6 +7,12 @@ import {
 import { CommonModule } from "@angular/common";
 import { Router, RouterLink } from "@angular/router";
 import { ClarityModule } from "@clr/angular";
+import {
+  ClarityIcons,
+  ClrIcon,
+  refreshIcon,
+  switchIcon,
+} from "@clr/angular/icon";
 import { TranslatePipe } from "@ngx-translate/core";
 import { ApiService } from "../../services/api.service";
 import { DashboardStats } from "../../models/api.models";
@@ -14,11 +20,14 @@ import { DashboardStats } from "../../models/api.models";
 @Component({
   selector: "app-dashboard",
   standalone: true,
-  imports: [CommonModule, RouterLink, ClarityModule, TranslatePipe],
+  imports: [CommonModule, RouterLink, ClarityModule, ClrIcon, TranslatePipe],
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
   templateUrl: "./dashboard.component.html",
 })
 export class DashboardComponent implements OnInit {
+  constructor() {
+    ClarityIcons.addIcons(refreshIcon, switchIcon);
+  }
   stats: DashboardStats | null = null;
   loading = true;
 

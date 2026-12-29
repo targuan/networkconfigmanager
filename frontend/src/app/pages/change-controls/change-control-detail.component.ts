@@ -9,6 +9,15 @@ import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
 import { ActivatedRoute, Router } from "@angular/router";
 import { ClarityModule } from "@clr/angular";
+import {
+  ClarityIcons,
+  ClrIcon,
+  checkCircleIcon,
+  playIcon,
+  plusIcon,
+  refreshIcon,
+  timesCircleIcon,
+} from "@clr/angular/icon";
 import { TranslatePipe, TranslateService } from "@ngx-translate/core";
 import { Subscription } from "rxjs";
 import { ApiService } from "../../services/api.service";
@@ -26,6 +35,7 @@ import { BreadcrumbsComponent } from "../../components/breadcrumbs/breadcrumbs.c
     CommonModule,
     FormsModule,
     ClarityModule,
+    ClrIcon,
     DiffViewerComponent,
     BreadcrumbsComponent,
     TranslatePipe,
@@ -34,6 +44,15 @@ import { BreadcrumbsComponent } from "../../components/breadcrumbs/breadcrumbs.c
   templateUrl: "./change-control-detail.component.html",
 })
 export class ChangeControlDetailComponent implements OnInit, OnDestroy {
+  constructor() {
+    ClarityIcons.addIcons(
+      checkCircleIcon,
+      playIcon,
+      plusIcon,
+      refreshIcon,
+      timesCircleIcon,
+    );
+  }
   ccId = 0;
   cc: ChangeControlDetail | null = null;
   loading = true;

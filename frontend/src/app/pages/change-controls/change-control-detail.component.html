@@ -46,11 +46,11 @@
     </div>
     <div class="page-actions">
       <button class="btn btn-outline btn-sm" (click)="load()">
-        <cds-icon shape="refresh"></cds-icon> {{ "common.refresh" | translate }}
+        <clr-icon shape="refresh"></clr-icon> {{ "common.refresh" | translate }}
       </button>
       @if (cc.status === "draft" && canEdit) {
         <button class="btn btn-outline btn-sm" (click)="openAddTasksModal()">
-          <cds-icon shape="plus"></cds-icon>
+          <clr-icon shape="plus"></clr-icon>
           {{ "ccDetail.addTasks" | translate }}
         </button>
         <button
@@ -67,7 +67,7 @@
           (click)="execute()"
           [disabled]="actionBusy"
         >
-          <cds-icon shape="play"></cds-icon>
+          <clr-icon shape="play"></clr-icon>
           {{
             actionBusy
               ? ("ccDetail.executing" | translate)
@@ -155,7 +155,7 @@
               (click)="approve()"
               [disabled]="!diffsReviewed || actionBusy"
             >
-              <cds-icon shape="check-circle"></cds-icon>
+              <clr-icon shape="check-circle"></clr-icon>
               {{ "ccDetail.approve" | translate }}
             </button>
             <button
@@ -163,7 +163,7 @@
               (click)="reject()"
               [disabled]="actionBusy"
             >
-              <cds-icon shape="times-circle"></cds-icon>
+              <clr-icon shape="times-circle"></clr-icon>
               {{ "ccDetail.reject" | translate }}
             </button>
           </div>

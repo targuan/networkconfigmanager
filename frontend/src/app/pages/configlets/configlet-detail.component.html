@@ -34,7 +34,7 @@
   <div class="page-actions">
     @if (!creatingNew && configlet && canEdit) {
       <button class="btn btn-sm btn-danger-outline" (click)="deleteConfiglet()">
-        <cds-icon shape="trash"></cds-icon> {{ "common.delete" | translate }}
+        <clr-icon shape="trash"></clr-icon> {{ "common.delete" | translate }}
       </button>
     }
   </div>
@@ -213,7 +213,7 @@
                 class="btn btn-primary btn-sm"
                 (click)="openRevisionModal()"
               >
-                <cds-icon shape="plus"></cds-icon>
+                <clr-icon shape="plus"></clr-icon>
                 {{ "configletDetail.newRevision" | translate }}
               </button>
             }

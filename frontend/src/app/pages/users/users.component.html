@@ -5,7 +5,7 @@
   </div>
   <div class="page-actions">
     <button class="btn btn-primary btn-sm" (click)="openCreateModal()">
-      <cds-icon shape="plus"></cds-icon> {{ "users.add" | translate }}
+      <clr-icon shape="plus"></clr-icon> {{ "users.add" | translate }}
     </button>
   </div>
 </div>
@@ -60,7 +60,7 @@
     <clr-dg-cell>{{ u.date_joined | date: "mediumDate" }}</clr-dg-cell>
     <clr-dg-cell>
       <button class="btn btn-sm btn-link" (click)="openEditModal(u)">
-        <cds-icon shape="pencil"></cds-icon> {{ "common.edit" | translate }}
+        <clr-icon shape="pencil"></clr-icon> {{ "common.edit" | translate }}
       </button>
     </clr-dg-cell>
   </clr-dg-row>
