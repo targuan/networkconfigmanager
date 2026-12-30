@@ -133,6 +133,14 @@ def dashboard_stats(request):
     )
 
 
+@api_view(["GET"])
+@permission_classes([IsAdminRole])
+def celery_overview(request):
+    from .services.celery_service import get_celery_overview
+
+    return Response(get_celery_overview())
+
+
 class UserViewSet(viewsets.ModelViewSet):
     queryset = User.objects.all().order_by("username")
     serializer_class = UserSerializer

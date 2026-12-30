@@ -6,7 +6,8 @@
     "changeControls": "Change Controls",
     "logout": "Se déconnecter",
     "role": "Rôle",
-    "users": "Utilisateurs"
+    "users": "Utilisateurs",
+    "celery": "Celery"
   },
   "common": {
     "loading": "Chargement...",
@@ -371,6 +372,35 @@
     "rejectReasonRequired": "Veuillez indiquer un motif de rejet.",
     "rejectError": "Erreur lors du rejet.",
     "cancelError": "Erreur lors de l'annulation."
+  },
+  "celery": {
+    "title": "Administration Celery",
+    "subtitle": "État en lecture seule des workers et des tâches Celery",
+    "workersTitle": "Workers",
+    "tasksTitle": "Tâches",
+    "worker": "Worker",
+    "pool": "Pool",
+    "concurrency": "Concurrence",
+    "activeTasks": "Tâches actives",
+    "reservedTasks": "Tâches réservées",
+    "scheduledTasks": "Tâches planifiées",
+    "uptime": "Temps de fonctionnement",
+    "taskId": "ID de tâche",
+    "taskName": "Nom",
+    "state": "État",
+    "eta": "ETA",
+    "retries": "Tentatives",
+    "queue": "File d'attente",
+    "noWorkers": "Aucun worker disponible.",
+    "noTasks": "Aucune tâche active, réservée ou planifiée.",
+    "unavailable": "Les workers Celery sont indisponibles.",
+    "loadError": "Impossible de charger l’état Celery.",
+    "partialError": "Certaines informations Celery sont indisponibles.",
+    "online": "En ligne",
+    "unknown": "Inconnu",
+    "active": "Active",
+    "reserved": "Réservée",
+    "scheduled": "Planifiée"
   },
   "users": {
     "title": "Gestion des utilisateurs",

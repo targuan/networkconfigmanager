@@ -1019,3 +1019,108 @@ class NapalmRevisionDiffTests(TestCase):
         )
         self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("transport", res.data)
+
+
+class CeleryOverviewTests(TestCase):
+    def setUp(self):
+        self.admin = User.objects.create_user(username="celery_admin", password="password123")
+        self.admin.roles.add(Role.objects.get_or_create(name=Role.Name.ADMIN)[0])
+        self.operator = User.objects.create_user(username="celery_operator", password="password123")
+        self.operator.roles.add(Role.objects.get_or_create(name=Role.Name.OPERATOR)[0])
+        self.client = APIClient()
+
+    def _inspector(self):
+        inspector = MagicMock()
+        inspector.ping.return_value = {"celery@worker-1": {"ok": "pong"}}
+        inspector.stats.return_value = {
+            "celery@worker-1": {
+                "pool": {
+                    "implementation": "prefork",
+                    "max-concurrency": 4,
+                    "processes": [1, 2, 3, 4],
+                },
+                "uptime": 123,
+                "pid": 42,
+            }
+        }
+        inspector.active.return_value = {
+            "celery@worker-1": [
+                {
+                    "id": "active-1",
+                    "name": "configmanager.tasks.sync_device_running_config",
+                    "args": ["sensitive"],
+                    "kwargs": {"password": "sensitive"},
+                    "retries": 0,
+                    "delivery_info": {"routing_key": "celery"},
+                }
+            ]
+        }
+        inspector.reserved.return_value = {
+            "celery@worker-1": [
+                {
+                    "id": "reserved-1",
+                    "name": "configmanager.tasks.refresh_task_diff",
+                    "retries": 1,
+                }
+            ]
+        }
+        inspector.scheduled.return_value = {
+            "celery@worker-1": [
+                {
+                    "eta": "2026-12-30T12:00:00+00:00",
+                    "request": {
+                        "id": "scheduled-1",
+                        "name": "configmanager.detect_drift",
+                        "retries": 2,
+                    },
+                }
+            ]
+        }
+        return inspector
+
+    def test_admin_can_view_workers_and_tasks_without_sensitive_arguments(self):
+        self.client.force_authenticate(user=self.admin)
+        with patch(
+            "configmanager.services.celery_service.celery_app.control.inspect",
+            return_value=self._inspector(),
+        ):
+            res = self.client.get("/api/celery/")
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertTrue(res.data["available"])
+        self.assertEqual(len(res.data["workers"]), 1)
+        worker = res.data["workers"][0]
+        self.assertEqual(worker["name"], "celery@worker-1")
+        self.assertEqual(worker["status"], "online")
+        self.assertEqual(worker["pool"], "prefork")
+        self.assertEqual(worker["concurrency"], 4)
+        self.assertEqual(worker["active_tasks"], 1)
+        self.assertEqual(worker["reserved_tasks"], 1)
+        self.assertEqual(worker["scheduled_tasks"], 1)
+        self.assertEqual({task["state"] for task in res.data["tasks"]}, {"active", "reserved", "scheduled"})
+        for task in res.data["tasks"]:
+            self.assertNotIn("args", task)
+            self.assertNotIn("kwargs", task)
+        self.assertNotIn("sensitive", str(res.data))
+        active_task = next(task for task in res.data["tasks"] if task["state"] == "active")
+        self.assertEqual(active_task["queue"], "celery")
+        scheduled_task = next(task for task in res.data["tasks"] if task["state"] == "scheduled")
+        self.assertEqual(scheduled_task["eta"], "2026-12-30T12:00:00+00:00")
+
+    def test_non_admin_cannot_view_celery_overview(self):
+        self.client.force_authenticate(user=self.operator)
+        with patch("configmanager.services.celery_service.celery_app.control.inspect") as mock_inspect:
+            res = self.client.get("/api/celery/")
+        self.assertEqual(res.status_code, status.HTTP_403_FORBIDDEN)
+        mock_inspect.assert_not_called()
+
+    def test_unavailable_broker_returns_empty_overview(self):
+        self.client.force_authenticate(user=self.admin)
+        inspector = MagicMock()
+        inspector.ping.side_effect = Exception("broker unavailable")
+        with patch("configmanager.services.celery_service.celery_app.control.inspect", return_value=inspector):
+            res = self.client.get("/api/celery/")
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertFalse(res.data["available"])
+        self.assertEqual(res.data["workers"], [])
+        self.assertEqual(res.data["tasks"], [])
+        self.assertEqual(res.data["error"], "Celery workers are unavailable.")

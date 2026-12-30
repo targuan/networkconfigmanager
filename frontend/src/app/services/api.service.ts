@@ -4,6 +4,7 @@ import { Observable } from "rxjs";
 import {
   ChangeControlDetail,
   ChangeControlSummary,
+  CeleryOverview,
   DashboardStats,
   Device,
   DeviceDiffResponse,
@@ -56,6 +57,10 @@ export class ApiService {
 
   getDashboardStats(): Observable<DashboardStats> {
     return this.http.get<DashboardStats>("/api/dashboard/stats/");
+  }
+
+  getCeleryOverview(): Observable<CeleryOverview> {
+    return this.http.get<CeleryOverview>("/api/celery/");
   }
 
   // Devices

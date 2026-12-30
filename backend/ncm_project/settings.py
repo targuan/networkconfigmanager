@@ -152,6 +152,7 @@ CELERY_TASK_SOFT_TIME_LIMIT = int(os.environ.get("CELERY_TASK_SOFT_TIME_LIMIT", 
 CELERY_TASK_ALWAYS_EAGER = os.environ.get("CELERY_TASK_ALWAYS_EAGER", "false").lower() in ("1", "true", "yes")
 CELERY_TASK_EAGER_PROPAGATES = True
 CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
+CELERY_INSPECT_TIMEOUT = int(os.environ.get("CELERY_INSPECT_TIMEOUT", "2"))
 
 # Proactive drift detection: periodically sync real devices and alert on new drifts.
 # The celery beat service must be running for this schedule to be executed.

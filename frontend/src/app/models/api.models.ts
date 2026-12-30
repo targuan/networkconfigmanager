@@ -248,6 +248,38 @@ export interface DriverTestResult {
   error?: string;
 }
 
+export type CeleryTaskState = "active" | "reserved" | "scheduled";
+
+export interface CeleryWorker {
+  name: string;
+  status: "online" | "unknown";
+  pool: string;
+  concurrency: number | null;
+  active_tasks: number;
+  reserved_tasks: number;
+  scheduled_tasks: number;
+  uptime: number | null;
+  pid: number | null;
+}
+
+export interface CeleryTask {
+  id: string;
+  name: string;
+  worker: string;
+  state: CeleryTaskState;
+  eta: string | null;
+  retries: number;
+  queue: string | null;
+}
+
+export interface CeleryOverview {
+  available: boolean;
+  workers: CeleryWorker[];
+  tasks: CeleryTask[];
+  error: string | null;
+  warnings: string[];
+}
+
 export type SearchType = "devices" | "tasks" | "changeControls";
 
 export interface SearchResultItem {

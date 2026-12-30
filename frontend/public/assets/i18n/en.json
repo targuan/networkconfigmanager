@@ -6,7 +6,8 @@
     "changeControls": "Change Controls",
     "logout": "Sign out",
     "role": "Role",
-    "users": "Users"
+    "users": "Users",
+    "celery": "Celery"
   },
   "common": {
     "loading": "Loading...",
@@ -371,6 +372,35 @@
     "rejectReasonRequired": "Please provide a rejection reason.",
     "rejectError": "Error during rejection.",
     "cancelError": "Error during cancellation."
+  },
+  "celery": {
+    "title": "Celery administration",
+    "subtitle": "Read-only view of Celery workers and tasks",
+    "workersTitle": "Workers",
+    "tasksTitle": "Tasks",
+    "worker": "Worker",
+    "pool": "Pool",
+    "concurrency": "Concurrency",
+    "activeTasks": "Active tasks",
+    "reservedTasks": "Reserved tasks",
+    "scheduledTasks": "Scheduled tasks",
+    "uptime": "Uptime",
+    "taskId": "Task ID",
+    "taskName": "Name",
+    "state": "State",
+    "eta": "ETA",
+    "retries": "Retries",
+    "queue": "Queue",
+    "noWorkers": "No workers available.",
+    "noTasks": "No active, reserved or scheduled tasks.",
+    "unavailable": "Celery workers are unavailable.",
+    "loadError": "Unable to load Celery status.",
+    "partialError": "Some Celery information is unavailable.",
+    "online": "Online",
+    "unknown": "Unknown",
+    "active": "Active",
+    "reserved": "Reserved",
+    "scheduled": "Scheduled"
   },
   "users": {
     "title": "User management",
