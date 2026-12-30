@@ -47,6 +47,15 @@ def execute_change_control_task(self, change_control_id: int, user_id: int | Non
         cc.refresh_from_db()
         if cc.status == ChangeControl.Status.EXECUTING:
             cc = fail_change_control_execution(cc, "Execution exceeded its Celery time limit.")
+    except Exception as exc:
+        cc.refresh_from_db()
+        if cc.status == ChangeControl.Status.EXECUTING:
+            logger.warning(
+                "Unexpected Change Control #%s execution error (%s)",
+                cc.id,
+                type(exc).__name__,
+            )
+            cc = fail_change_control_execution(cc, "Execution failed unexpectedly. Check the worker logs.")
     if cc.status == ChangeControl.Status.COMPLETED:
         TASKS_COMPLETED.labels(task_type="change_control").inc()
     elif cc.status == ChangeControl.Status.COMPLETED_WITH_ERRORS:

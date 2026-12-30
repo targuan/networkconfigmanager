@@ -293,6 +293,13 @@ export class ApiService {
     );
   }
 
+  retryCC(ccId: number): Observable<ChangeControlDetail> {
+    return this.http.post<ChangeControlDetail>(
+      `/api/change-controls/${ccId}/retry/`,
+      {},
+    );
+  }
+
   cancelCC(ccId: number): Observable<ChangeControlDetail> {
     return this.http.post<ChangeControlDetail>(
       `/api/change-controls/${ccId}/cancel/`,

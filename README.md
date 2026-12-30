@@ -146,12 +146,15 @@ To test error handling when executing a Change Control in simulated mode, add th
 - `POST /api/change-controls/{id}/approve/` — Approves after diff review
 - `POST /api/change-controls/{id}/reject/` — Rejects and releases tasks
 - `POST /api/change-controls/{id}/execute/` — Queues execution of an approved Change Control on Celery (`202 Accepted`)
+- `POST /api/change-controls/{id}/retry/` — Retries a Change Control completed with errors, preserving completed tasks and requeueing failed or interrupted tasks
 - `POST /api/change-controls/{id}/cancel/` — Stops an executing Change Control and revokes its Celery job
 - `GET /api/jobs/{task_id}/` — Status and result of a Celery job
 
 ## Execution timeouts and recovery
 
-Celery task limits are configurable with `CELERY_TASK_SOFT_TIME_LIMIT` (default `540` seconds) and `CELERY_TASK_TIME_LIMIT` (default `600` seconds). Django also reconciles executions whose database activity has exceeded `CELERY_STALE_EXECUTION_TIMEOUT` (default: the hard task limit). The reconciliation runs every `CELERY_STALE_EXECUTION_CHECK_INTERVAL` seconds through Celery Beat, or manually with:
+Celery task limits are configurable with `CELERY_TASK_SOFT_TIME_LIMIT` (default `540` seconds) and `CELERY_TASK_TIME_LIMIT` (default `600` seconds). Unexpected worker exceptions are converted into failed execution states instead of leaving tasks running. Retries preserve completed tasks and check the current device configuration before applying an interrupted task again.
+
+Django also reconciles executions whose database activity has exceeded `CELERY_STALE_EXECUTION_TIMEOUT` (default: the hard task limit). The reconciliation runs every `CELERY_STALE_EXECUTION_CHECK_INTERVAL` seconds through Celery Beat, or manually with:
 
 ```bash
 cd backend
