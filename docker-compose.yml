@@ -129,6 +129,31 @@ services:
       ELASTICSEARCH_URL: ${ELASTICSEARCH_URL:-http://elasticsearch:9200}
       DRIFT_DETECTION_INTERVAL_SECONDS: ${DRIFT_DETECTION_INTERVAL_SECONDS:-900}
 
+  flower:
+    build: ./backend
+    restart: unless-stopped
+    command: ["celery", "-A", "ncm_project", "flower", "--address=0.0.0.0", "--port=5555"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      - "RUN_MIGRATIONS=false"
+      - "AUTO_SEED_DEMO=false"
+      - "DJANGO_SECRET_KEY=${DJANGO_SECRET_KEY:-change-me-in-production}"
+      - "DJANGO_DEBUG=${DJANGO_DEBUG:-false}"
+      - "POSTGRES_DB=${POSTGRES_DB:-networkconfigmanager}"
+      - "POSTGRES_USER=${POSTGRES_USER:-ncm}"
+      - "POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-ncm_password}"
+      - "POSTGRES_HOST=postgres"
+      - "POSTGRES_PORT=5432"
+      - "CELERY_BROKER_URL=${CELERY_BROKER_URL:-redis://redis:6379/0}"
+      - "CELERY_RESULT_BACKEND=${CELERY_RESULT_BACKEND:-redis://redis:6379/0}"
+      - FLOWER_BASIC_AUTH
+    expose:
+      - "5555"
+
   frontend:
     build:
       context: .

@@ -31,7 +31,7 @@ Replica inspired by **Arista CloudVision** to manage the configuration of **Aris
 
 - **Backend**: Python 3.12 · Django 6.0 · Django REST Framework 3.17 · SimpleJWT · Celery 5 · **Django Channels 4 + Daphne (ASGI / WebSockets)** · Redis 7 · PostgreSQL 16 · Netmiko · Requests (eAPI)
 - **Frontend**: Angular 21 · **VMware Clarity Design System** (`@clr/angular` 18.6, `@clr/ui` 18.6) · **ngx-translate** (i18n)
-- **Deployment**: Docker Compose (PostgreSQL, Redis, Daphne ASGI, Celery Worker, Nginx)
+- **Deployment**: Docker Compose (PostgreSQL, Redis, Daphne ASGI, Celery Worker, Flower, Nginx)
 
 ## Quick start (Docker Compose)
 
@@ -44,6 +44,15 @@ docker compose up --build
 - Elasticsearch (search backend): http://localhost:9200 (internal to the Compose network)
 - Django REST API: http://localhost:8000/api/
 - Django Admin: http://localhost:8000/admin/
+
+### Celery monitoring
+
+Flower is included as an internal monitoring service:
+
+- Docker Compose: `flower:5555` on the Compose network; no host port is published.
+- Kubernetes: `flower:5555` through a `ClusterIP` service; no Ingress is created.
+
+Set `FLOWER_BASIC_AUTH=user:password` in `.env` for Compose, or add the same `FLOWER_BASIC_AUTH` key to the `ncm-secrets` Kubernetes Secret. Leave it unset only on a trusted private network; task details can contain sensitive information. Use Flower only through your private administration access.
 
 ### Demo accounts (created automatically at startup)
 

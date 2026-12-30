@@ -12,5 +12,6 @@ resources:
   - backend.yaml
   - celery-worker.yaml
   - celery-beat.yaml
+  - flower.yaml
   - frontend.yaml
   - ingress.yaml

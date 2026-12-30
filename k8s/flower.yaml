@@ -1,0 +1,62 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: flower
+spec:
+  type: ClusterIP
+  selector:
+    app: flower
+  ports:
+    - name: http
+      port: 5555
+      targetPort: 5555
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: flower
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: flower
+  template:
+    metadata:
+      labels:
+        app: flower
+    spec:
+      containers:
+        - name: flower
+          image: ghcr.io/targuan/networkconfigmanager-backend:latest
+          command:
+            - celery
+            - -A
+            - ncm_project
+            - flower
+            - --address=0.0.0.0
+            - --port=5555
+          envFrom:
+            - configMapRef:
+                name: ncm-config
+            - secretRef:
+                name: ncm-secrets
+          env:
+            - name: RUN_MIGRATIONS
+              value: "false"
+            - name: AUTO_SEED_DEMO
+              value: "false"
+          ports:
+            - containerPort: 5555
+          readinessProbe:
+            tcpSocket:
+              port: 5555
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 512Mi
