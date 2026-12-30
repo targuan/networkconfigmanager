@@ -28,6 +28,27 @@ body {
 
 .main-container .header .header-actions {
   flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.main-container .header .header-actions .language-dropdown,
+.main-container .header .header-actions .user-dropdown {
+  display: inline-flex;
+  align-items: center;
+}
+
+.main-container .header .header-actions .language-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 2rem;
+  padding: 0 0.5rem;
+  color: #e2e8f0;
+  background: transparent;
+  border: none;
+  cursor: pointer;
 }
 
 .content-area {
