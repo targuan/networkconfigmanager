@@ -61,14 +61,6 @@
             >
               <clr-icon shape="user" size="18"></clr-icon>
               <span>{{ user.username }}</span>
-              @for (role of user.roles; track role) {
-                <span
-                  class="label"
-                  [ngClass]="roleBadgeClass(role)"
-                  style="margin: 0"
-                  >{{ "role." + role | translate }}</span
-                >
-              }
             </button>
             <clr-dropdown-menu *clrIfOpen clrPosition="bottom-right">
               <div class="dropdown-header">
