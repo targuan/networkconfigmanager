@@ -1,6 +1,7 @@
 import logging
 
 from celery import shared_task
+from celery.exceptions import SoftTimeLimitExceeded, TimeLimitExceeded
 from django.utils import timezone
 
 from .drivers.factory import get_driver
@@ -14,7 +15,11 @@ from .models import (
     Task,
     User,
 )
-from .services.change_control_service import execute_change_control
+from .services.change_control_service import (
+    execute_change_control,
+    fail_change_control_execution,
+    recover_stale_executions,
+)
 from .services.diff_engine import compute_diff
 from .services.task_service import refresh_task_diff, update_device_sync_status
 
@@ -27,18 +32,35 @@ def execute_change_control_task(self, change_control_id: int, user_id: int | Non
     cc = ChangeControl.objects.get(pk=change_control_id)
     user = User.objects.filter(pk=user_id).first() if user_id is not None else cc.executed_by
 
+    if cc.status != ChangeControl.Status.EXECUTING:
+        return {
+            "change_control_id": cc.id,
+            "status": cc.status,
+            "celery_task_id": self.request.id or "",
+        }
+
     logger.info("Starting Celery execution for ChangeControl #%s (task_id=%s)", cc.id, self.request.id)
     TASKS_STARTED.labels(task_type="change_control").inc()
-    cc = execute_change_control(cc, user, already_started=True)
+    try:
+        cc = execute_change_control(cc, user, already_started=True)
+    except (SoftTimeLimitExceeded, TimeLimitExceeded):
+        cc.refresh_from_db()
+        if cc.status == ChangeControl.Status.EXECUTING:
+            cc = fail_change_control_execution(cc, "Execution exceeded its Celery time limit.")
     if cc.status == ChangeControl.Status.COMPLETED:
         TASKS_COMPLETED.labels(task_type="change_control").inc()
-    else:
+    elif cc.status == ChangeControl.Status.COMPLETED_WITH_ERRORS:
         TASKS_FAILED.labels(task_type="change_control").inc()
     return {
         "change_control_id": cc.id,
         "status": cc.status,
         "celery_task_id": self.request.id or "",
     }
+
+
+@shared_task(name="configmanager.reconcile_stale_executions")
+def reconcile_stale_executions_task() -> dict:
+    return recover_stale_executions()
 
 
 @shared_task(bind=True, name="configmanager.sync_device_running_config")

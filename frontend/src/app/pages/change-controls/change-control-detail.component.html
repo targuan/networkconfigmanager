@@ -78,7 +78,8 @@
       @if (
         cc.status === "draft" ||
         cc.status === "pending_approval" ||
-        cc.status === "approved"
+        cc.status === "approved" ||
+        (cc.status === "executing" && canApprove)
       ) {
         <button
           class="btn btn-danger-outline btn-sm"

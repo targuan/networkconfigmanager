@@ -374,7 +374,11 @@ export class ChangeControlDetailComponent implements OnInit, OnDestroy {
   }
 
   cancel(): void {
-    if (!confirm(this.translate.instant("ccDetail.confirmCancel"))) return;
+    const confirmationKey =
+      this.cc()?.status === "executing"
+        ? "ccDetail.confirmCancelExecuting"
+        : "ccDetail.confirmCancel";
+    if (!confirm(this.translate.instant(confirmationKey))) return;
     this.actionBusy.set(true);
     this.api.cancelCC(this.ccId).subscribe({
       next: (updated) => {

@@ -38,6 +38,7 @@ from .serializers import (
 )
 from .services.change_control_service import (
     ChangeControlError,
+    ChangeControlUnavailableError,
     add_tasks_to_change_control,
     approve_change_control,
     cancel_change_control,
@@ -48,6 +49,7 @@ from .services.change_control_service import (
     submit_change_control,
 )
 from .services.diff_engine import compute_diff, compute_side_by_side
+from .services.realtime import broadcast_task_status
 from .services.task_service import (
     create_task_for_device,
     promote_revision_to_intended,
@@ -479,17 +481,53 @@ class TaskViewSet(viewsets.ReadOnlyModelViewSet):
             return Response({"detail": message}, status=status.HTTP_502_BAD_GATEWAY)
         return Response(TaskDetailSerializer(task).data)
 
-    @action(detail=True, methods=["post"], permission_classes=[IsOperatorOrAdmin])
+    @action(detail=True, methods=["post"], permission_classes=[IsAuthenticated])
     def cancel(self, request, pk=None):
         task = self.get_object()
-        if task.status != Task.Status.PENDING or task.change_control_id is not None:
-            return Response(
-                {"detail": "Only a pending task (outside a Change Control) can be cancelled."},
-                status=status.HTTP_400_BAD_REQUEST,
+        cc = task.change_control
+        if (
+            cc is not None
+            and cc.status == ChangeControl.Status.EXECUTING
+            and task.status
+            in (
+                Task.Status.PENDING,
+                Task.Status.IN_CHANGE_CONTROL,
+                Task.Status.APPROVED,
+                Task.Status.RUNNING,
             )
-        task.status = Task.Status.CANCELLED
-        task.save(update_fields=["status", "updated_at"])
-        return Response(TaskDetailSerializer(task).data)
+        ):
+            if not request.user.can_approve_cc:
+                return Response(
+                    {"detail": "Only an Approver or Administrator can stop a running Change Control."},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
+            try:
+                cancel_change_control(cc, request.user)
+            except ChangeControlError as exc:
+                return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+            task.refresh_from_db()
+            return Response(TaskDetailSerializer(task).data)
+
+        if not request.user.can_edit_config:
+            return Response(
+                {"detail": "Only an Operator or Administrator can cancel a task."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        if task.status == Task.Status.PENDING and cc is None:
+            task.status = Task.Status.CANCELLED
+            task.save(update_fields=["status", "updated_at"])
+            broadcast_task_status(task)
+            return Response(TaskDetailSerializer(task).data)
+        if task.status == Task.Status.RUNNING and cc is None:
+            task.status = Task.Status.CANCELLED
+            task.executed_at = timezone.now()
+            task.save(update_fields=["status", "executed_at", "updated_at"])
+            broadcast_task_status(task)
+            return Response(TaskDetailSerializer(task).data)
+        return Response(
+            {"detail": "Only a pending standalone task or a running task can be cancelled."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
 
     @action(detail=True, methods=["post"], permission_classes=[IsOperatorOrAdmin])
     def rollback(self, request, pk=None):
@@ -618,6 +656,8 @@ class ChangeControlViewSet(viewsets.ModelViewSet):
         cc = self.get_object()
         try:
             cc = queue_change_control_execution(cc, request.user)
+        except ChangeControlUnavailableError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
         except ChangeControlError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
         cc.refresh_from_db()
@@ -629,6 +669,11 @@ class ChangeControlViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=["post"], permission_classes=[IsAuthenticated])
     def cancel(self, request, pk=None):
         cc = self.get_object()
+        if cc.status == ChangeControl.Status.EXECUTING and not request.user.can_approve_cc:
+            return Response(
+                {"detail": "Only an Approver or Administrator can stop a running Change Control."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
         operator_only = request.user.has_role("operator") and not request.user.has_role("approver", "admin")
         if operator_only and cc.created_by_id != request.user.id:
             return Response(
@@ -639,6 +684,7 @@ class ChangeControlViewSet(viewsets.ModelViewSet):
             cc = cancel_change_control(cc, request.user)
         except ChangeControlError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        cc.refresh_from_db()
         return Response(ChangeControlDetailSerializer(cc, context={"request": request}).data)
 
 

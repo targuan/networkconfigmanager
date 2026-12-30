@@ -128,7 +128,8 @@ To test error handling when executing a Change Control in simulated mode, add th
 - `GET /api/tasks/` — Task list
 - `GET /api/tasks/{id}/` — Detail and structured side-by-side / unified diff
 - `POST /api/tasks/{id}/refresh-diff/` — Recomputes the diff (`?async=1` to run via Celery)
-- `POST /api/tasks/{id}/cancel/` — Cancels a task (only `pending` tasks outside a Change Control)
+- `POST /api/tasks/{id}/cancel/` — Cancels a pending standalone task or a running task; cancelling a running task in an executing Change Control stops that Change Control (Approver/Admin only)
+- `POST /api/change-controls/{id}/cancel/` — Cancels a draft/pending/approved Change Control or stops an executing one and cancels its unfinished tasks
 - `POST /api/devices/bulk-apply-intended/` — Forces apply_configlet tasks for a list of devices (`{device_ids: [...]}`), skipping devices without an intended revision
 - `POST /api/tasks/{id}/rollback/` — Creates a rollback task
 - `GET/POST /api/change-controls/` — Change Control management
@@ -136,4 +137,14 @@ To test error handling when executing a Change Control in simulated mode, add th
 - `POST /api/change-controls/{id}/approve/` — Approves after diff review
 - `POST /api/change-controls/{id}/reject/` — Rejects and releases tasks
 - `POST /api/change-controls/{id}/execute/` — Queues execution of an approved Change Control on Celery (`202 Accepted`)
+- `POST /api/change-controls/{id}/cancel/` — Stops an executing Change Control and revokes its Celery job
 - `GET /api/jobs/{task_id}/` — Status and result of a Celery job
+
+## Execution timeouts and recovery
+
+Celery task limits are configurable with `CELERY_TASK_SOFT_TIME_LIMIT` (default `540` seconds) and `CELERY_TASK_TIME_LIMIT` (default `600` seconds). Django also reconciles executions whose database activity has exceeded `CELERY_STALE_EXECUTION_TIMEOUT` (default: the hard task limit). The reconciliation runs every `CELERY_STALE_EXECUTION_CHECK_INTERVAL` seconds through Celery Beat, or manually with:
+
+```bash
+cd backend
+python manage.py recover_stale_executions
+```
