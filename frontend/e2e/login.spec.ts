@@ -22,4 +22,29 @@ test.describe("Login", () => {
       page.getByText(/No active account found|Invalid credentials/),
     ).toBeVisible();
   });
+
+  test("language selector is aligned and changes language", async ({
+    page,
+  }) => {
+    await login(page, "operator", "operator123");
+    const trigger = page.locator(".language-trigger");
+    await expect(trigger).toBeVisible();
+
+    const searchBox = await page.locator(".search-input").boundingBox();
+    const triggerBox = await trigger.boundingBox();
+    if (!searchBox || !triggerBox) {
+      throw new Error("Search or language trigger is not visible");
+    }
+    const searchCenter = searchBox.y + searchBox.height / 2;
+    const triggerCenter = triggerBox.y + triggerBox.height / 2;
+    expect(Math.abs(searchCenter - triggerCenter)).toBeLessThan(3);
+
+    await trigger.click();
+    await page.getByRole("menuitem", { name: "FR", exact: true }).click();
+    await expect(page.locator("html")).toHaveAttribute("lang", "fr");
+
+    await trigger.click();
+    await page.getByRole("menuitem", { name: "EN", exact: true }).click();
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  });
 });

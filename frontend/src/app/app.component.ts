@@ -16,8 +16,10 @@ import {
 import {
   ClarityIcons,
   ClrIcon,
+  angleIcon,
   cloudNetworkIcon,
   dashboardIcon,
+  languageIcon,
   logoutIcon,
   shieldCheckIcon,
   switchIcon,
@@ -53,8 +55,10 @@ import { GlobalSearchComponent } from "./components/global-search/global-search.
 export class AppComponent implements OnInit {
   constructor() {
     ClarityIcons.addIcons(
+      angleIcon,
       cloudNetworkIcon,
       dashboardIcon,
+      languageIcon,
       logoutIcon,
       shieldCheckIcon,
       switchIcon,

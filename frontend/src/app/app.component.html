@@ -14,26 +14,36 @@
       </div>
       <app-global-search></app-global-search>
       <div class="header-actions">
-        <div class="btn-group btn-sm" role="group" aria-label="Language">
+        <clr-dropdown class="language-dropdown">
           <button
             type="button"
-            class="btn"
-            [class.btn-primary]="language.lang() === 'fr'"
-            (click)="language.setLang('fr')"
+            class="nav-text language-trigger"
+            clrDropdownTrigger
+            aria-label="Language"
           >
-            FR
+            <clr-icon shape="language" size="16"></clr-icon>
+            <span>{{ language.lang() === "fr" ? "FR" : "EN" }}</span>
+            <clr-icon shape="angle" dir="down" size="16"></clr-icon>
           </button>
-          <button
-            type="button"
-            class="btn"
-            [class.btn-primary]="language.lang() === 'en'"
-            (click)="language.setLang('en')"
-          >
-            EN
-          </button>
-        </div>
+          <clr-dropdown-menu *clrIfOpen clrPosition="bottom-right">
+            <button
+              type="button"
+              clrDropdownItem
+              (click)="language.setLang('fr')"
+            >
+              FR
+            </button>
+            <button
+              type="button"
+              clrDropdownItem
+              (click)="language.setLang('en')"
+            >
+              EN
+            </button>
+          </clr-dropdown-menu>
+        </clr-dropdown>
         @if (auth.currentUser(); as user) {
-          <clr-dropdown>
+          <clr-dropdown class="user-dropdown">
             <button
               class="nav-text"
               clrDropdownTrigger

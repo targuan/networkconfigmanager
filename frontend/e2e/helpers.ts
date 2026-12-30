@@ -20,7 +20,7 @@ export async function login(
 }
 
 export async function logout(page: Page): Promise<void> {
-  await page.locator(".header-actions clr-dropdown button").first().click();
+  await page.locator(".header-actions .user-dropdown button").first().click();
   await page.getByRole("button", { name: "Sign out" }).click();
   await page.waitForURL("**/login");
   await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
