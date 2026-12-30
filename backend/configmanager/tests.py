@@ -1,6 +1,8 @@
+from datetime import timedelta
 from unittest.mock import MagicMock, patch
 
 from django.test import TestCase, override_settings
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APIClient
 
@@ -19,6 +21,7 @@ from .models import (
     Task,
     User,
 )
+from .services.change_control_service import recover_stale_executions
 from .services.task_service import update_device_sync_status
 
 
@@ -1124,3 +1127,139 @@ class CeleryOverviewTests(TestCase):
         self.assertEqual(res.data["workers"], [])
         self.assertEqual(res.data["tasks"], [])
         self.assertEqual(res.data["error"], "Celery workers are unavailable.")
+
+
+@override_settings(
+    CELERY_TASK_ALWAYS_EAGER=True,
+    CELERY_STALE_EXECUTION_TIMEOUT=60,
+    CHANNEL_LAYERS={"default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}},
+)
+class ExecutionCancellationTests(TestCase):
+    def setUp(self):
+        self.operator = User.objects.create_user(username="cancel_op", password="password123")
+        self.operator.roles.add(Role.objects.get_or_create(name=Role.Name.OPERATOR)[0])
+        self.approver = User.objects.create_user(username="cancel_approver", password="password123")
+        self.approver.roles.add(Role.objects.get_or_create(name=Role.Name.APPROVER)[0])
+        self.device = Device.objects.create(
+            hostname="CANCEL-01",
+            management_ip="10.0.0.80",
+            connection_mode=Device.ConnectionMode.SIMULATED,
+            transport=Device.Transport.SIMULATED,
+        )
+        self.cc = ChangeControl.objects.create(
+            title="Stuck execution",
+            status=ChangeControl.Status.EXECUTING,
+            created_by=self.operator,
+            executed_by=self.approver,
+            celery_task_id="celery-job-1",
+        )
+        self.task = Task.objects.create(
+            device=self.device,
+            change_control=self.cc,
+            status=Task.Status.RUNNING,
+            proposed_config="hostname CANCEL-01\n",
+        )
+        self.client = APIClient()
+
+    def test_cancel_running_task_stops_parent_change_control(self):
+        self.client.force_authenticate(user=self.approver)
+        with patch("configmanager.services.change_control_service.celery_app.control.revoke") as mock_revoke:
+            res = self.client.post(f"/api/tasks/{self.task.id}/cancel/")
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.task.refresh_from_db()
+        self.cc.refresh_from_db()
+        self.assertEqual(self.task.status, Task.Status.CANCELLED)
+        self.assertEqual(self.cc.status, ChangeControl.Status.CANCELLED)
+        self.assertEqual(self.task.change_control_id, self.cc.id)
+        mock_revoke.assert_called_once_with("celery-job-1", terminate=True)
+
+    def test_cancel_executing_cc_preserves_terminal_tasks(self):
+        completed = Task.objects.create(
+            device=self.device,
+            change_control=self.cc,
+            status=Task.Status.COMPLETED,
+        )
+        self.client.force_authenticate(user=self.approver)
+        with patch("configmanager.services.change_control_service.celery_app.control.revoke"):
+            res = self.client.post(f"/api/change-controls/{self.cc.id}/cancel/")
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.task.refresh_from_db()
+        completed.refresh_from_db()
+        self.cc.refresh_from_db()
+        self.assertEqual(self.cc.status, ChangeControl.Status.CANCELLED)
+        self.assertEqual(self.task.status, Task.Status.CANCELLED)
+        self.assertEqual(completed.status, Task.Status.COMPLETED)
+        response_tasks = {item["id"]: item["status"] for item in res.data["tasks"]}
+        self.assertEqual(response_tasks[self.task.id], Task.Status.CANCELLED)
+        self.assertEqual(response_tasks[completed.id], Task.Status.COMPLETED)
+
+    def test_operator_cannot_stop_running_change_control(self):
+        self.client.force_authenticate(user=self.operator)
+        with patch("configmanager.services.change_control_service.celery_app.control.revoke") as mock_revoke:
+            res = self.client.post(f"/api/change-controls/{self.cc.id}/cancel/")
+        self.assertEqual(res.status_code, status.HTTP_403_FORBIDDEN)
+        self.cc.refresh_from_db()
+        self.assertEqual(self.cc.status, ChangeControl.Status.EXECUTING)
+        mock_revoke.assert_not_called()
+
+    def test_cancel_running_standalone_task(self):
+        self.task.change_control = None
+        self.task.save(update_fields=["change_control"])
+        self.client.force_authenticate(user=self.operator)
+        res = self.client.post(f"/api/tasks/{self.task.id}/cancel/")
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.task.refresh_from_db()
+        self.assertEqual(self.task.status, Task.Status.CANCELLED)
+        self.assertIsNotNone(self.task.executed_at)
+
+    def test_queue_failure_restores_approved_state(self):
+        self.cc.status = ChangeControl.Status.APPROVED
+        self.cc.celery_task_id = ""
+        self.cc.save(update_fields=["status", "celery_task_id"])
+        self.task.status = Task.Status.APPROVED
+        self.task.save(update_fields=["status"])
+        self.client.force_authenticate(user=self.approver)
+        with patch("configmanager.tasks.execute_change_control_task.delay", side_effect=ConnectionError("broker down")):
+            res = self.client.post(f"/api/change-controls/{self.cc.id}/execute/")
+        self.assertEqual(res.status_code, status.HTTP_503_SERVICE_UNAVAILABLE)
+        self.cc.refresh_from_db()
+        self.task.refresh_from_db()
+        self.assertEqual(self.cc.status, ChangeControl.Status.APPROVED)
+        self.assertEqual(self.task.status, Task.Status.APPROVED)
+        self.assertIsNone(self.cc.executed_by)
+
+    def test_soft_timeout_marks_execution_failed(self):
+        from celery.exceptions import SoftTimeLimitExceeded
+
+        from .tasks import execute_change_control_task
+
+        with patch("configmanager.tasks.execute_change_control", side_effect=SoftTimeLimitExceeded()):
+            result = execute_change_control_task(self.cc.id, self.approver.id)
+        self.cc.refresh_from_db()
+        self.task.refresh_from_db()
+        self.assertEqual(result["status"], ChangeControl.Status.COMPLETED_WITH_ERRORS)
+        self.assertEqual(self.cc.status, ChangeControl.Status.COMPLETED_WITH_ERRORS)
+        self.assertEqual(self.task.status, Task.Status.FAILED)
+        self.assertIn("time limit", self.task.error_message)
+
+    def test_stale_execution_is_failed_and_revoked(self):
+        old = timezone.now() - timedelta(seconds=120)
+        ChangeControl.objects.filter(pk=self.cc.pk).update(updated_at=old)
+        Task.objects.filter(pk=self.task.pk).update(updated_at=old)
+        with patch("configmanager.services.change_control_service.celery_app.control.revoke") as mock_revoke:
+            result = recover_stale_executions()
+        self.assertEqual(result["recovered"], 1)
+        self.cc.refresh_from_db()
+        self.task.refresh_from_db()
+        self.assertEqual(self.cc.status, ChangeControl.Status.COMPLETED_WITH_ERRORS)
+        self.assertEqual(self.task.status, Task.Status.FAILED)
+        self.assertIn("timed out", self.task.error_message)
+        mock_revoke.assert_called_once_with("celery-job-1", terminate=True)
+
+    def test_recent_execution_is_not_recovered(self):
+        with patch("configmanager.services.change_control_service.celery_app.control.revoke") as mock_revoke:
+            result = recover_stale_executions()
+        self.assertEqual(result["recovered"], 0)
+        self.cc.refresh_from_db()
+        self.assertEqual(self.cc.status, ChangeControl.Status.EXECUTING)
+        mock_revoke.assert_not_called()

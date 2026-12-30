@@ -54,6 +54,10 @@ export class TaskDetailComponent implements OnInit, OnDestroy {
     return Boolean(this.auth.currentUser()?.can_edit_config);
   }
 
+  get canApprove(): boolean {
+    return Boolean(this.auth.currentUser()?.can_approve_cc);
+  }
+
   ngOnInit(): void {
     this.taskId = Number(this.route.snapshot.paramMap.get("id"));
     this.load();
@@ -152,9 +156,13 @@ export class TaskDetailComponent implements OnInit, OnDestroy {
   cancelTask(): void {
     const task = this.task();
     if (!task) return;
+    const confirmationKey =
+      task.status === "running"
+        ? "taskDetail.confirmCancelRunning"
+        : "taskDetail.confirmCancel";
     if (
       !confirm(
-        this.translate.instant("taskDetail.confirmCancel", {
+        this.translate.instant(confirmationKey, {
           id: task.id,
         }),
       )

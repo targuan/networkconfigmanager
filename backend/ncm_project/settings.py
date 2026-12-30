@@ -149,6 +149,10 @@ CELERY_TIMEZONE = TIME_ZONE
 CELERY_TASK_TRACK_STARTED = True
 CELERY_TASK_TIME_LIMIT = int(os.environ.get("CELERY_TASK_TIME_LIMIT", "600"))
 CELERY_TASK_SOFT_TIME_LIMIT = int(os.environ.get("CELERY_TASK_SOFT_TIME_LIMIT", "540"))
+CELERY_STALE_EXECUTION_TIMEOUT = int(
+    os.environ.get("CELERY_STALE_EXECUTION_TIMEOUT", os.environ.get("CELERY_TASK_TIME_LIMIT", "600"))
+)
+CELERY_STALE_EXECUTION_CHECK_INTERVAL = float(os.environ.get("CELERY_STALE_EXECUTION_CHECK_INTERVAL", "60"))
 CELERY_TASK_ALWAYS_EAGER = os.environ.get("CELERY_TASK_ALWAYS_EAGER", "false").lower() in ("1", "true", "yes")
 CELERY_TASK_EAGER_PROPAGATES = True
 CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
@@ -160,6 +164,10 @@ CELERY_BEAT_SCHEDULE = {
     "detect-drift": {
         "task": "configmanager.detect_drift",
         "schedule": float(os.environ.get("DRIFT_DETECTION_INTERVAL_SECONDS", "900")),
+    },
+    "reconcile-stale-executions": {
+        "task": "configmanager.reconcile_stale_executions",
+        "schedule": CELERY_STALE_EXECUTION_CHECK_INTERVAL,
     },
 }
 

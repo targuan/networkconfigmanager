@@ -1,7 +1,14 @@
+import logging
+from datetime import timedelta
+
 from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
+from amqp.exceptions import AMQPError
+from kombu.exceptions import OperationalError
+from redis.exceptions import RedisError
 
+from ncm_project.celery import app as celery_app
 from configmanager.drivers.factory import get_driver
 from configmanager.models import (
     ChangeControl,
@@ -15,8 +22,22 @@ from .realtime import broadcast_cc_status, broadcast_task_log, broadcast_task_st
 from .task_service import update_device_sync_status
 
 
+logger = logging.getLogger(__name__)
+
+_TERMINAL_TASK_STATUSES = (
+    Task.Status.COMPLETED,
+    Task.Status.FAILED,
+    Task.Status.CANCELLED,
+    Task.Status.SUPERSEDED,
+)
+
+
 class ChangeControlError(Exception):
     """Domain error raised for invalid Change Control transitions or policies."""
+
+
+class ChangeControlUnavailableError(ChangeControlError):
+    """Raised when an execution cannot be queued because Celery is unavailable."""
 
 
 def _log_event(cc: ChangeControl, event_type: str, message: str, actor=None) -> None:
@@ -26,6 +47,38 @@ def _log_event(cc: ChangeControl, event_type: str, message: str, actor=None) -> 
         message=message,
         actor=actor,
     )
+
+
+def _revoke_celery_task(task_id: str, terminate: bool = False) -> bool:
+    if not task_id:
+        return False
+    try:
+        celery_app.control.revoke(task_id, terminate=terminate)
+        return True
+    except Exception:
+        logger.warning("Unable to revoke Celery task %s", task_id)
+        return False
+
+
+def _mark_task_cancelled(task: Task) -> None:
+    if task.status == Task.Status.CANCELLED:
+        return
+    was_running = task.status == Task.Status.RUNNING
+    task.status = Task.Status.CANCELLED
+    update_fields = ["status", "updated_at"]
+    if was_running:
+        task.executed_at = timezone.now()
+        update_fields.append("executed_at")
+    task.save(update_fields=update_fields)
+    broadcast_task_status(task)
+
+
+def _execution_stopped(cc: ChangeControl, task: Task) -> bool:
+    cc.refresh_from_db()
+    if cc.status == ChangeControl.Status.CANCELLED:
+        _mark_task_cancelled(task)
+        return True
+    return cc.status != ChangeControl.Status.EXECUTING
 
 
 @transaction.atomic
@@ -155,6 +208,22 @@ def reject_change_control(cc: ChangeControl, user, comment: str = "") -> ChangeC
 
 @transaction.atomic
 def cancel_change_control(cc: ChangeControl, user) -> ChangeControl:
+    if cc.status == ChangeControl.Status.EXECUTING:
+        tasks = list(cc.tasks.exclude(status__in=_TERMINAL_TASK_STATUSES))
+        for task in tasks:
+            _mark_task_cancelled(task)
+        cc.status = ChangeControl.Status.CANCELLED
+        cc.save(update_fields=["status", "updated_at"])
+        _log_event(
+            cc,
+            "cancelled",
+            f"Cancelled by {user.username} ({len(tasks)} task(s) cancelled).",
+            actor=user,
+        )
+        _revoke_celery_task(cc.celery_task_id, terminate=True)
+        broadcast_cc_status(cc, event_type="cc_finished", message="Execution cancelled.")
+        return cc
+
     if cc.status not in (
         ChangeControl.Status.DRAFT,
         ChangeControl.Status.PENDING_APPROVAL,
@@ -168,6 +237,57 @@ def cancel_change_control(cc: ChangeControl, user) -> ChangeControl:
     cc.save(update_fields=["status", "updated_at"])
     _log_event(cc, "cancelled", f"Cancelled by {user.username} ({len(released_ids)} task(s) released).", actor=user)
     return cc
+
+
+@transaction.atomic
+def fail_change_control_execution(cc: ChangeControl, message: str, revoke: bool = False) -> ChangeControl:
+    cc.refresh_from_db()
+    if cc.status != ChangeControl.Status.EXECUTING:
+        return cc
+
+    now = timezone.now()
+    tasks = list(cc.tasks.exclude(status__in=_TERMINAL_TASK_STATUSES))
+    for task in tasks:
+        was_running = task.status == Task.Status.RUNNING
+        task.status = Task.Status.FAILED
+        task.error_message = message
+        update_fields = ["status", "error_message", "updated_at"]
+        if was_running:
+            task.executed_at = now
+            update_fields.append("executed_at")
+        task.save(update_fields=update_fields)
+        broadcast_task_status(task)
+
+    cc.status = ChangeControl.Status.COMPLETED_WITH_ERRORS
+    cc.save(update_fields=["status", "updated_at"])
+    _log_event(cc, "execution_failed", message)
+    if revoke:
+        _revoke_celery_task(cc.celery_task_id, terminate=True)
+    broadcast_cc_status(cc, event_type="cc_finished", message=message)
+    return cc
+
+
+def recover_stale_executions(now=None) -> dict:
+    timeout = getattr(
+        settings,
+        "CELERY_STALE_EXECUTION_TIMEOUT",
+        getattr(settings, "CELERY_TASK_TIME_LIMIT", 600),
+    )
+    if not timeout or timeout <= 0:
+        return {"recovered": 0}
+
+    cutoff = (now or timezone.now()) - timedelta(seconds=timeout)
+    recovered = 0
+    executing_ccs = ChangeControl.objects.filter(status=ChangeControl.Status.EXECUTING).prefetch_related("tasks")
+    for cc in executing_ccs:
+        tasks = list(cc.tasks.all())
+        last_activity = max([cc.updated_at] + [task.updated_at for task in tasks])
+        if last_activity >= cutoff:
+            continue
+        message = f"Execution timed out after {timeout} seconds and was recovered."
+        fail_change_control_execution(cc, message, revoke=True)
+        recovered += 1
+    return {"recovered": recovered}
 
 
 def queue_change_control_execution(cc: ChangeControl, user) -> ChangeControl:
@@ -189,7 +309,27 @@ def queue_change_control_execution(cc: ChangeControl, user) -> ChangeControl:
 
     from configmanager.tasks import execute_change_control_task
 
-    async_result = execute_change_control_task.delay(cc.id, user.id)
+    try:
+        async_result = execute_change_control_task.delay(cc.id, user.id)
+    except (OperationalError, ConnectionError, AMQPError, RedisError, TimeoutError):
+        cc.status = ChangeControl.Status.APPROVED
+        cc.executed_by = None
+        cc.executed_at = None
+        cc.celery_task_id = ""
+        cc.save(
+            update_fields=[
+                "status",
+                "executed_by",
+                "executed_at",
+                "celery_task_id",
+                "updated_at",
+            ]
+        )
+        _log_event(cc, "execution_queue_failed", "Unable to queue execution: Celery is unavailable.", actor=user)
+        broadcast_cc_status(cc, message="Unable to queue execution: Celery is unavailable.")
+        raise ChangeControlUnavailableError("Execution could not be queued because Celery is unavailable.")
+
+    cc.refresh_from_db()
     cc.celery_task_id = async_result.id or ""
     cc.save(update_fields=["celery_task_id", "updated_at"])
     broadcast_cc_status(cc, message=f"Job Celery #{cc.celery_task_id} started.")
@@ -212,6 +352,8 @@ def execute_change_control(cc: ChangeControl, user, already_started: bool = Fals
         cc.executed_by = user
         cc.executed_at = timezone.now()
         cc.save(update_fields=["status", "executed_by", "executed_at", "updated_at"])
+    elif cc.status == ChangeControl.Status.CANCELLED:
+        return cc
     elif cc.status != ChangeControl.Status.EXECUTING:
         raise ChangeControlError("Execution refused: the Change Control is not in 'Executing' state.")
 
@@ -223,17 +365,35 @@ def execute_change_control(cc: ChangeControl, user, already_started: bool = Fals
     any_failed = False
 
     for task in tasks:
+        if _execution_stopped(cc, task):
+            return cc
+        task.refresh_from_db()
+        if task.status == Task.Status.CANCELLED:
+            continue
         device: Device = task.device
-        task.status = Task.Status.RUNNING
-        task.execution_log = ""
-        task.error_message = ""
-        task.save(update_fields=["status", "execution_log", "error_message", "updated_at"])
+        updated = Task.objects.filter(
+            pk=task.pk,
+            status__in=(Task.Status.PENDING, Task.Status.IN_CHANGE_CONTROL, Task.Status.APPROVED),
+        ).update(
+            status=Task.Status.RUNNING,
+            execution_log="",
+            error_message="",
+            updated_at=timezone.now(),
+        )
+        if not updated:
+            task.refresh_from_db()
+            if task.status == Task.Status.CANCELLED:
+                continue
+            return cc
+        task.refresh_from_db()
         broadcast_task_status(task)
 
         driver = get_driver(device)
 
         # Capture fresh pre-change running config snapshot
         pre_res = driver.get_running_config()
+        if _execution_stopped(cc, task):
+            return cc
         if not pre_res.success:
             any_failed = True
             task.status = Task.Status.FAILED
@@ -261,6 +421,8 @@ def execute_change_control(cc: ChangeControl, user, already_started: bool = Fals
         broadcast_task_log(task, pre_res.log or "")
 
         # Push configuration
+        if _execution_stopped(cc, task):
+            return cc
         apply_res = driver.apply_config(task.proposed_config)
         task.execution_log = f"{pre_res.log}\n{apply_res.log}".strip()
         task.executed_at = timezone.now()
@@ -317,8 +479,18 @@ def execute_change_control(cc: ChangeControl, user, already_started: bool = Fals
                 actor=user,
             )
 
-    cc.status = ChangeControl.Status.COMPLETED_WITH_ERRORS if any_failed else ChangeControl.Status.COMPLETED
-    cc.save(update_fields=["status", "updated_at"])
+    cc.refresh_from_db()
+    if cc.status != ChangeControl.Status.EXECUTING:
+        return cc
+    final_status = ChangeControl.Status.COMPLETED_WITH_ERRORS if any_failed else ChangeControl.Status.COMPLETED
+    updated = ChangeControl.objects.filter(pk=cc.pk, status=ChangeControl.Status.EXECUTING).update(
+        status=final_status,
+        updated_at=timezone.now(),
+    )
+    if not updated:
+        cc.refresh_from_db()
+        return cc
+    cc.status = final_status
     _log_event(
         cc,
         "execution_finished",

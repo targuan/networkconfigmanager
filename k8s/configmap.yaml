@@ -15,6 +15,10 @@ data:
   CELERY_BROKER_URL: "redis://redis:6379/0"
   CELERY_RESULT_BACKEND: "redis://redis:6379/0"
   CHANNELS_REDIS_URL: "redis://redis:6379/0"
+  CELERY_TASK_SOFT_TIME_LIMIT: "540"
+  CELERY_TASK_TIME_LIMIT: "600"
+  CELERY_STALE_EXECUTION_TIMEOUT: "600"
+  CELERY_STALE_EXECUTION_CHECK_INTERVAL: "60"
   # Never enable the demo seed in production.
   AUTO_SEED_DEMO: "false"
   # Only leave auto-approvals on if explicitly intended.
