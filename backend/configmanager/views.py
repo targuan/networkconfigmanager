@@ -12,6 +12,7 @@ from .models import (
     ChangeControl,
     Device,
     DeviceRevision,
+    DeviceRevisionDiff,
     Role,
     RunningConfigSnapshot,
     Task,
@@ -27,6 +28,7 @@ from .serializers import (
     ChangeControlDetailSerializer,
     ChangeControlListSerializer,
     CustomTokenObtainPairSerializer,
+    DeviceRevisionDiffSerializer,
     DeviceRevisionSerializer,
     DeviceSerializer,
     RoleSerializer,
@@ -49,6 +51,7 @@ from .services.diff_engine import compute_diff, compute_side_by_side
 from .services.task_service import (
     create_task_for_device,
     promote_revision_to_intended,
+    queue_revision_diff,
     refresh_task_diff,
     update_device_sync_status,
 )
@@ -167,6 +170,7 @@ class DeviceViewSet(viewsets.ModelViewSet):
             device.intended_revision = revision
             device.save(update_fields=["intended_revision", "updated_at"])
         update_device_sync_status(device)
+        queue_revision_diff(device, device.intended_revision)
 
     @action(detail=True, methods=["get", "post"])
     def revisions(self, request, pk=None):
@@ -189,6 +193,7 @@ class DeviceViewSet(viewsets.ModelViewSet):
                 comment=request.data.get("comment", "") or f"Update v{version}",
                 author=request.user,
             )
+            queue_revision_diff(device, revision)
             return Response(DeviceRevisionSerializer(revision).data, status=status.HTTP_201_CREATED)
         revs = device.revisions.select_related("author", "device").all()
         return Response(DeviceRevisionSerializer(revs, many=True).data)
@@ -226,8 +231,12 @@ class DeviceViewSet(viewsets.ModelViewSet):
                 return Response({"detail": "This device has no revision."}, status=status.HTTP_400_BAD_REQUEST)
 
         compare = request.query_params.get("compare", "running")
+        stored_diff = None
+        use_stored = False
         if compare == "running":
-            left_content = device.running_config
+            stored_diff = DeviceRevisionDiff.objects.filter(revision=target).first()
+            use_stored = stored_diff is not None and device.running_config == stored_diff.base_config
+            left_content = stored_diff.base_config if use_stored else device.running_config
             from_label = f"{device.hostname}:running-config"
             compare_label = "running"
         else:
@@ -246,19 +255,28 @@ class DeviceViewSet(viewsets.ModelViewSet):
             compare_label = f"v{base.version}"
 
         to_label = f"{device.hostname}:v{target.version}"
-        diff_unified, diff_stats = compute_diff(left_content, target.content, from_label=from_label, to_label=to_label)
-        return Response(
-            {
-                "device_id": device.id,
-                "revision": DeviceRevisionSerializer(target).data,
-                "compare": compare_label,
-                "from_label": from_label,
-                "to_label": to_label,
-                "diff_unified": diff_unified,
-                "diff_stats": diff_stats,
-                "diff_rows": compute_side_by_side(left_content, target.content),
-            }
-        )
+        if use_stored:
+            diff_unified = stored_diff.diff_unified
+            diff_stats = stored_diff.diff_stats
+        else:
+            diff_unified, diff_stats = compute_diff(
+                left_content, target.content, from_label=from_label, to_label=to_label
+            )
+        response = {
+            "device_id": device.id,
+            "revision": DeviceRevisionSerializer(target).data,
+            "compare": compare_label,
+            "from_label": from_label,
+            "to_label": to_label,
+            "diff_unified": diff_unified,
+            "diff_stats": diff_stats,
+            "diff_rows": compute_side_by_side(left_content, target.content),
+            "stored": use_stored,
+        }
+        if use_stored:
+            response["stored_diff"] = DeviceRevisionDiffSerializer(stored_diff).data
+            response["diff_generated_at"] = stored_diff.updated_at
+        return Response(response)
 
     @action(detail=True, methods=["post"], url_path="test-connection")
     def test_connection(self, request, pk=None):

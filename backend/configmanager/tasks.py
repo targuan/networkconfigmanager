@@ -5,8 +5,17 @@ from django.utils import timezone
 
 from .drivers.factory import get_driver
 from .metrics import DRIFTS_DETECTED, TASKS_COMPLETED, TASKS_FAILED, TASKS_STARTED
-from .models import ChangeControl, Device, RunningConfigSnapshot, Task, User
+from .models import (
+    ChangeControl,
+    Device,
+    DeviceRevision,
+    DeviceRevisionDiff,
+    RunningConfigSnapshot,
+    Task,
+    User,
+)
 from .services.change_control_service import execute_change_control
+from .services.diff_engine import compute_diff
 from .services.task_service import refresh_task_diff, update_device_sync_status
 
 logger = logging.getLogger(__name__)
@@ -68,6 +77,71 @@ def sync_device_running_config_task(self, device_id: int) -> dict:
         "log": res.log,
         "status": device.status,
     }
+
+
+@shared_task(bind=True, name="configmanager.generate_revision_diff")
+def generate_revision_diff_task(self, device_id: int, revision_id: int | None = None) -> dict:
+    """Fetch a Napalm EOS running config and persist its full diff for a revision."""
+    device = Device.objects.select_related("intended_revision").get(pk=device_id)
+    revision = device.intended_revision
+    if revision_id is not None:
+        revision = DeviceRevision.objects.filter(pk=revision_id, device=device).first()
+        if revision is None:
+            return {"device_id": device.id, "revision_id": revision_id, "success": False, "error": "Revision not found"}
+
+    TASKS_STARTED.labels(task_type="revision_diff").inc()
+    driver = get_driver(device)
+    res = driver.get_running_config()
+    if not res.success:
+        TASKS_FAILED.labels(task_type="revision_diff").inc()
+        device.status = Device.SyncStatus.UNREACHABLE
+        device.save(update_fields=["status", "updated_at"])
+        return {
+            "device_id": device.id,
+            "revision_id": revision.id if revision is not None else None,
+            "success": False,
+            "message": res.message,
+            "error": res.error,
+            "log": res.log,
+        }
+
+    device.running_config = res.running_config
+    device.last_sync_at = timezone.now()
+    device.save(update_fields=["running_config", "last_sync_at", "updated_at"])
+    snapshot = RunningConfigSnapshot.objects.create(
+        device=device, content=res.running_config, source=RunningConfigSnapshot.Source.SYNC
+    )
+    update_device_sync_status(device)
+
+    payload = {
+        "device_id": device.id,
+        "revision_id": revision.id if revision is not None else None,
+        "success": True,
+        "message": res.message,
+        "log": res.log,
+        "snapshot_id": snapshot.id,
+        "diff_generated": revision is not None,
+    }
+    if revision is not None:
+        diff_text, diff_stats = compute_diff(
+            res.running_config,
+            revision.content,
+            from_label=f"{device.hostname}:running-config",
+            to_label=f"{device.hostname}:v{revision.version}",
+        )
+        DeviceRevisionDiff.objects.update_or_create(
+            revision=revision,
+            defaults={
+                "snapshot": snapshot,
+                "base_config": res.running_config,
+                "diff_unified": diff_text,
+                "diff_stats": diff_stats,
+            },
+        )
+        payload["diff_stats"] = diff_stats
+
+    TASKS_COMPLETED.labels(task_type="revision_diff").inc()
+    return payload
 
 
 @shared_task(bind=True, name="configmanager.refresh_task_diff")

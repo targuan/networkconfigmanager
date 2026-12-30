@@ -9,7 +9,7 @@ export type UserRole = "operator" | "approver" | "admin";
 export type Platform = "eos" | "ios" | "iosxe";
 export type TargetPlatform = Platform | "any";
 export type ConnectionMode = "simulated" | "real";
-export type Transport = "simulated" | "ssh_netmiko" | "eapi";
+export type Transport = "simulated" | "ssh_netmiko" | "eapi" | "napalm";
 export type DeviceStatus =
   "in_sync" | "out_of_sync" | "unreachable" | "unassigned";
 export type TaskStatus =

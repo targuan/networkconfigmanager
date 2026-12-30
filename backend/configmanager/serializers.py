@@ -6,6 +6,8 @@ from .models import (
     ChangeControlEvent,
     Device,
     DeviceRevision,
+    DeviceRevisionDiff,
+    PlatformChoices,
     Role,
     Task,
     User,
@@ -91,6 +93,12 @@ class DeviceRevisionSerializer(serializers.ModelSerializer):
         return obj.device.intended_revision_id == obj.id
 
 
+class DeviceRevisionDiffSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = DeviceRevisionDiff
+        fields = ["snapshot", "base_config", "diff_unified", "diff_stats", "created_at", "updated_at"]
+
+
 class DeviceSerializer(serializers.ModelSerializer):
     platform_display = serializers.CharField(source="get_platform_display", read_only=True)
     connection_mode_display = serializers.CharField(source="get_connection_mode_display", read_only=True)
@@ -164,6 +172,13 @@ class DeviceSerializer(serializers.ModelSerializer):
 
     def get_revision_count(self, obj) -> int:
         return obj.revisions.count()
+
+    def validate(self, attrs):
+        platform = attrs.get("platform") or (self.instance.platform if self.instance else PlatformChoices.EOS)
+        transport = attrs.get("transport") or (self.instance.transport if self.instance else Device.Transport.SIMULATED)
+        if transport == Device.Transport.NAPALM and platform != PlatformChoices.EOS:
+            raise serializers.ValidationError({"transport": "Napalm transport is only supported for EOS devices."})
+        return attrs
 
     def get_has_credentials(self, obj) -> bool:
         return bool(obj.username and obj.password)

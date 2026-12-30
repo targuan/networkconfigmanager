@@ -91,7 +91,8 @@
   "transport": {
     "simulated": "Integrated simulator",
     "ssh_netmiko": "SSH (Netmiko)",
-    "eapi": "Arista eAPI (JSON-RPC)"
+    "eapi": "Arista eAPI (JSON-RPC)",
+    "napalm": "Napalm (EOS)"
   },
   "taskStatus": {
     "pending": "Pending",
