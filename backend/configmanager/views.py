@@ -46,6 +46,7 @@ from .services.change_control_service import (
     queue_change_control_execution,
     reject_change_control,
     remove_task_from_change_control,
+    retry_change_control_execution,
     submit_change_control,
 )
 from .services.diff_engine import compute_diff, compute_side_by_side
@@ -658,6 +659,19 @@ class ChangeControlViewSet(viewsets.ModelViewSet):
             cc = queue_change_control_execution(cc, request.user)
         except ChangeControlUnavailableError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        except ChangeControlError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        cc.refresh_from_db()
+        return Response(
+            ChangeControlDetailSerializer(cc, context={"request": request}).data,
+            status=status.HTTP_202_ACCEPTED,
+        )
+
+    @action(detail=True, methods=["post"], permission_classes=[IsApproverOrAdmin])
+    def retry(self, request, pk=None):
+        cc = self.get_object()
+        try:
+            cc = retry_change_control_execution(cc, request.user)
         except ChangeControlError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
         cc.refresh_from_db()

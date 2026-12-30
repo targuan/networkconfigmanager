@@ -75,6 +75,16 @@
           }}
         </button>
       }
+      @if (cc.status === "completed_with_errors" && canApprove) {
+        <button
+          class="btn btn-warning btn-sm"
+          (click)="retry()"
+          [disabled]="actionBusy()"
+        >
+          <clr-icon shape="refresh"></clr-icon>
+          {{ "ccDetail.retryExecution" | translate }}
+        </button>
+      }
       @if (
         cc.status === "draft" ||
         cc.status === "pending_approval" ||

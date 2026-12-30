@@ -1242,6 +1242,80 @@ class ExecutionCancellationTests(TestCase):
         self.assertEqual(self.task.status, Task.Status.FAILED)
         self.assertIn("time limit", self.task.error_message)
 
+    def test_unexpected_error_marks_execution_failed(self):
+        from .tasks import execute_change_control_task
+
+        with patch("configmanager.tasks.execute_change_control", side_effect=RuntimeError("boom")):
+            result = execute_change_control_task(self.cc.id, self.approver.id)
+        self.cc.refresh_from_db()
+        self.task.refresh_from_db()
+        self.assertEqual(result["status"], ChangeControl.Status.COMPLETED_WITH_ERRORS)
+        self.assertEqual(self.cc.status, ChangeControl.Status.COMPLETED_WITH_ERRORS)
+        self.assertEqual(self.task.status, Task.Status.FAILED)
+        self.assertNotIn("boom", self.task.error_message)
+
+    def test_retry_preserves_completed_tasks_and_requeues_failed_tasks(self):
+        completed = Task.objects.create(
+            device=self.device,
+            change_control=self.cc,
+            status=Task.Status.COMPLETED,
+        )
+        self.cc.status = ChangeControl.Status.COMPLETED_WITH_ERRORS
+        self.cc.celery_task_id = "old-job"
+        self.cc.save(update_fields=["status", "celery_task_id"])
+        self.task.status = Task.Status.FAILED
+        self.task.error_message = "failed"
+        self.task.save(update_fields=["status", "error_message"])
+        self.client.force_authenticate(user=self.approver)
+        fake_result = MagicMock()
+        fake_result.id = "new-job"
+        with patch("configmanager.tasks.execute_change_control_task.delay", return_value=fake_result) as mock_delay:
+            res = self.client.post(f"/api/change-controls/{self.cc.id}/retry/")
+        self.assertEqual(res.status_code, status.HTTP_202_ACCEPTED)
+        self.cc.refresh_from_db()
+        self.task.refresh_from_db()
+        completed.refresh_from_db()
+        self.assertEqual(self.cc.status, ChangeControl.Status.EXECUTING)
+        self.assertEqual(self.cc.celery_task_id, "new-job")
+        self.assertEqual(self.task.status, Task.Status.APPROVED)
+        self.assertEqual(self.task.error_message, "")
+        self.assertIsNone(self.task.executed_at)
+        self.assertEqual(completed.status, Task.Status.COMPLETED)
+        mock_delay.assert_called_once_with(self.cc.id, self.approver.id)
+
+    def test_execution_resumes_without_reapplying_completed_tasks(self):
+        from .services.change_control_service import execute_change_control
+
+        proposed = "hostname CANCEL-01\n"
+        self.device.running_config = proposed
+        self.device.save(update_fields=["running_config"])
+        self.task.status = Task.Status.RUNNING
+        self.task.proposed_config = proposed
+        self.task.save(update_fields=["status", "proposed_config"])
+        completed = Task.objects.create(
+            device=self.device,
+            change_control=self.cc,
+            status=Task.Status.COMPLETED,
+            proposed_config="hostname OTHER\n",
+        )
+        driver = MagicMock()
+        driver.get_running_config.return_value = MagicMock(
+            success=True,
+            running_config=proposed,
+            message="ok",
+            log="",
+        )
+        with patch("configmanager.services.change_control_service.get_driver", return_value=driver):
+            result = execute_change_control(self.cc, self.approver, already_started=True)
+        self.cc.refresh_from_db()
+        self.task.refresh_from_db()
+        completed.refresh_from_db()
+        self.assertEqual(result.status, ChangeControl.Status.COMPLETED)
+        self.assertEqual(self.cc.status, ChangeControl.Status.COMPLETED)
+        self.assertEqual(self.task.status, Task.Status.COMPLETED)
+        self.assertEqual(completed.status, Task.Status.COMPLETED)
+        driver.apply_config.assert_not_called()
+
     def test_stale_execution_is_failed_and_revoked(self):
         old = timezone.now() - timedelta(seconds=120)
         ChangeControl.objects.filter(pk=self.cc.pk).update(updated_at=old)

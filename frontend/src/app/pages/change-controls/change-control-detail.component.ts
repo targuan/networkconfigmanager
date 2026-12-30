@@ -373,6 +373,40 @@ export class ChangeControlDetailComponent implements OnInit, OnDestroy {
     });
   }
 
+  retry(): void {
+    if (!confirm(this.translate.instant("ccDetail.confirmRetry"))) return;
+    this.actionBusy.set(true);
+    this.api.retryCC(this.ccId).subscribe({
+      next: (updated) => {
+        this.cc.set(updated);
+        this.actionBusy.set(false);
+        if (updated.status === "executing") {
+          this.toast.show(
+            this.translate.instant("ccDetail.retryQueued"),
+            "info",
+          );
+          if (!this.wsConnected()) {
+            this.connectWs();
+          }
+        } else if (updated.status === "completed") {
+          this.toast.success(
+            this.translate.instant("ccDetail.executedSuccess"),
+          );
+        } else {
+          this.toast.error(
+            this.translate.instant("ccDetail.executedWithErrors"),
+          );
+        }
+      },
+      error: (err) => {
+        this.actionBusy.set(false);
+        this.toast.error(
+          err?.error?.detail || this.translate.instant("ccDetail.retryError"),
+        );
+      },
+    });
+  }
+
   cancel(): void {
     const confirmationKey =
       this.cc()?.status === "executing"

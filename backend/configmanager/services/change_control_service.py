@@ -336,6 +336,40 @@ def queue_change_control_execution(cc: ChangeControl, user) -> ChangeControl:
     return cc
 
 
+def retry_change_control_execution(cc: ChangeControl, user) -> ChangeControl:
+    if cc.status != ChangeControl.Status.COMPLETED_WITH_ERRORS:
+        raise ChangeControlError("Only a Change Control completed with errors can be retried.")
+    if not user.can_approve_cc:
+        raise ChangeControlError("Insufficient rights: only an Approver or Administrator can retry execution.")
+
+    with transaction.atomic():
+        cc.tasks.filter(
+            status__in=(
+                Task.Status.FAILED,
+                Task.Status.RUNNING,
+                Task.Status.PENDING,
+                Task.Status.IN_CHANGE_CONTROL,
+                Task.Status.APPROVED,
+            )
+        ).update(
+            status=Task.Status.APPROVED,
+            error_message="",
+            executed_at=None,
+            updated_at=timezone.now(),
+        )
+        cc.status = ChangeControl.Status.APPROVED
+        cc.celery_task_id = ""
+        cc.save(update_fields=["status", "celery_task_id", "updated_at"])
+        _log_event(
+            cc,
+            "execution_retry_queued",
+            f"Execution retry requested by {user.username}.",
+            actor=user,
+        )
+
+    return queue_change_control_execution(cc, user)
+
+
 def execute_change_control(cc: ChangeControl, user, already_started: bool = False) -> ChangeControl:
     """
     Execute an APPROVED Change Control (or one already transitioned to EXECUTING
@@ -370,10 +404,14 @@ def execute_change_control(cc: ChangeControl, user, already_started: bool = Fals
         task.refresh_from_db()
         if task.status == Task.Status.CANCELLED:
             continue
+        if task.status in (Task.Status.COMPLETED, Task.Status.FAILED, Task.Status.SUPERSEDED):
+            if task.status == Task.Status.FAILED:
+                any_failed = True
+            continue
         device: Device = task.device
         updated = Task.objects.filter(
             pk=task.pk,
-            status__in=(Task.Status.PENDING, Task.Status.IN_CHANGE_CONTROL, Task.Status.APPROVED),
+            status__in=(Task.Status.PENDING, Task.Status.IN_CHANGE_CONTROL, Task.Status.APPROVED, Task.Status.RUNNING),
         ).update(
             status=Task.Status.RUNNING,
             execution_log="",
@@ -382,7 +420,9 @@ def execute_change_control(cc: ChangeControl, user, already_started: bool = Fals
         )
         if not updated:
             task.refresh_from_db()
-            if task.status == Task.Status.CANCELLED:
+            if task.status in _TERMINAL_TASK_STATUSES:
+                if task.status == Task.Status.FAILED:
+                    any_failed = True
                 continue
             return cc
         task.refresh_from_db()
@@ -419,6 +459,35 @@ def execute_change_control(cc: ChangeControl, user, already_started: bool = Fals
         task.diff_stats = diff_stats
         task.execution_log = pre_res.log or ""
         broadcast_task_log(task, pre_res.log or "")
+
+        if task.proposed_config and pre_res.running_config == task.proposed_config:
+            task.status = Task.Status.COMPLETED
+            task.error_message = ""
+            task.executed_at = timezone.now()
+            task.save(
+                update_fields=[
+                    "previous_config",
+                    "diff_unified",
+                    "diff_stats",
+                    "execution_log",
+                    "error_message",
+                    "status",
+                    "executed_at",
+                    "updated_at",
+                ]
+            )
+            broadcast_task_status(task)
+            device.running_config = pre_res.running_config
+            device.last_sync_at = timezone.now()
+            device.save(update_fields=["running_config", "last_sync_at", "updated_at"])
+            update_device_sync_status(device)
+            _log_event(
+                cc,
+                "task_completed",
+                f"Task #{task.id} ({device.hostname}) already matches the proposed configuration.",
+                actor=user,
+            )
+            continue
 
         # Push configuration
         if _execution_stopped(cc, task):
