@@ -4,7 +4,7 @@ from django.utils import timezone
 from configmanager.models import (
     ChangeControl,
     Device,
-    DeviceRevision,
+    ConfigurationRevision,
     PlatformChoices,
     Role,
     Task,
@@ -180,7 +180,7 @@ end"""
             running_config=eos_spine_cfg,
             last_sync_at=timezone.now(),
         )
-        spine_rev = DeviceRevision.objects.create(
+        spine_rev = ConfigurationRevision.objects.create(
             device=d_spine, version=1, content=eos_spine_cfg, comment="Initial baseline", author=operator
         )
         d_spine.intended_revision = spine_rev
@@ -266,13 +266,13 @@ end""",
 
         # 4. Create initial revisions, then promote intended revisions to
         # generate the push tasks + 1 Change Control awaiting approval
-        leaf_rev = DeviceRevision.objects.create(
+        leaf_rev = ConfigurationRevision.objects.create(
             device=d_leaf, version=1, content=eos_leaf_cfg, comment="Initial baseline", author=operator
         )
-        iosxe_rev = DeviceRevision.objects.create(
+        iosxe_rev = ConfigurationRevision.objects.create(
             device=d_iosxe, version=1, content=iosxe_core_cfg, comment="Initial baseline", author=operator
         )
-        ios_rev = DeviceRevision.objects.create(
+        ios_rev = ConfigurationRevision.objects.create(
             device=d_ios, version=1, content=ios_access_cfg, comment="Initial baseline", author=operator
         )
 
@@ -292,7 +292,7 @@ end""",
         self.stdout.write(
             self.style.SUCCESS(
                 f"Seed complete: 3 users (admin/operator/approver), "
-                f"{DeviceRevision.objects.count()} revisions, {Device.objects.count()} devices, "
+                f"{ConfigurationRevision.objects.count()} revisions, {Device.objects.count()} devices, "
                 f"{Task.objects.count()} tasks, {ChangeControl.objects.count()} Change Control."
             )
         )

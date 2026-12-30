@@ -68,7 +68,7 @@ export interface AuthResponse {
   user: User;
 }
 
-export interface DeviceRevision {
+export interface ConfigurationRevision {
   id: number;
   device: number;
   version: number;
@@ -79,9 +79,9 @@ export interface DeviceRevision {
   is_intended: boolean;
 }
 
-export interface DeviceRevisionDiffResponse {
+export interface ConfigurationRevisionDiffResponse {
   device_id: number;
-  revision: DeviceRevision;
+  revision: ConfigurationRevision;
   compare: string;
   from_label: string;
   to_label: string;

@@ -5,7 +5,7 @@ from .models import (
     ChangeControl,
     ChangeControlEvent,
     Device,
-    DeviceRevision,
+    ConfigurationRevision,
     Role,
     Task,
     User,
@@ -23,8 +23,8 @@ class RoleAdmin(admin.ModelAdmin):
     list_display = ("name",)
 
 
-@admin.register(DeviceRevision)
-class DeviceRevisionAdmin(admin.ModelAdmin):
+@admin.register(ConfigurationRevision)
+class ConfigurationRevisionAdmin(admin.ModelAdmin):
     list_display = ("device", "version", "author", "created_at")
 
 

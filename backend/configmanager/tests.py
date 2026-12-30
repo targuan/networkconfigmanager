@@ -11,8 +11,8 @@ from .drivers.simulator import SimulatedDriver
 from .models import (
     ChangeControl,
     Device,
-    DeviceRevision,
-    DeviceRevisionDiff,
+    ConfigurationRevision,
+    ConfigurationRevisionDiff,
     PlatformChoices,
     Role,
     RunningConfigSnapshot,
@@ -53,7 +53,7 @@ class NetworkConfigManagerWorkflowTests(TestCase):
             transport=Device.Transport.SIMULATED,
             running_config="hostname SW-IOS-01\n",
         )
-        self.eos_revision = DeviceRevision.objects.create(
+        self.eos_revision = ConfigurationRevision.objects.create(
             device=self.eos_device,
             version=1,
             content="hostname LEAF-01\nvlan 10\n   name NEW\nvlan 20\n   name PROD\n",
@@ -145,7 +145,7 @@ class NetworkConfigManagerWorkflowTests(TestCase):
             intended_config=content,
             status=Device.SyncStatus.IN_SYNC,
         )
-        revision = DeviceRevision.objects.create(device=device, version=1, content=content, author=self.operator)
+        revision = ConfigurationRevision.objects.create(device=device, version=1, content=content, author=self.operator)
         device.intended_revision = revision
         device.save(update_fields=["intended_revision"])
         fake_res = MagicMock(
@@ -204,7 +204,7 @@ class NetworkConfigManagerWorkflowTests(TestCase):
         self.assertIn("-   name OLD", task.diff_unified)
 
     def test_promote_revision_of_other_device_is_rejected(self):
-        other_revision = DeviceRevision.objects.create(
+        other_revision = ConfigurationRevision.objects.create(
             device=self.ios_device,
             version=1,
             content="hostname SW-IOS-01\nvlan 5\n",
@@ -370,7 +370,7 @@ class NetworkConfigManagerWorkflowTests(TestCase):
 
     def test_simulated_error_marks_cc_completed_with_errors(self):
         bad_revision = self._create_revision(self.eos_device, "hostname LEAF-01\n__SIMULATE_ERROR__\n")
-        task_id = self._promote(self.eos_device, DeviceRevision.objects.get(id=bad_revision["id"]))[0]
+        task_id = self._promote(self.eos_device, ConfigurationRevision.objects.get(id=bad_revision["id"]))[0]
         r_cc = self.client.post(
             "/api/change-controls/",
             {"title": "CC Erreur", "task_ids": [task_id]},
@@ -618,7 +618,7 @@ class SearchTests(TestCase):
             transport=Device.Transport.SIMULATED,
             running_config="hostname LEAF-01\n",
         )
-        self.revision = DeviceRevision.objects.create(
+        self.revision = ConfigurationRevision.objects.create(
             device=self.device,
             version=1,
             content="hostname LEAF-01\nvlan 10\n",
@@ -764,12 +764,12 @@ class TaskActionTests(TestCase):
             connection_mode=Device.ConnectionMode.SIMULATED,
             transport=Device.Transport.SIMULATED,
         )
-        rev1 = DeviceRevision.objects.create(
+        rev1 = ConfigurationRevision.objects.create(
             device=self.device1, version=1, content="hostname LEAF-01\nvlan 10\n", author=self.operator
         )
         self.device1.intended_revision = rev1
         self.device1.save(update_fields=["intended_revision"])
-        rev2 = DeviceRevision.objects.create(
+        rev2 = ConfigurationRevision.objects.create(
             device=self.device2, version=1, content="hostname LEAF-02\nvlan 20\n", author=self.operator
         )
         self.device2.intended_revision = rev2
@@ -902,7 +902,7 @@ class NapalmRevisionDiffTests(TestCase):
             username="operator",
             password="secret",
         )
-        self.revision = DeviceRevision.objects.create(
+        self.revision = ConfigurationRevision.objects.create(
             device=self.device,
             version=1,
             content="hostname NAPALM-01\nvlan 10\n",
@@ -947,7 +947,7 @@ class NapalmRevisionDiffTests(TestCase):
 
         self.assertTrue(result["success"])
         self.assertTrue(result["diff_generated"])
-        stored = DeviceRevisionDiff.objects.get(revision=self.revision)
+        stored = ConfigurationRevisionDiff.objects.get(revision=self.revision)
         self.assertEqual(stored.base_config, running_config)
         self.assertIn("-vlan 5", stored.diff_unified)
         self.assertIn("+vlan 10", stored.diff_unified)
@@ -971,7 +971,7 @@ class NapalmRevisionDiffTests(TestCase):
             mock_get_driver.return_value.get_running_config.return_value = fake_res
             result = generate_revision_diff_task.apply(args=(self.device.id, self.revision.id)).get()
         self.assertFalse(result["success"])
-        self.assertEqual(DeviceRevisionDiff.objects.count(), 0)
+        self.assertEqual(ConfigurationRevisionDiff.objects.count(), 0)
         self.device.refresh_from_db()
         self.assertEqual(self.device.status, Device.SyncStatus.UNREACHABLE)
 

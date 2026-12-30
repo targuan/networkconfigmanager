@@ -1,13 +1,13 @@
 from django.db import transaction
 
 from configmanager.drivers.factory import get_driver
-from configmanager.models import Device, DeviceRevision, PlatformChoices, Task
+from configmanager.models import Device, ConfigurationRevision, PlatformChoices, Task
 
 from .diff_engine import compute_diff
 from .realtime import broadcast_task_status
 
 
-def queue_revision_diff(device: Device, revision: DeviceRevision | None = None):
+def queue_revision_diff(device: Device, revision: ConfigurationRevision | None = None):
     """Queue a Napalm EOS full-config diff when the device is eligible."""
     if not (
         device.connection_mode == Device.ConnectionMode.REAL
@@ -50,7 +50,7 @@ def create_task_for_device(
     action: str = Task.Action.APPLY_CONFIGLET,
     description: str = "",
     proposed_override: str | None = None,
-    revision: DeviceRevision | None = None,
+    revision: ConfigurationRevision | None = None,
 ) -> Task:
     """
     Create a deployment task for a device with computed unified diff and stats.
@@ -106,7 +106,7 @@ def create_task_for_device(
 
 
 @transaction.atomic
-def promote_revision_to_intended(device: Device, revision: DeviceRevision, user=None) -> list[Task]:
+def promote_revision_to_intended(device: Device, revision: ConfigurationRevision, user=None) -> list[Task]:
     """Promote a device revision as the device's intended configuration.
 
     Updates the device's intended config and compliance status, then creates

@@ -54,7 +54,7 @@ class PlatformChoices(models.TextChoices):
     IOSXE = "iosxe", "Cisco IOS XE"
 
 
-class DeviceRevision(models.Model):
+class ConfigurationRevision(models.Model):
     """A versioned configuration revision owned by a device.
 
     The revision promoted as intended configuration triggers the push task
@@ -131,7 +131,7 @@ class Device(models.Model):
 
     # The revision promoted as the intended configuration of this device.
     intended_revision = models.ForeignKey(
-        "DeviceRevision",
+        "ConfigurationRevision",
         null=True,
         blank=True,
         on_delete=models.SET_NULL,
@@ -183,11 +183,11 @@ class RunningConfigSnapshot(models.Model):
         return f"{self.device.hostname} @ {self.captured_at.isoformat()}"
 
 
-class DeviceRevisionDiff(models.Model):
+class ConfigurationRevisionDiff(models.Model):
     """Persisted full-configuration diff generated for a device revision."""
 
     revision = models.OneToOneField(
-        DeviceRevision,
+        ConfigurationRevision,
         on_delete=models.CASCADE,
         related_name="stored_diff",
     )
@@ -314,7 +314,7 @@ class Task(models.Model):
         related_name="tasks",
     )
     revision = models.ForeignKey(
-        DeviceRevision,
+        ConfigurationRevision,
         null=True,
         blank=True,
         on_delete=models.SET_NULL,
