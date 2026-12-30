@@ -17,6 +17,7 @@ urlpatterns = [
     path("auth/token/refresh/", TokenRefreshView.as_view(), name="token-refresh"),
     path("auth/me/", views.current_user, name="current-user"),
     path("dashboard/stats/", views.dashboard_stats, name="dashboard-stats"),
+    path("celery/", views.celery_overview, name="celery-overview"),
     path("search/", views.search_view, name="search"),
     path("jobs/<str:task_id>/", views.job_status, name="job-status"),
     path("devices/bulk-apply-intended/", views.bulk_apply_intended_view, name="devices-bulk-apply-intended"),

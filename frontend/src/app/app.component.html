@@ -116,6 +116,10 @@
         </a>
         @if (auth.currentUser()?.is_admin) {
           <div class="nav-divider"></div>
+          <a clrVerticalNavLink routerLink="/celery" routerLinkActive="active">
+            <clr-icon clrVerticalNavIcon shape="tasks"></clr-icon>
+            {{ "nav.celery" | translate }}
+          </a>
           <a clrVerticalNavLink routerLink="/users" routerLinkActive="active">
             <clr-icon clrVerticalNavIcon shape="users"></clr-icon>
             {{ "nav.users" | translate }}

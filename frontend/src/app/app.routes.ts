@@ -64,6 +64,12 @@ export const routes: Routes = [
     canActivate: [authGuard],
   },
   {
+    path: "celery",
+    loadComponent: () =>
+      import("./pages/celery/celery.component").then((m) => m.CeleryComponent),
+    canActivate: [authGuard, adminGuard],
+  },
+  {
     path: "users",
     loadComponent: () =>
       import("./pages/users/users.component").then((m) => m.UsersComponent),

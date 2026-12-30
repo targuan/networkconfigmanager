@@ -1,0 +1,144 @@
+<div class="page-header">
+  <div>
+    <h1>{{ "celery.title" | translate }}</h1>
+    <p class="subtitle">{{ "celery.subtitle" | translate }}</p>
+  </div>
+  <div class="page-actions">
+    <button
+      class="btn btn-outline btn-sm"
+      (click)="load()"
+      [disabled]="loading()"
+    >
+      @if (loading()) {
+        <span class="spinner spinner-inline"></span>
+      } @else {
+        <clr-icon shape="refresh"></clr-icon>
+      }
+      {{ "common.refresh" | translate }}
+    </button>
+  </div>
+</div>
+
+@if (loading()) {
+  <div class="empty-state">
+    <span class="spinner spinner-inline"></span>
+    {{ "common.loading" | translate }}
+  </div>
+} @else {
+  @if (error()) {
+    <clr-alert clrAlertType="danger" [clrAlertClosable]="false">
+      <clr-alert-item>
+        <span class="alert-text">{{ error() }}</span>
+      </clr-alert-item>
+    </clr-alert>
+  }
+  @if (warnings().length > 0) {
+    <clr-alert clrAlertType="warning" [clrAlertClosable]="false">
+      <clr-alert-item>
+        <span class="alert-text">{{ "celery.partialError" | translate }}</span>
+      </clr-alert-item>
+    </clr-alert>
+  }
+
+  @if (available()) {
+    <div class="card">
+      <div class="card-header">{{ "celery.workersTitle" | translate }}</div>
+      <div class="card-block" style="padding: 0">
+        @if (workers().length === 0) {
+          <div style="padding: 1rem" class="muted small">
+            {{ "celery.noWorkers" | translate }}
+          </div>
+        } @else {
+          <table class="table" style="margin: 0">
+            <thead>
+              <tr>
+                <th class="left">{{ "celery.worker" | translate }}</th>
+                <th class="left">{{ "common.status" | translate }}</th>
+                <th class="left">{{ "celery.pool" | translate }}</th>
+                <th class="left">{{ "celery.concurrency" | translate }}</th>
+                <th class="left">{{ "celery.activeTasks" | translate }}</th>
+                <th class="left">{{ "celery.reservedTasks" | translate }}</th>
+                <th class="left">{{ "celery.scheduledTasks" | translate }}</th>
+                <th class="left">{{ "celery.uptime" | translate }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (worker of workers(); track worker.name) {
+                <tr>
+                  <td class="left">
+                    <strong>{{ worker.name }}</strong>
+                  </td>
+                  <td class="left">
+                    <span
+                      class="label"
+                      [ngClass]="workerStatusClass(worker.status)"
+                      style="margin: 0"
+                      >{{ "celery." + worker.status | translate }}</span
+                    >
+                  </td>
+                  <td class="left">{{ worker.pool }}</td>
+                  <td class="left">{{ worker.concurrency ?? "—" }}</td>
+                  <td class="left">{{ worker.active_tasks }}</td>
+                  <td class="left">{{ worker.reserved_tasks }}</td>
+                  <td class="left">{{ worker.scheduled_tasks }}</td>
+                  <td class="left muted small">{{ worker.uptime ?? "—" }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        }
+      </div>
+    </div>
+
+    <div class="card mt-2">
+      <div class="card-header">{{ "celery.tasksTitle" | translate }}</div>
+      <div class="card-block" style="padding: 0">
+        @if (tasks().length === 0) {
+          <div style="padding: 1rem" class="muted small">
+            {{ "celery.noTasks" | translate }}
+          </div>
+        } @else {
+          <table class="table" style="margin: 0">
+            <thead>
+              <tr>
+                <th class="left">{{ "celery.taskId" | translate }}</th>
+                <th class="left">{{ "celery.taskName" | translate }}</th>
+                <th class="left">{{ "celery.worker" | translate }}</th>
+                <th class="left">{{ "celery.state" | translate }}</th>
+                <th class="left">{{ "celery.eta" | translate }}</th>
+                <th class="left">{{ "celery.retries" | translate }}</th>
+                <th class="left">{{ "celery.queue" | translate }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (task of tasks(); track task.id + task.worker + task.state) {
+                <tr>
+                  <td class="left">
+                    <code>{{ task.id || "—" }}</code>
+                  </td>
+                  <td class="left">{{ task.name }}</td>
+                  <td class="left muted">{{ task.worker }}</td>
+                  <td class="left">
+                    <span
+                      class="label"
+                      [ngClass]="taskStateClass(task.state)"
+                      style="margin: 0"
+                      >{{ "celery." + task.state | translate }}</span
+                    >
+                  </td>
+                  <td class="left muted small">
+                    {{
+                      task.eta ? (task.eta | date: "dd/MM/yyyy HH:mm:ss") : "—"
+                    }}
+                  </td>
+                  <td class="left">{{ task.retries }}</td>
+                  <td class="left muted">{{ task.queue || "—" }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        }
+      </div>
+    </div>
+  }
+}
