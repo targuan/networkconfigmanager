@@ -5,12 +5,14 @@ from rest_framework import status
 from rest_framework.test import APIClient
 
 from .drivers.factory import get_driver
+from .drivers.real_napalm import NapalmDriver
 from .drivers.real_netmiko import AristaEAPIDriver, NetmikoDriver
 from .drivers.simulator import SimulatedDriver
 from .models import (
     ChangeControl,
     Device,
     DeviceRevision,
+    DeviceRevisionDiff,
     PlatformChoices,
     Role,
     RunningConfigSnapshot,
@@ -878,3 +880,142 @@ class TaskActionTests(TestCase):
         self._auth(self.operator)
         res = self.client.post("/api/devices/bulk-apply-intended/", {"device_ids": []}, format="json")
         self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+
+
+@override_settings(
+    CELERY_TASK_ALWAYS_EAGER=True,
+    CHANNEL_LAYERS={"default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}},
+)
+class NapalmRevisionDiffTests(TestCase):
+    def setUp(self):
+        self.operator = User.objects.create_user(username="napalm_op", password="password123")
+        self.operator.roles.add(Role.objects.get_or_create(name=Role.Name.OPERATOR)[0])
+        self.client = APIClient()
+        self.client.force_authenticate(user=self.operator)
+        self.device = Device.objects.create(
+            hostname="NAPALM-01",
+            management_ip="10.0.0.50",
+            platform=PlatformChoices.EOS,
+            connection_mode=Device.ConnectionMode.REAL,
+            transport=Device.Transport.NAPALM,
+            running_config="hostname NAPALM-01\nvlan 5\n",
+            username="operator",
+            password="secret",
+        )
+        self.revision = DeviceRevision.objects.create(
+            device=self.device,
+            version=1,
+            content="hostname NAPALM-01\nvlan 10\n",
+            author=self.operator,
+        )
+        self.device.intended_revision = self.revision
+        self.device.save(update_fields=["intended_revision"])
+
+    def test_factory_selects_napalm_only_for_eos(self):
+        self.assertIsInstance(get_driver(self.device), NapalmDriver)
+        ios_device = Device(
+            hostname="NAPALM-IOS",
+            management_ip="10.0.0.51",
+            platform=PlatformChoices.IOS,
+            connection_mode=Device.ConnectionMode.REAL,
+            transport=Device.Transport.NAPALM,
+        )
+        with self.assertRaises(ValueError):
+            get_driver(ios_device)
+
+    def test_napalm_driver_retrieves_full_running_config(self):
+        connection = MagicMock()
+        connection.get_config.return_value = {"running": "hostname NAPALM-01\nvlan 5\n"}
+        driver_class = MagicMock(return_value=connection)
+        with patch("configmanager.drivers.real_napalm._get_network_driver") as mock_get_driver:
+            mock_get_driver.return_value = MagicMock(return_value=driver_class)
+            result = NapalmDriver(self.device).get_running_config()
+        self.assertTrue(result.success)
+        self.assertEqual(result.running_config, "hostname NAPALM-01\nvlan 5\n")
+        connection.open.assert_called_once_with()
+        connection.get_config.assert_called_once_with(retrieve="running")
+        connection.close.assert_called_once_with()
+
+    def test_task_persists_full_diff_and_returns_it(self):
+        from .tasks import generate_revision_diff_task
+
+        running_config = "hostname NAPALM-01\nvlan 5\n"
+        fake_res = MagicMock(success=True, running_config=running_config, message="ok", log="")
+        with patch("configmanager.tasks.get_driver") as mock_get_driver:
+            mock_get_driver.return_value.get_running_config.return_value = fake_res
+            result = generate_revision_diff_task.apply(args=(self.device.id, self.revision.id)).get()
+
+        self.assertTrue(result["success"])
+        self.assertTrue(result["diff_generated"])
+        stored = DeviceRevisionDiff.objects.get(revision=self.revision)
+        self.assertEqual(stored.base_config, running_config)
+        self.assertIn("-vlan 5", stored.diff_unified)
+        self.assertIn("+vlan 10", stored.diff_unified)
+        self.assertTrue(stored.diff_stats["has_changes"])
+        self.device.refresh_from_db()
+        self.assertEqual(self.device.running_config, running_config)
+        self.assertEqual(self.device.config_snapshots.count(), 1)
+
+        res = self.client.get(
+            f"/api/devices/{self.device.id}/revisions/diff/?revision={self.revision.id}&compare=running"
+        )
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertTrue(res.data["stored"])
+        self.assertEqual(res.data["stored_diff"]["diff_unified"], stored.diff_unified)
+
+    def test_task_failure_does_not_store_diff(self):
+        from .tasks import generate_revision_diff_task
+
+        fake_res = MagicMock(success=False, message="unreachable", error="connection refused", log="")
+        with patch("configmanager.tasks.get_driver") as mock_get_driver:
+            mock_get_driver.return_value.get_running_config.return_value = fake_res
+            result = generate_revision_diff_task.apply(args=(self.device.id, self.revision.id)).get()
+        self.assertFalse(result["success"])
+        self.assertEqual(DeviceRevisionDiff.objects.count(), 0)
+        self.device.refresh_from_db()
+        self.assertEqual(self.device.status, Device.SyncStatus.UNREACHABLE)
+
+    @patch("configmanager.tasks.generate_revision_diff_task.delay")
+    def test_revision_creation_queues_diff(self, mock_delay):
+        res = self.client.post(
+            f"/api/devices/{self.device.id}/revisions/",
+            {"content": "hostname NAPALM-01\nvlan 20\n"},
+            format="json",
+        )
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED)
+        mock_delay.assert_called_once_with(self.device.id, res.data["id"])
+
+    @patch("configmanager.tasks.generate_revision_diff_task.delay")
+    def test_device_creation_queues_diff(self, mock_delay):
+        res = self.client.post(
+            "/api/devices/",
+            {
+                "hostname": "NAPALM-02",
+                "management_ip": "10.0.0.52",
+                "platform": "eos",
+                "connection_mode": "real",
+                "transport": "napalm",
+                "running_config": "hostname NAPALM-02\n",
+                "username": "operator",
+                "password": "secret",
+            },
+            format="json",
+        )
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED)
+        device = Device.objects.get(hostname="NAPALM-02")
+        mock_delay.assert_called_once_with(device.id, device.intended_revision.id)
+
+    def test_napalm_transport_is_rejected_for_non_eos(self):
+        res = self.client.post(
+            "/api/devices/",
+            {
+                "hostname": "IOS-NAPALM",
+                "management_ip": "10.0.0.53",
+                "platform": "ios",
+                "connection_mode": "real",
+                "transport": "napalm",
+            },
+            format="json",
+        )
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("transport", res.data)

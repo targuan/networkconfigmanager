@@ -334,6 +334,9 @@
             <option value="ssh_netmiko">SSH (Netmiko)</option>
             @if (form.platform === "eos") {
               <option value="eapi">Arista eAPI (JSON-RPC)</option>
+              <option value="napalm">
+                {{ "transport.napalm" | translate }}
+              </option>
             }
           }
         </select>

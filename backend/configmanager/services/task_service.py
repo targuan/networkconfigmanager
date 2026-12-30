@@ -1,10 +1,23 @@
 from django.db import transaction
 
 from configmanager.drivers.factory import get_driver
-from configmanager.models import Device, DeviceRevision, Task
+from configmanager.models import Device, DeviceRevision, PlatformChoices, Task
 
 from .diff_engine import compute_diff
 from .realtime import broadcast_task_status
+
+
+def queue_revision_diff(device: Device, revision: DeviceRevision | None = None):
+    """Queue a Napalm EOS full-config diff when the device is eligible."""
+    if not (
+        device.connection_mode == Device.ConnectionMode.REAL
+        and device.platform == PlatformChoices.EOS
+        and device.transport == Device.Transport.NAPALM
+    ):
+        return None
+    from configmanager.tasks import generate_revision_diff_task
+
+    return generate_revision_diff_task.delay(device.id, revision.id if revision is not None else None)
 
 
 def update_device_sync_status(device: Device) -> None:

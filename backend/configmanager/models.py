@@ -94,6 +94,7 @@ class Device(models.Model):
         SIMULATED = "simulated", "Integrated simulator"
         SSH_NETMIKO = "ssh_netmiko", "SSH (Netmiko)"
         EAPI = "eapi", "Arista eAPI (JSON-RPC)"
+        NAPALM = "napalm", "Napalm (EOS)"
 
     class SyncStatus(models.TextChoices):
         IN_SYNC = "in_sync", "Compliant"
@@ -180,6 +181,34 @@ class RunningConfigSnapshot(models.Model):
 
     def __str__(self) -> str:
         return f"{self.device.hostname} @ {self.captured_at.isoformat()}"
+
+
+class DeviceRevisionDiff(models.Model):
+    """Persisted full-configuration diff generated for a device revision."""
+
+    revision = models.OneToOneField(
+        DeviceRevision,
+        on_delete=models.CASCADE,
+        related_name="stored_diff",
+    )
+    snapshot = models.ForeignKey(
+        RunningConfigSnapshot,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="revision_diffs",
+    )
+    base_config = models.TextField(blank=True, default="")
+    diff_unified = models.TextField(blank=True, default="")
+    diff_stats = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-updated_at"]
+
+    def __str__(self) -> str:
+        return f"Diff for {self.revision}"
 
 
 class ChangeControl(models.Model):
