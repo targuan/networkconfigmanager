@@ -20,8 +20,8 @@ import {
   ConnectionMode,
   Device,
   DeviceDiffResponse,
-  DeviceRevision,
-  DeviceRevisionDiffResponse,
+  ConfigurationRevision,
+  ConfigurationRevisionDiffResponse,
 } from "../../models/api.models";
 import { DiffViewerComponent } from "../../components/diff-viewer/diff-viewer.component";
 import { BreadcrumbsComponent } from "../../components/breadcrumbs/breadcrumbs.component";
@@ -63,15 +63,15 @@ export class DeviceDetailComponent implements OnInit {
   diffLoading = signal(false);
   diffData = signal<DeviceDiffResponse | null>(null);
 
-  revisions = signal<DeviceRevision[]>([]);
+  revisions = signal<ConfigurationRevision[]>([]);
   revisionModalOpen = model(false);
   revisionSaving = signal(false);
   revisionForm = { content: "", comment: "" };
 
-  diffRevision: DeviceRevision | null = null;
+  diffRevision: ConfigurationRevision | null = null;
   diffBase = "running";
   revDiffLoading = signal(false);
-  diffResult = signal<DeviceRevisionDiffResponse | null>(null);
+  diffResult = signal<ConfigurationRevisionDiffResponse | null>(null);
   diffError = signal("");
 
   historyLoading = signal(false);
@@ -156,7 +156,7 @@ export class DeviceDetailComponent implements OnInit {
     });
   }
 
-  promote(rev: DeviceRevision): void {
+  promote(rev: ConfigurationRevision): void {
     this.saving.set(true);
     this.api.promoteDeviceRevision(this.deviceId, rev.id).subscribe({
       next: (res) => {
@@ -184,7 +184,7 @@ export class DeviceDetailComponent implements OnInit {
     });
   }
 
-  openDiff(rev: DeviceRevision): void {
+  openDiff(rev: ConfigurationRevision): void {
     this.diffRevision = rev;
     this.diffResult.set(null);
     this.diffError.set("");

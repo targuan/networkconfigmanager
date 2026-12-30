@@ -7,8 +7,8 @@ import {
   DashboardStats,
   Device,
   DeviceDiffResponse,
-  DeviceRevision,
-  DeviceRevisionDiffResponse,
+  ConfigurationRevision,
+  ConfigurationRevisionDiffResponse,
   DriverTestResult,
   PaginatedResponse,
   PromoteRevisionResponse,
@@ -149,8 +149,8 @@ export class ApiService {
   }
 
   // Device revisions
-  getDeviceRevisions(deviceId: number): Observable<DeviceRevision[]> {
-    return this.http.get<DeviceRevision[]>(
+  getDeviceRevisions(deviceId: number): Observable<ConfigurationRevision[]> {
+    return this.http.get<ConfigurationRevision[]>(
       `/api/devices/${deviceId}/revisions/`,
     );
   }
@@ -158,8 +158,8 @@ export class ApiService {
   createDeviceRevision(
     deviceId: number,
     payload: { content: string; comment?: string },
-  ): Observable<DeviceRevision> {
-    return this.http.post<DeviceRevision>(
+  ): Observable<ConfigurationRevision> {
+    return this.http.post<ConfigurationRevision>(
       `/api/devices/${deviceId}/revisions/`,
       payload,
     );
@@ -179,8 +179,8 @@ export class ApiService {
     deviceId: number,
     revisionId?: number,
     compare: string = "running",
-  ): Observable<DeviceRevisionDiffResponse> {
-    return this.http.get<DeviceRevisionDiffResponse>(
+  ): Observable<ConfigurationRevisionDiffResponse> {
+    return this.http.get<ConfigurationRevisionDiffResponse>(
       `/api/devices/${deviceId}/revisions/diff/`,
       { params: this.listParams({ revision: revisionId, compare }) },
     );

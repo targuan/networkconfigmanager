@@ -11,8 +11,8 @@ from .drivers.factory import get_driver
 from .models import (
     ChangeControl,
     Device,
-    DeviceRevision,
-    DeviceRevisionDiff,
+    ConfigurationRevision,
+    ConfigurationRevisionDiff,
     Role,
     RunningConfigSnapshot,
     Task,
@@ -28,8 +28,8 @@ from .serializers import (
     ChangeControlDetailSerializer,
     ChangeControlListSerializer,
     CustomTokenObtainPairSerializer,
-    DeviceRevisionDiffSerializer,
-    DeviceRevisionSerializer,
+    ConfigurationRevisionDiffSerializer,
+    ConfigurationRevisionSerializer,
     DeviceSerializer,
     RoleSerializer,
     TaskDetailSerializer,
@@ -160,7 +160,7 @@ class DeviceViewSet(viewsets.ModelViewSet):
         device = serializer.save()
         if device.running_config:
             # The initial running config becomes the first intended revision.
-            revision = DeviceRevision.objects.create(
+            revision = ConfigurationRevision.objects.create(
                 device=device,
                 version=1,
                 content=device.running_config,
@@ -186,7 +186,7 @@ class DeviceViewSet(viewsets.ModelViewSet):
                 return Response({"detail": "content is required."}, status=status.HTTP_400_BAD_REQUEST)
             latest = device.revisions.order_by("-version").first()
             version = (latest.version if latest else 0) + 1
-            revision = DeviceRevision.objects.create(
+            revision = ConfigurationRevision.objects.create(
                 device=device,
                 version=version,
                 content=content,
@@ -194,16 +194,16 @@ class DeviceViewSet(viewsets.ModelViewSet):
                 author=request.user,
             )
             queue_revision_diff(device, revision)
-            return Response(DeviceRevisionSerializer(revision).data, status=status.HTTP_201_CREATED)
+            return Response(ConfigurationRevisionSerializer(revision).data, status=status.HTTP_201_CREATED)
         revs = device.revisions.select_related("author", "device").all()
-        return Response(DeviceRevisionSerializer(revs, many=True).data)
+        return Response(ConfigurationRevisionSerializer(revs, many=True).data)
 
     @action(detail=True, methods=["post"], url_path="promote-revision", permission_classes=[IsOperatorOrAdmin])
     def promote_revision(self, request, pk=None):
         device = self.get_object()
         try:
             revision = device.revisions.get(pk=request.data.get("revision_id"))
-        except DeviceRevision.DoesNotExist:
+        except ConfigurationRevision.DoesNotExist:
             return Response({"detail": "Revision not found for this device."}, status=status.HTTP_404_NOT_FOUND)
         created_tasks = promote_revision_to_intended(device, revision, user=request.user)
         device.refresh_from_db()
@@ -223,7 +223,7 @@ class DeviceViewSet(viewsets.ModelViewSet):
         if revision_id:
             try:
                 target = revisions.get(pk=revision_id)
-            except DeviceRevision.DoesNotExist:
+            except ConfigurationRevision.DoesNotExist:
                 return Response({"detail": "Revision not found for this device."}, status=status.HTTP_404_NOT_FOUND)
         else:
             target = revisions.order_by("-version").first()
@@ -234,7 +234,7 @@ class DeviceViewSet(viewsets.ModelViewSet):
         stored_diff = None
         use_stored = False
         if compare == "running":
-            stored_diff = DeviceRevisionDiff.objects.filter(revision=target).first()
+            stored_diff = ConfigurationRevisionDiff.objects.filter(revision=target).first()
             use_stored = stored_diff is not None and device.running_config == stored_diff.base_config
             left_content = stored_diff.base_config if use_stored else device.running_config
             from_label = f"{device.hostname}:running-config"
@@ -242,7 +242,7 @@ class DeviceViewSet(viewsets.ModelViewSet):
         else:
             try:
                 base = revisions.get(pk=compare)
-            except DeviceRevision.DoesNotExist:
+            except ConfigurationRevision.DoesNotExist:
                 return Response(
                     {"detail": "Comparison revision not found for this device."}, status=status.HTTP_404_NOT_FOUND
                 )
@@ -264,7 +264,7 @@ class DeviceViewSet(viewsets.ModelViewSet):
             )
         response = {
             "device_id": device.id,
-            "revision": DeviceRevisionSerializer(target).data,
+            "revision": ConfigurationRevisionSerializer(target).data,
             "compare": compare_label,
             "from_label": from_label,
             "to_label": to_label,
@@ -274,7 +274,7 @@ class DeviceViewSet(viewsets.ModelViewSet):
             "stored": use_stored,
         }
         if use_stored:
-            response["stored_diff"] = DeviceRevisionDiffSerializer(stored_diff).data
+            response["stored_diff"] = ConfigurationRevisionDiffSerializer(stored_diff).data
             response["diff_generated_at"] = stored_diff.updated_at
         return Response(response)
 

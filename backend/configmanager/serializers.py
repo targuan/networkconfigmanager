@@ -5,8 +5,8 @@ from .models import (
     ChangeControl,
     ChangeControlEvent,
     Device,
-    DeviceRevision,
-    DeviceRevisionDiff,
+    ConfigurationRevision,
+    ConfigurationRevisionDiff,
     PlatformChoices,
     Role,
     Task,
@@ -81,21 +81,21 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
         return data
 
 
-class DeviceRevisionSerializer(serializers.ModelSerializer):
+class ConfigurationRevisionSerializer(serializers.ModelSerializer):
     author_username = serializers.CharField(source="author.username", read_only=True, default="")
     is_intended = serializers.SerializerMethodField()
 
     class Meta:
-        model = DeviceRevision
+        model = ConfigurationRevision
         fields = ["id", "device", "version", "content", "comment", "author_username", "created_at", "is_intended"]
 
     def get_is_intended(self, obj):
         return obj.device.intended_revision_id == obj.id
 
 
-class DeviceRevisionDiffSerializer(serializers.ModelSerializer):
+class ConfigurationRevisionDiffSerializer(serializers.ModelSerializer):
     class Meta:
-        model = DeviceRevisionDiff
+        model = ConfigurationRevisionDiff
         fields = ["snapshot", "base_config", "diff_unified", "diff_stats", "created_at", "updated_at"]
 
 

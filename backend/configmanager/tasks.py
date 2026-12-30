@@ -8,8 +8,8 @@ from .metrics import DRIFTS_DETECTED, TASKS_COMPLETED, TASKS_FAILED, TASKS_START
 from .models import (
     ChangeControl,
     Device,
-    DeviceRevision,
-    DeviceRevisionDiff,
+    ConfigurationRevision,
+    ConfigurationRevisionDiff,
     RunningConfigSnapshot,
     Task,
     User,
@@ -85,7 +85,7 @@ def generate_revision_diff_task(self, device_id: int, revision_id: int | None = 
     device = Device.objects.select_related("intended_revision").get(pk=device_id)
     revision = device.intended_revision
     if revision_id is not None:
-        revision = DeviceRevision.objects.filter(pk=revision_id, device=device).first()
+        revision = ConfigurationRevision.objects.filter(pk=revision_id, device=device).first()
         if revision is None:
             return {"device_id": device.id, "revision_id": revision_id, "success": False, "error": "Revision not found"}
 
@@ -129,7 +129,7 @@ def generate_revision_diff_task(self, device_id: int, revision_id: int | None = 
             from_label=f"{device.hostname}:running-config",
             to_label=f"{device.hostname}:v{revision.version}",
         )
-        DeviceRevisionDiff.objects.update_or_create(
+        ConfigurationRevisionDiff.objects.update_or_create(
             revision=revision,
             defaults={
                 "snapshot": snapshot,
