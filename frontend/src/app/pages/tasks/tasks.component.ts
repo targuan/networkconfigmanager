@@ -194,6 +194,7 @@ export class TasksComponent implements OnInit, OnDestroy {
         title: this.ccTitle.trim(),
         description: this.ccDescription,
         task_ids: this.selectedPendingIds,
+        execution_mode: "sequential",
       })
       .subscribe({
         next: (cc) => {

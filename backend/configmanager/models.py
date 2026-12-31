@@ -212,6 +212,10 @@ class ConfigurationRevisionDiff(models.Model):
 
 
 class ChangeControl(models.Model):
+    class ExecutionMode(models.TextChoices):
+        SEQUENTIAL = "sequential", "Sequential"
+        PARALLEL = "parallel", "Parallel"
+
     class Status(models.TextChoices):
         DRAFT = "draft", "Draft"
         PENDING_APPROVAL = "pending_approval", "Pending approval"
@@ -228,6 +232,11 @@ class ChangeControl(models.Model):
         max_length=30,
         choices=Status.choices,
         default=Status.DRAFT,
+    )
+    execution_mode = models.CharField(
+        max_length=20,
+        choices=ExecutionMode.choices,
+        default=ExecutionMode.SEQUENTIAL,
     )
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,

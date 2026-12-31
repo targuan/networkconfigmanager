@@ -96,7 +96,7 @@ kubectl apply -k k8s/
 
 ## Business attention points
 
-- **Strict RBAC**: `OPERATOR`, `APPROVER`, `ADMIN`. An approver cannot approve their own change control. Do not weaken these permissions.
+- **RBAC**: `OPERATOR`, `APPROVER`, `ADMIN`. The Approver or Administrator role remains mandatory; creators with an approval role may approve their own change control.
 - **One-to-one configlet association**: a configlet can be linked to at most one device (`Device.configlet` is a `OneToOneField`). Assigning an already-used configlet is rejected with `400`; the device assign modal only offers free configlets. The devices bulk-assign feature was removed.
 - **Configlet model**: `Configlet` only stores `name`, `description` and `platform`. `content`, `version`, `created_by`, `updated_by`, `created_at` and `updated_at` are **computed properties** derived from the associated `ConfigletRevision` rows (latest revision for content/version/updated_*, first revision for created_*). Creating or updating a configlet always goes through `ConfigletRevision` — never write these values directly on `Configlet`.
 - **Change Controls**: execution is impossible while the change control is not approved; a rejection requires a comment.

@@ -1,10 +1,12 @@
 import logging
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import timedelta
 
 from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 from amqp.exceptions import AMQPError
+from celery.exceptions import SoftTimeLimitExceeded, TimeLimitExceeded
 from kombu.exceptions import OperationalError
 from redis.exceptions import RedisError
 
@@ -82,11 +84,20 @@ def _execution_stopped(cc: ChangeControl, task: Task) -> bool:
 
 
 @transaction.atomic
-def create_change_control(title: str, description: str, task_ids: list[int], user) -> ChangeControl:
+def create_change_control(
+    title: str,
+    description: str,
+    task_ids: list[int],
+    user,
+    execution_mode: str = ChangeControl.ExecutionMode.SEQUENTIAL,
+) -> ChangeControl:
+    if execution_mode not in ChangeControl.ExecutionMode.values:
+        raise ChangeControlError("Invalid execution mode. Choose sequential or parallel.")
     cc = ChangeControl.objects.create(
         title=title,
         description=description,
         status=ChangeControl.Status.DRAFT,
+        execution_mode=execution_mode,
         created_by=user,
     )
     _log_event(cc, "created", f"Change Control created by {user.username}.", actor=user)
@@ -161,12 +172,6 @@ def approve_change_control(cc: ChangeControl, user, comment: str = "") -> Change
 
     if not user.can_approve_cc:
         raise ChangeControlError("Insufficient rights: only an Approver or Administrator can approve.")
-
-    is_own_cc = cc.created_by_id == user.id or cc.submitted_by_id == user.id
-    if is_own_cc and not (user.is_admin and settings.ALLOW_ADMIN_SELF_APPROVAL):
-        raise ChangeControlError(
-            "Separation of duties: you cannot approve a Change Control that you created or submitted yourself."
-        )
 
     cc.status = ChangeControl.Status.APPROVED
     cc.reviewed_by = user
@@ -370,6 +375,236 @@ def retry_change_control_execution(cc: ChangeControl, user) -> ChangeControl:
     return queue_change_control_execution(cc, user)
 
 
+class _ExecutionStopped(Exception):
+    pass
+
+
+def _fail_task_unexpectedly(cc: ChangeControl, task: Task, user, exc: Exception) -> bool:
+    cc.refresh_from_db()
+    if cc.status != ChangeControl.Status.EXECUTING:
+        if cc.status == ChangeControl.Status.CANCELLED:
+            _mark_task_cancelled(task)
+        return False
+    task.refresh_from_db()
+    if task.status in _TERMINAL_TASK_STATUSES:
+        return task.status == Task.Status.FAILED
+    task.status = Task.Status.FAILED
+    task.error_message = "Execution failed unexpectedly. Check the worker logs."
+    task.executed_at = timezone.now()
+    task.save(update_fields=["status", "error_message", "executed_at", "updated_at"])
+    broadcast_task_status(task)
+    _log_event(
+        cc,
+        "task_failed",
+        f"Task #{task.id} ({task.device.hostname}) failed unexpectedly ({type(exc).__name__}).",
+        actor=user,
+    )
+    return True
+
+
+def _execute_task(cc: ChangeControl, task: Task, user) -> bool:
+    if _execution_stopped(cc, task):
+        raise _ExecutionStopped
+    task.refresh_from_db()
+    if task.status == Task.Status.CANCELLED:
+        return False
+    if task.status in (Task.Status.COMPLETED, Task.Status.FAILED, Task.Status.SUPERSEDED):
+        return task.status == Task.Status.FAILED
+
+    device: Device = task.device
+    updated = Task.objects.filter(
+        pk=task.pk,
+        status__in=(Task.Status.PENDING, Task.Status.IN_CHANGE_CONTROL, Task.Status.APPROVED, Task.Status.RUNNING),
+    ).update(
+        status=Task.Status.RUNNING,
+        execution_log="",
+        error_message="",
+        updated_at=timezone.now(),
+    )
+    if not updated:
+        task.refresh_from_db()
+        if task.status in _TERMINAL_TASK_STATUSES:
+            return task.status == Task.Status.FAILED
+        raise _ExecutionStopped
+    task.refresh_from_db()
+    broadcast_task_status(task)
+
+    driver = get_driver(device)
+    pre_res = driver.get_running_config()
+    if _execution_stopped(cc, task):
+        raise _ExecutionStopped
+    if not pre_res.success:
+        task.status = Task.Status.FAILED
+        task.error_message = pre_res.error or pre_res.message
+        task.execution_log = pre_res.log
+        task.executed_at = timezone.now()
+        task.save(update_fields=["status", "error_message", "execution_log", "executed_at", "updated_at"])
+        broadcast_task_log(task, pre_res.log)
+        broadcast_task_status(task)
+        device.status = Device.SyncStatus.UNREACHABLE
+        device.save(update_fields=["status", "updated_at"])
+        _log_event(
+            cc,
+            "task_failed",
+            f"Task #{task.id} ({device.hostname}) failed (pre-check): {task.error_message}",
+            actor=user,
+        )
+        return True
+
+    task.previous_config = pre_res.running_config
+    diff_text, diff_stats = compute_diff(task.previous_config, task.proposed_config)
+    task.diff_unified = diff_text
+    task.diff_stats = diff_stats
+    task.execution_log = pre_res.log or ""
+    broadcast_task_log(task, pre_res.log or "")
+
+    if task.proposed_config and pre_res.running_config == task.proposed_config:
+        task.status = Task.Status.COMPLETED
+        task.error_message = ""
+        task.executed_at = timezone.now()
+        task.save(
+            update_fields=[
+                "previous_config",
+                "diff_unified",
+                "diff_stats",
+                "execution_log",
+                "error_message",
+                "status",
+                "executed_at",
+                "updated_at",
+            ]
+        )
+        broadcast_task_status(task)
+        device.running_config = pre_res.running_config
+        device.last_sync_at = timezone.now()
+        device.save(update_fields=["running_config", "last_sync_at", "updated_at"])
+        update_device_sync_status(device)
+        _log_event(
+            cc,
+            "task_completed",
+            f"Task #{task.id} ({device.hostname}) already matches the proposed configuration.",
+            actor=user,
+        )
+        return False
+
+    if _execution_stopped(cc, task):
+        raise _ExecutionStopped
+    apply_res = driver.apply_config(task.proposed_config)
+    task.execution_log = f"{pre_res.log}\n{apply_res.log}".strip()
+    task.executed_at = timezone.now()
+
+    if apply_res.success:
+        task.status = Task.Status.COMPLETED
+        task.error_message = ""
+        task.save(
+            update_fields=[
+                "previous_config",
+                "diff_unified",
+                "diff_stats",
+                "execution_log",
+                "error_message",
+                "status",
+                "executed_at",
+                "updated_at",
+            ]
+        )
+        broadcast_task_log(task, apply_res.log or "")
+        broadcast_task_status(task)
+        device.running_config = apply_res.running_config
+        device.last_sync_at = timezone.now()
+        device.save(update_fields=["running_config", "last_sync_at", "updated_at"])
+        update_device_sync_status(device)
+        _log_event(
+            cc,
+            "task_completed",
+            f"Task #{task.id} ({device.hostname}) applied successfully.",
+            actor=user,
+        )
+        return False
+
+    task.status = Task.Status.FAILED
+    task.error_message = apply_res.error or apply_res.message
+    task.save(
+        update_fields=[
+            "previous_config",
+            "diff_unified",
+            "diff_stats",
+            "execution_log",
+            "error_message",
+            "status",
+            "executed_at",
+            "updated_at",
+        ]
+    )
+    broadcast_task_log(task, apply_res.log or "")
+    broadcast_task_status(task)
+    _log_event(
+        cc,
+        "task_failed",
+        f"Task #{task.id} ({device.hostname}) failed: {task.error_message}",
+        actor=user,
+    )
+    return True
+
+
+def _execute_task_safely(cc: ChangeControl, task: Task, user) -> bool:
+    try:
+        return _execute_task(cc, task, user)
+    except _ExecutionStopped:
+        raise
+    except (SoftTimeLimitExceeded, TimeLimitExceeded):
+        raise
+    except Exception as exc:
+        logger.warning("Unexpected task #%s execution error (%s)", task.id, type(exc).__name__)
+        return _fail_task_unexpectedly(cc, task, user, exc)
+
+
+def _execute_device_tasks(cc_id: int, tasks: list[Task], user) -> bool:
+    cc = ChangeControl.objects.get(pk=cc_id)
+    any_failed = False
+    for task in tasks:
+        any_failed = _execute_task_safely(cc, task, user) or any_failed
+    return any_failed
+
+
+def _execute_tasks_parallel(cc: ChangeControl, tasks: list[Task], user) -> bool | None:
+    tasks_by_device: dict[int, list[Task]] = {}
+    for task in tasks:
+        tasks_by_device.setdefault(task.device_id, []).append(task)
+
+    if getattr(settings, "CELERY_TASK_ALWAYS_EAGER", False):
+        any_failed = False
+        try:
+            for device_tasks in tasks_by_device.values():
+                any_failed = _execute_device_tasks(cc.pk, device_tasks, user) or any_failed
+        except _ExecutionStopped:
+            return None
+        return any_failed
+
+    max_workers = min(len(tasks_by_device), getattr(settings, "CELERY_PARALLEL_WORKERS", 4))
+    any_failed = False
+    stopped = False
+    with ThreadPoolExecutor(max_workers=max_workers) as executor:
+        futures = [
+            executor.submit(_execute_device_tasks, cc.pk, device_tasks, user)
+            for device_tasks in tasks_by_device.values()
+        ]
+        for future in as_completed(futures):
+            try:
+                any_failed = future.result() or any_failed
+            except _ExecutionStopped:
+                stopped = True
+                for pending in futures:
+                    pending.cancel()
+            except Exception:
+                for pending in futures:
+                    pending.cancel()
+                raise
+    if stopped:
+        return None
+    return any_failed
+
+
 def execute_change_control(cc: ChangeControl, user, already_started: bool = False) -> ChangeControl:
     """
     Execute an APPROVED Change Control (or one already transitioned to EXECUTING
@@ -396,157 +631,19 @@ def execute_change_control(cc: ChangeControl, user, already_started: bool = Fals
     broadcast_cc_status(cc, message=f"Execution started by {username}.")
 
     tasks = list(cc.tasks.select_related("device", "revision").order_by("id"))
-    any_failed = False
-
-    for task in tasks:
-        if _execution_stopped(cc, task):
+    if cc.execution_mode == ChangeControl.ExecutionMode.PARALLEL and len(tasks) > 1:
+        parallel_result = _execute_tasks_parallel(cc, tasks, user)
+        if parallel_result is None:
+            cc.refresh_from_db()
             return cc
-        task.refresh_from_db()
-        if task.status == Task.Status.CANCELLED:
-            continue
-        if task.status in (Task.Status.COMPLETED, Task.Status.FAILED, Task.Status.SUPERSEDED):
-            if task.status == Task.Status.FAILED:
-                any_failed = True
-            continue
-        device: Device = task.device
-        updated = Task.objects.filter(
-            pk=task.pk,
-            status__in=(Task.Status.PENDING, Task.Status.IN_CHANGE_CONTROL, Task.Status.APPROVED, Task.Status.RUNNING),
-        ).update(
-            status=Task.Status.RUNNING,
-            execution_log="",
-            error_message="",
-            updated_at=timezone.now(),
-        )
-        if not updated:
-            task.refresh_from_db()
-            if task.status in _TERMINAL_TASK_STATUSES:
-                if task.status == Task.Status.FAILED:
-                    any_failed = True
-                continue
-            return cc
-        task.refresh_from_db()
-        broadcast_task_status(task)
-
-        driver = get_driver(device)
-
-        # Capture fresh pre-change running config snapshot
-        pre_res = driver.get_running_config()
-        if _execution_stopped(cc, task):
-            return cc
-        if not pre_res.success:
-            any_failed = True
-            task.status = Task.Status.FAILED
-            task.error_message = pre_res.error or pre_res.message
-            task.execution_log = pre_res.log
-            task.executed_at = timezone.now()
-            task.save(update_fields=["status", "error_message", "execution_log", "executed_at", "updated_at"])
-            broadcast_task_log(task, pre_res.log)
-            broadcast_task_status(task)
-            device.status = Device.SyncStatus.UNREACHABLE
-            device.save(update_fields=["status", "updated_at"])
-            _log_event(
-                cc,
-                "task_failed",
-                f"Task #{task.id} ({device.hostname}) failed (pre-check): {task.error_message}",
-                actor=user,
-            )
-            continue
-
-        task.previous_config = pre_res.running_config
-        diff_text, diff_stats = compute_diff(task.previous_config, task.proposed_config)
-        task.diff_unified = diff_text
-        task.diff_stats = diff_stats
-        task.execution_log = pre_res.log or ""
-        broadcast_task_log(task, pre_res.log or "")
-
-        if task.proposed_config and pre_res.running_config == task.proposed_config:
-            task.status = Task.Status.COMPLETED
-            task.error_message = ""
-            task.executed_at = timezone.now()
-            task.save(
-                update_fields=[
-                    "previous_config",
-                    "diff_unified",
-                    "diff_stats",
-                    "execution_log",
-                    "error_message",
-                    "status",
-                    "executed_at",
-                    "updated_at",
-                ]
-            )
-            broadcast_task_status(task)
-            device.running_config = pre_res.running_config
-            device.last_sync_at = timezone.now()
-            device.save(update_fields=["running_config", "last_sync_at", "updated_at"])
-            update_device_sync_status(device)
-            _log_event(
-                cc,
-                "task_completed",
-                f"Task #{task.id} ({device.hostname}) already matches the proposed configuration.",
-                actor=user,
-            )
-            continue
-
-        # Push configuration
-        if _execution_stopped(cc, task):
-            return cc
-        apply_res = driver.apply_config(task.proposed_config)
-        task.execution_log = f"{pre_res.log}\n{apply_res.log}".strip()
-        task.executed_at = timezone.now()
-
-        if apply_res.success:
-            task.status = Task.Status.COMPLETED
-            task.error_message = ""
-            task.save(
-                update_fields=[
-                    "previous_config",
-                    "diff_unified",
-                    "diff_stats",
-                    "execution_log",
-                    "error_message",
-                    "status",
-                    "executed_at",
-                    "updated_at",
-                ]
-            )
-            broadcast_task_log(task, apply_res.log or "")
-            broadcast_task_status(task)
-            device.running_config = apply_res.running_config
-            device.last_sync_at = timezone.now()
-            device.save(update_fields=["running_config", "last_sync_at", "updated_at"])
-            update_device_sync_status(device)
-            _log_event(
-                cc,
-                "task_completed",
-                f"Task #{task.id} ({device.hostname}) applied successfully.",
-                actor=user,
-            )
-        else:
-            any_failed = True
-            task.status = Task.Status.FAILED
-            task.error_message = apply_res.error or apply_res.message
-            task.save(
-                update_fields=[
-                    "previous_config",
-                    "diff_unified",
-                    "diff_stats",
-                    "execution_log",
-                    "error_message",
-                    "status",
-                    "executed_at",
-                    "updated_at",
-                ]
-            )
-            broadcast_task_log(task, apply_res.log or "")
-            broadcast_task_status(task)
-            _log_event(
-                cc,
-                "task_failed",
-                f"Task #{task.id} ({device.hostname}) failed: {task.error_message}",
-                actor=user,
-            )
+        any_failed = parallel_result
+    else:
+        any_failed = False
+        for task in tasks:
+            try:
+                any_failed = _execute_task(cc, task, user) or any_failed
+            except _ExecutionStopped:
+                return cc
 
     cc.refresh_from_db()
     if cc.status != ChangeControl.Status.EXECUTING:

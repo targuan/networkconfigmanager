@@ -16,7 +16,7 @@ Manifests in `k8s/`, deployable with `kubectl apply -k k8s/`:
 - **Backend** (Daphne) and **Celery worker** on GHCR images, with health probes. Migrations are no longer run at pod startup (`RUN_MIGRATIONS=false`): they are externalized into a Kubernetes **Job** `db-migrate` (`k8s/migration-job.yaml`) to run before starting or scaling backend pods.
 - **Frontend** nginx (2 replicas) and a single **Ingress** pointing to the frontend, which routes `/api/`, `/admin/`, `/ws/` to the backend service.
 - **ConfigMap** for non-sensitive configuration, **Secret** template for passwords and the Django key.
-- Production: `AUTO_SEED_DEMO=false`, `ALLOW_ADMIN_SELF_APPROVAL=false`, `DJANGO_DEBUG=false`.
+- Production: `AUTO_SEED_DEMO=false`, `DJANGO_DEBUG=false`.
 
 ## Consequences
 

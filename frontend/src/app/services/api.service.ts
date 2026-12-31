@@ -3,6 +3,7 @@ import { HttpClient, HttpParams } from "@angular/common/http";
 import { Observable } from "rxjs";
 import {
   ChangeControlDetail,
+  ChangeControlExecutionMode,
   ChangeControlSummary,
   CeleryOverview,
   DashboardStats,
@@ -238,9 +239,20 @@ export class ApiService {
     title: string;
     description?: string;
     task_ids: number[];
+    execution_mode: ChangeControlExecutionMode;
   }): Observable<ChangeControlDetail> {
     return this.http.post<ChangeControlDetail>(
       "/api/change-controls/",
+      payload,
+    );
+  }
+
+  updateCC(
+    ccId: number,
+    payload: { execution_mode: ChangeControlExecutionMode },
+  ): Observable<ChangeControlDetail> {
+    return this.http.patch<ChangeControlDetail>(
+      `/api/change-controls/${ccId}/`,
       payload,
     );
   }

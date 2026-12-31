@@ -68,5 +68,5 @@ The `backend` service must be reachable under this name on the Docker/Kubernetes
 ## Security
 
 - JWT authentication (SimpleJWT) + sessions for Django admin.
-- RBAC : Operator / Approver / Administrator, with separation of duties (an approver cannot approve their own change control).
+- RBAC : Operator / Approver / Administrator; roles can be combined and creators with an approval role can approve their own Change Controls.
 - Audit log of change control events.

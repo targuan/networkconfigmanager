@@ -140,6 +140,26 @@
         [(ngModel)]="description"
       ></textarea>
     </div>
+    <div class="mt-2">
+      <label class="clr-control-label" for="execution-mode">{{
+        "changeControls.executionModeLabel" | translate
+      }}</label>
+      <select
+        id="execution-mode"
+        class="clr-select w-full"
+        [(ngModel)]="executionMode"
+      >
+        <option value="sequential">
+          {{ "changeControls.executionModeSequential" | translate }}
+        </option>
+        <option value="parallel">
+          {{ "changeControls.executionModeParallel" | translate }}
+        </option>
+      </select>
+      <div class="muted small mt-1">
+        {{ "changeControls.executionModeHint" | translate }}
+      </div>
+    </div>
 
     <fieldset class="mt-2" style="border: none; margin: 0; padding: 0">
       <legend class="clr-control-label">

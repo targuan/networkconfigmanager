@@ -32,6 +32,13 @@
       </div>
       <p class="subtitle">
         {{ cc.description || ("ccDetail.noDescription" | translate) }}
+        · {{ "ccDetail.executionMode" | translate }}:
+        <strong>{{
+          (cc.execution_mode === "parallel"
+            ? "ccDetail.executionModeParallel"
+            : "ccDetail.executionModeSequential"
+          ) | translate
+        }}</strong>
         · {{ "ccDetail.createdBy" | translate }}
         <strong>{{ cc.created_by_username }}</strong>
         @if (cc.reviewed_by_username) {
@@ -49,6 +56,23 @@
         <clr-icon shape="refresh"></clr-icon> {{ "common.refresh" | translate }}
       </button>
       @if (cc.status === "draft" && canEdit) {
+        <label class="clr-control-label" for="cc-execution-mode">{{
+          "ccDetail.executionMode" | translate
+        }}</label>
+        <select
+          id="cc-execution-mode"
+          class="clr-select"
+          [ngModel]="cc.execution_mode"
+          (ngModelChange)="updateExecutionMode($event)"
+          [disabled]="actionBusy()"
+        >
+          <option value="sequential">
+            {{ "ccDetail.executionModeSequential" | translate }}
+          </option>
+          <option value="parallel">
+            {{ "ccDetail.executionModeParallel" | translate }}
+          </option>
+        </select>
         <button class="btn btn-outline btn-sm" (click)="openAddTasksModal()">
           <clr-icon shape="plus"></clr-icon>
           {{ "ccDetail.addTasks" | translate }}
@@ -180,11 +204,7 @@
           </div>
         } @else {
           <div class="small" style="color: #92400e">
-            @if (!canApprove) {
-              {{ "ccDetail.awaitingReview" | translate }}
-            } @else {
-              {{ "ccDetail.separationOfDuties" | translate }}
-            }
+            {{ "ccDetail.awaitingReview" | translate }}
           </div>
         }
       </div>
