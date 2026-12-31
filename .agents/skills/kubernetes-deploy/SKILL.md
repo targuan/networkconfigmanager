@@ -31,4 +31,4 @@ kubectl apply -k k8s/
 
 ## Production
 
-`AUTO_SEED_DEMO=false`, `ALLOW_ADMIN_SELF_APPROVAL=false`, `DJANGO_DEBUG=false` are already set in the ConfigMap.
+`AUTO_SEED_DEMO=false`, `DJANGO_DEBUG=false` are already set in the ConfigMap.

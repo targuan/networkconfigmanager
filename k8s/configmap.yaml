@@ -19,7 +19,6 @@ data:
   CELERY_TASK_TIME_LIMIT: "600"
   CELERY_STALE_EXECUTION_TIMEOUT: "600"
   CELERY_STALE_EXECUTION_CHECK_INTERVAL: "60"
+  CELERY_PARALLEL_WORKERS: "4"
   # Never enable the demo seed in production.
   AUTO_SEED_DEMO: "false"
-  # Only leave auto-approvals on if explicitly intended.
-  ALLOW_ADMIN_SELF_APPROVAL: "false"

@@ -31,6 +31,8 @@ export type ChangeControlStatus =
   | "completed_with_errors"
   | "cancelled";
 
+export type ChangeControlExecutionMode = "sequential" | "parallel";
+
 export interface User {
   id: number;
   username: string;
@@ -202,6 +204,8 @@ export interface ChangeControlSummary {
   description: string;
   status: ChangeControlStatus;
   status_display: string;
+  execution_mode: ChangeControlExecutionMode;
+  execution_mode_display: string;
   task_count: number;
   devices_summary: string[];
   created_by: number | null;

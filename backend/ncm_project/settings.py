@@ -136,9 +136,6 @@ CORS_ALLOWED_ORIGINS = [
 ]
 CORS_ALLOW_CREDENTIALS = True
 
-# Change Control governance: admins can self-approve only when explicitly allowed.
-ALLOW_ADMIN_SELF_APPROVAL = os.environ.get("ALLOW_ADMIN_SELF_APPROVAL", "true").lower() in ("1", "true", "yes")
-
 # Celery configuration (Redis broker & result backend by default)
 CELERY_BROKER_URL = os.environ.get("CELERY_BROKER_URL", "redis://redis:6379/0")
 CELERY_RESULT_BACKEND = os.environ.get("CELERY_RESULT_BACKEND", CELERY_BROKER_URL)
@@ -157,6 +154,7 @@ CELERY_TASK_ALWAYS_EAGER = os.environ.get("CELERY_TASK_ALWAYS_EAGER", "false").l
 CELERY_TASK_EAGER_PROPAGATES = True
 CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
 CELERY_INSPECT_TIMEOUT = int(os.environ.get("CELERY_INSPECT_TIMEOUT", "2"))
+CELERY_PARALLEL_WORKERS = max(1, int(os.environ.get("CELERY_PARALLEL_WORKERS", "4")))
 
 # Proactive drift detection: periodically sync real devices and alert on new drifts.
 # The celery beat service must be running for this schedule to be executed.

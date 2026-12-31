@@ -1,7 +1,8 @@
 from datetime import timedelta
+from threading import Barrier
 from unittest.mock import MagicMock, patch
 
-from django.test import TestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APIClient
@@ -389,12 +390,53 @@ class NetworkConfigManagerWorkflowTests(TestCase):
         self.assertEqual(r_exec.data["status"], ChangeControl.Status.COMPLETED_WITH_ERRORS)
         self.assertEqual(Task.objects.get(id=task_id).status, Task.Status.FAILED)
 
-    def test_approver_cannot_self_approve(self):
-        # Create a CC as approver? Operator creates, approver cannot create anyway.
-        # Verify permission check works cleanly:
+    def test_change_control_execution_mode_is_validated(self):
+        self._auth(self.operator)
+        res = self.client.post(
+            "/api/change-controls/",
+            {"title": "Parallel CC", "execution_mode": "parallel"},
+            format="json",
+        )
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(res.data["execution_mode"], ChangeControl.ExecutionMode.PARALLEL)
+        self.assertEqual(ChangeControl.objects.get(id=res.data["id"]).execution_mode, "parallel")
+
+        res = self.client.post(
+            "/api/change-controls/",
+            {"title": "Invalid CC", "execution_mode": "invalid"},
+            format="json",
+        )
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+
+        res = self.client.post("/api/change-controls/", {"title": "Default CC"}, format="json")
+        self.assertEqual(res.data["execution_mode"], ChangeControl.ExecutionMode.SEQUENTIAL)
+        cc_id = res.data["id"]
+        res = self.client.patch(
+            f"/api/change-controls/{cc_id}/",
+            {"execution_mode": "parallel"},
+            format="json",
+        )
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertEqual(ChangeControl.objects.get(id=cc_id).execution_mode, "parallel")
+
+    def test_creator_with_approver_role_can_self_approve(self):
+        task_id = self._promote(self.eos_device, self.eos_revision)[0]
+        self.approver.roles.add(Role.objects.get(name=Role.Name.OPERATOR))
         self._auth(self.approver)
-        r_cc = self.client.post("/api/change-controls/", {"title": "Forbidden"}, format="json")
-        self.assertEqual(r_cc.status_code, status.HTTP_403_FORBIDDEN)
+        res = self.client.post(
+            "/api/change-controls/",
+            {"title": "Own CC", "task_ids": [task_id]},
+            format="json",
+        )
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED)
+        cc_id = res.data["id"]
+        self.client.post(f"/api/change-controls/{cc_id}/submit/")
+        res = self.client.post(f"/api/change-controls/{cc_id}/approve/", {"comment": "Self review"}, format="json")
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        cc = ChangeControl.objects.get(id=cc_id)
+        self.assertEqual(cc.status, ChangeControl.Status.APPROVED)
+        self.assertEqual(cc.created_by_id, self.approver.id)
+        self.assertEqual(cc.reviewed_by_id, self.approver.id)
 
     def test_execute_enqueues_celery_task_async(self):
         task_id = self._promote(self.eos_device, self.eos_revision)[0]
@@ -1283,6 +1325,35 @@ class ExecutionCancellationTests(TestCase):
         self.assertEqual(completed.status, Task.Status.COMPLETED)
         mock_delay.assert_called_once_with(self.cc.id, self.approver.id)
 
+    def test_parallel_mode_executes_eager_tasks(self):
+        from .services.change_control_service import execute_change_control
+
+        self.cc.execution_mode = ChangeControl.ExecutionMode.PARALLEL
+        self.cc.save(update_fields=["execution_mode"])
+        self.task.status = Task.Status.APPROVED
+        self.task.proposed_config = "hostname CANCEL-01\nvlan 10\n"
+        self.task.save(update_fields=["status", "proposed_config"])
+        second_device = Device.objects.create(
+            hostname="SECOND-01",
+            management_ip="10.0.0.81",
+            platform=PlatformChoices.EOS,
+            connection_mode=Device.ConnectionMode.SIMULATED,
+            transport=Device.Transport.SIMULATED,
+            running_config="hostname SECOND-01\n",
+        )
+        second_task = Task.objects.create(
+            device=second_device,
+            change_control=self.cc,
+            status=Task.Status.APPROVED,
+            proposed_config="hostname SECOND-01\nvlan 20\n",
+        )
+        result = execute_change_control(self.cc, self.approver, already_started=True)
+        self.assertEqual(result.status, ChangeControl.Status.COMPLETED)
+        self.task.refresh_from_db()
+        second_task.refresh_from_db()
+        self.assertEqual(self.task.status, Task.Status.COMPLETED)
+        self.assertEqual(second_task.status, Task.Status.COMPLETED)
+
     def test_execution_resumes_without_reapplying_completed_tasks(self):
         from .services.change_control_service import execute_change_control
 
@@ -1337,3 +1408,49 @@ class ExecutionCancellationTests(TestCase):
         self.cc.refresh_from_db()
         self.assertEqual(self.cc.status, ChangeControl.Status.EXECUTING)
         mock_revoke.assert_not_called()
+
+
+@override_settings(CELERY_TASK_ALWAYS_EAGER=False)
+class ParallelExecutionTests(SimpleTestCase):
+    def test_parallel_execution_overlaps_devices(self):
+        from .services.change_control_service import _execute_tasks_parallel
+
+        barrier = Barrier(2)
+        cc = MagicMock(pk=42)
+        tasks = [MagicMock(device_id=1), MagicMock(device_id=2)]
+
+        def run_device(cc_id, device_tasks, user):
+            barrier.wait(timeout=5)
+            return False
+
+        with patch(
+            "configmanager.services.change_control_service._execute_device_tasks",
+            side_effect=run_device,
+        ):
+            result = _execute_tasks_parallel(cc, tasks, MagicMock())
+
+        self.assertFalse(result)
+
+    def test_parallel_execution_groups_tasks_by_device(self):
+        from .services.change_control_service import _execute_tasks_parallel
+
+        cc = MagicMock(pk=42)
+        tasks = [
+            MagicMock(id=1, device_id=1),
+            MagicMock(id=2, device_id=1),
+            MagicMock(id=3, device_id=2),
+        ]
+        groups = []
+
+        def run_device(cc_id, device_tasks, user):
+            groups.append(tuple(task.id for task in device_tasks))
+            return False
+
+        with patch(
+            "configmanager.services.change_control_service._execute_device_tasks",
+            side_effect=run_device,
+        ):
+            result = _execute_tasks_parallel(cc, tasks, MagicMock())
+
+        self.assertFalse(result)
+        self.assertCountEqual(groups, [(1, 2), (3,)])

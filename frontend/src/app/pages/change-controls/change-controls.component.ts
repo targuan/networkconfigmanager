@@ -13,7 +13,11 @@ import { TranslatePipe, TranslateService } from "@ngx-translate/core";
 import { ApiService } from "../../services/api.service";
 import { AuthService } from "../../services/auth.service";
 import { ToastService } from "../../services/toast.service";
-import { ChangeControlSummary, TaskSummary } from "../../models/api.models";
+import {
+  ChangeControlExecutionMode,
+  ChangeControlSummary,
+  TaskSummary,
+} from "../../models/api.models";
 import { PaginationComponent } from "../../components/pagination/pagination.component";
 
 @Component({
@@ -47,6 +51,7 @@ export class ChangeControlsComponent implements OnInit {
   createOpen = model(false);
   title = "";
   description = "";
+  executionMode: ChangeControlExecutionMode = "sequential";
   selectedTaskIds = new Set<number>();
   saving = signal(false);
 
@@ -130,6 +135,7 @@ export class ChangeControlsComponent implements OnInit {
   openCreateModal(): void {
     this.title = "";
     this.description = "";
+    this.executionMode = "sequential";
     this.selectedTaskIds.clear();
     this.createOpen.set(true);
     this.api.getTasks({ unassigned: "1" }).subscribe({
@@ -155,6 +161,7 @@ export class ChangeControlsComponent implements OnInit {
         title: this.title.trim(),
         description: this.description,
         task_ids: Array.from(this.selectedTaskIds),
+        execution_mode: this.executionMode,
       })
       .subscribe({
         next: (cc) => {

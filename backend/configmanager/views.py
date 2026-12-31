@@ -575,9 +575,16 @@ class ChangeControlViewSet(viewsets.ModelViewSet):
         task_ids = request.data.get("task_ids") or []
         if not isinstance(task_ids, list):
             return Response({"detail": "task_ids must be a list."}, status=status.HTTP_400_BAD_REQUEST)
+        execution_mode = request.data.get("execution_mode", ChangeControl.ExecutionMode.SEQUENTIAL)
 
         try:
-            cc = create_change_control(title=title, description=description, task_ids=task_ids, user=request.user)
+            cc = create_change_control(
+                title=title,
+                description=description,
+                task_ids=task_ids,
+                user=request.user,
+                execution_mode=execution_mode,
+            )
         except ChangeControlError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
 

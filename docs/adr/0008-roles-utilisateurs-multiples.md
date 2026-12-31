@@ -11,7 +11,7 @@ Users need more flexibility than a single role per account (e.g. an operator who
 
 - A dedicated `Role` model (`operator`, `approver`, `admin`) and a many-to-many `User.roles` field replace the single `User.role` char field. Migration `0007` preserves existing assignments.
 - Permissions are the **union** of assigned roles: `can_edit_config` (operator or admin), `can_approve_cc` (approver or admin), `is_admin` (admin). Superusers always pass role checks.
-- Self-approval of a change control remains restricted to admins when `ALLOW_ADMIN_SELF_APPROVAL=true`.
+- Self-approval is allowed when the user has the Approver or Administrator role; no separate approver is required.
 - New **Users** page (admin only, route guard + `IsAdminRole` API permission): list with server-side pagination/search, create account, edit roles, activate/deactivate, reset password. Account deletion is not allowed through the API.
 - New read-only **Roles** API (`/api/roles/`) for admins to populate role selectors.
 

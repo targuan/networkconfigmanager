@@ -5,13 +5,13 @@
 
 ## Context
 
-Modifying network device configuration has a direct impact on production. A strict approval chain and role separation are required.
+Modifying network device configuration has a direct impact on production. A strict approval chain and role-based permissions are required.
 
 ## Decision
 
 - **Three roles**: `OPERATOR` (device, configlet and task management; change control submission), `APPROVER` (diff review, approval, rejection, execution), `ADMIN` (full access).
 - A **Change Control** groups tasks and follows the `Draft → Pending approval → Approved → Executed` cycle.
-- **Approvers cannot approve their own change control** (separation of duties).
+- **Approvers may approve their own Change Control**; the Approver or Administrator role remains mandatory.
 - **Mandatory diff review**: explicit validation checkbox; a rejection requires a comment.
 - **Execution impossible** while the change control is not approved.
 - **Complete audit log** of events.

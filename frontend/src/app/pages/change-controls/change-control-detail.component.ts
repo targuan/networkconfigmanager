@@ -27,7 +27,11 @@ import { ApiService } from "../../services/api.service";
 import { AuthService } from "../../services/auth.service";
 import { ToastService } from "../../services/toast.service";
 import { WebSocketService, WsEvent } from "../../services/websocket.service";
-import { ChangeControlDetail, TaskSummary } from "../../models/api.models";
+import {
+  ChangeControlDetail,
+  ChangeControlExecutionMode,
+  TaskSummary,
+} from "../../models/api.models";
 import { DiffViewerComponent } from "../../components/diff-viewer/diff-viewer.component";
 import { BreadcrumbsComponent } from "../../components/breadcrumbs/breadcrumbs.component";
 
@@ -296,6 +300,26 @@ export class ChangeControlDetailComponent implements OnInit, OnDestroy {
         this.actionBusy.set(false);
         this.toast.error(
           err?.error?.detail || this.translate.instant("ccDetail.submitError"),
+        );
+      },
+    });
+  }
+
+  updateExecutionMode(mode: ChangeControlExecutionMode): void {
+    this.actionBusy.set(true);
+    this.api.updateCC(this.ccId, { execution_mode: mode }).subscribe({
+      next: (updated) => {
+        this.cc.set(updated);
+        this.actionBusy.set(false);
+        this.toast.success(
+          this.translate.instant("ccDetail.executionModeUpdated"),
+        );
+      },
+      error: (err) => {
+        this.actionBusy.set(false);
+        this.toast.error(
+          err?.error?.detail ||
+            this.translate.instant("ccDetail.executionModeError"),
         );
       },
     });

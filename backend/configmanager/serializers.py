@@ -268,6 +268,7 @@ class ChangeControlEventSerializer(serializers.ModelSerializer):
 
 class ChangeControlListSerializer(serializers.ModelSerializer):
     status_display = serializers.CharField(source="get_status_display", read_only=True)
+    execution_mode_display = serializers.CharField(source="get_execution_mode_display", read_only=True)
     created_by_username = serializers.CharField(source="created_by.username", read_only=True, default="")
     submitted_by_username = serializers.CharField(source="submitted_by.username", read_only=True, default="")
     reviewed_by_username = serializers.CharField(source="reviewed_by.username", read_only=True, default="")
@@ -283,6 +284,8 @@ class ChangeControlListSerializer(serializers.ModelSerializer):
             "description",
             "status",
             "status_display",
+            "execution_mode",
+            "execution_mode_display",
             "task_count",
             "devices_summary",
             "created_by",
@@ -319,10 +322,5 @@ class ChangeControlDetailSerializer(ChangeControlListSerializer):
         if obj.status != ChangeControl.Status.PENDING_APPROVAL:
             return False
         if not user.can_approve_cc:
-            return False
-        from django.conf import settings
-
-        is_own = obj.created_by_id == user.id or obj.submitted_by_id == user.id
-        if is_own and not (user.is_admin and settings.ALLOW_ADMIN_SELF_APPROVAL):
             return False
         return True
