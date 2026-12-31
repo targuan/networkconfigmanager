@@ -1,3 +1,4 @@
+import hashlib
 import logging
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import timedelta
@@ -40,6 +41,10 @@ class ChangeControlError(Exception):
 
 class ChangeControlUnavailableError(ChangeControlError):
     """Raised when an execution cannot be queued because Celery is unavailable."""
+
+
+def _running_config_hash(config: str) -> str:
+    return hashlib.sha256((config or "").encode("utf-8")).hexdigest()
 
 
 def _log_event(cc: ChangeControl, event_type: str, message: str, actor=None) -> None:
@@ -165,6 +170,60 @@ def submit_change_control(cc: ChangeControl, user) -> ChangeControl:
     return cc
 
 
+def _reset_tasks_for_review(cc: ChangeControl) -> None:
+    cc.tasks.exclude(status__in=(Task.Status.COMPLETED, Task.Status.CANCELLED, Task.Status.SUPERSEDED)).update(
+        status=Task.Status.IN_CHANGE_CONTROL,
+        approved_running_config_hash="",
+        error_message="",
+        executed_at=None,
+        updated_at=timezone.now(),
+    )
+    for task in cc.tasks.all():
+        broadcast_task_status(task)
+
+
+@transaction.atomic
+def return_change_control_to_draft(cc: ChangeControl, user) -> ChangeControl:
+    if cc.status != ChangeControl.Status.PENDING_APPROVAL:
+        raise ChangeControlError("Only a submitted Change Control can be returned to draft.")
+    cc.status = ChangeControl.Status.DRAFT
+    cc.submitted_by = None
+    cc.submitted_at = None
+    cc.reviewed_by = None
+    cc.reviewed_at = None
+    cc.review_comment = ""
+    cc.save(
+        update_fields=[
+            "status",
+            "submitted_by",
+            "submitted_at",
+            "reviewed_by",
+            "reviewed_at",
+            "review_comment",
+            "updated_at",
+        ]
+    )
+    _reset_tasks_for_review(cc)
+    _log_event(cc, "returned_to_draft", f"Change Control returned to draft by {user.username}.", actor=user)
+    broadcast_cc_status(cc, message="Change Control returned to draft.")
+    return cc
+
+
+@transaction.atomic
+def return_change_control_to_review(cc: ChangeControl, user) -> ChangeControl:
+    if cc.status != ChangeControl.Status.APPROVED:
+        raise ChangeControlError("Only an approved Change Control can be returned to review.")
+    cc.status = ChangeControl.Status.PENDING_APPROVAL
+    cc.reviewed_by = None
+    cc.reviewed_at = None
+    cc.review_comment = ""
+    cc.save(update_fields=["status", "reviewed_by", "reviewed_at", "review_comment", "updated_at"])
+    _reset_tasks_for_review(cc)
+    _log_event(cc, "returned_to_review", f"Change Control returned to review by {user.username}.", actor=user)
+    broadcast_cc_status(cc, message="Change Control returned to review.")
+    return cc
+
+
 @transaction.atomic
 def approve_change_control(cc: ChangeControl, user, comment: str = "") -> ChangeControl:
     if cc.status != ChangeControl.Status.PENDING_APPROVAL:
@@ -179,7 +238,11 @@ def approve_change_control(cc: ChangeControl, user, comment: str = "") -> Change
     cc.review_comment = comment or "Diffs reviewed and approved."
     cc.save(update_fields=["status", "reviewed_by", "reviewed_at", "review_comment", "updated_at"])
 
-    cc.tasks.update(status=Task.Status.APPROVED)
+    tasks_to_approve = cc.tasks.filter(status=Task.Status.IN_CHANGE_CONTROL).select_related("device")
+    for task in tasks_to_approve:
+        task.approved_running_config_hash = _running_config_hash(task.device.running_config)
+        task.save(update_fields=["approved_running_config_hash"])
+    tasks_to_approve.update(status=Task.Status.APPROVED)
     _log_event(cc, "approved", f"Approved by {user.username}. Comment: {cc.review_comment}", actor=user)
     return cc
 
@@ -402,7 +465,72 @@ def _fail_task_unexpectedly(cc: ChangeControl, task: Task, user, exc: Exception)
     return True
 
 
-def _execute_task(cc: ChangeControl, task: Task, user) -> bool:
+def _resubmit_change_control_for_validation(cc: ChangeControl, user, device: Device) -> ChangeControl:
+    cc.refresh_from_db()
+    if cc.status not in (ChangeControl.Status.APPROVED, ChangeControl.Status.EXECUTING):
+        return cc
+    cc.status = ChangeControl.Status.PENDING_APPROVAL
+    cc.submitted_by = user
+    cc.submitted_at = timezone.now()
+    cc.reviewed_by = None
+    cc.reviewed_at = None
+    cc.review_comment = ""
+    cc.save(
+        update_fields=[
+            "status",
+            "submitted_by",
+            "submitted_at",
+            "reviewed_by",
+            "reviewed_at",
+            "review_comment",
+            "updated_at",
+        ]
+    )
+    _reset_tasks_for_review(cc)
+    _log_event(
+        cc,
+        "resubmitted_for_validation",
+        f"Running config changed on {device.hostname} after approval; validation is required again.",
+        actor=user,
+    )
+    broadcast_cc_status(cc, message="Running config changed after approval; validation is required again.")
+    return cc
+
+
+def resubmit_approved_change_controls_for_device(device: Device) -> None:
+    approved_ccs = ChangeControl.objects.filter(
+        status=ChangeControl.Status.APPROVED,
+        tasks__device=device,
+    ).distinct()
+    for cc in approved_ccs:
+        tasks = cc.tasks.filter(device=device).exclude(status__in=_TERMINAL_TASK_STATUSES)
+        for task in tasks:
+            if task.approved_running_config_hash != _running_config_hash(device.running_config):
+                user = cc.reviewed_by or cc.executed_by or cc.created_by
+                _resubmit_change_control_for_validation(cc, user, device)
+                break
+
+
+def _preflight_execution(cc: ChangeControl, tasks: list[Task], user) -> dict | None:
+    if cc.reviewed_at is None:
+        return {}
+    preflight = {}
+    for task in tasks:
+        task.refresh_from_db()
+        if task.status in _TERMINAL_TASK_STATUSES:
+            continue
+        driver = get_driver(task.device)
+        pre_res = driver.get_running_config()
+        preflight[task.id] = (driver, pre_res)
+        if not pre_res.success:
+            continue
+        if task.approved_running_config_hash != _running_config_hash(pre_res.running_config):
+            _resubmit_change_control_for_validation(cc, user, task.device)
+            return None
+    return preflight
+
+
+def _execute_task(cc: ChangeControl, task: Task, user, preflight: dict | None = None) -> bool:
     if _execution_stopped(cc, task):
         raise _ExecutionStopped
     task.refresh_from_db()
@@ -429,8 +557,11 @@ def _execute_task(cc: ChangeControl, task: Task, user) -> bool:
     task.refresh_from_db()
     broadcast_task_status(task)
 
-    driver = get_driver(device)
-    pre_res = driver.get_running_config()
+    if preflight is not None and task.id in preflight:
+        driver, pre_res = preflight[task.id]
+    else:
+        driver = get_driver(device)
+        pre_res = driver.get_running_config()
     if _execution_stopped(cc, task):
         raise _ExecutionStopped
     if not pre_res.success:
@@ -547,9 +678,9 @@ def _execute_task(cc: ChangeControl, task: Task, user) -> bool:
     return True
 
 
-def _execute_task_safely(cc: ChangeControl, task: Task, user) -> bool:
+def _execute_task_safely(cc: ChangeControl, task: Task, user, preflight: dict | None = None) -> bool:
     try:
-        return _execute_task(cc, task, user)
+        return _execute_task(cc, task, user, preflight)
     except _ExecutionStopped:
         raise
     except (SoftTimeLimitExceeded, TimeLimitExceeded):
@@ -559,15 +690,15 @@ def _execute_task_safely(cc: ChangeControl, task: Task, user) -> bool:
         return _fail_task_unexpectedly(cc, task, user, exc)
 
 
-def _execute_device_tasks(cc_id: int, tasks: list[Task], user) -> bool:
+def _execute_device_tasks(cc_id: int, tasks: list[Task], user, preflight: dict | None = None) -> bool:
     cc = ChangeControl.objects.get(pk=cc_id)
     any_failed = False
     for task in tasks:
-        any_failed = _execute_task_safely(cc, task, user) or any_failed
+        any_failed = _execute_task_safely(cc, task, user, preflight) or any_failed
     return any_failed
 
 
-def _execute_tasks_parallel(cc: ChangeControl, tasks: list[Task], user) -> bool | None:
+def _execute_tasks_parallel(cc: ChangeControl, tasks: list[Task], user, preflight: dict | None = None) -> bool | None:
     tasks_by_device: dict[int, list[Task]] = {}
     for task in tasks:
         tasks_by_device.setdefault(task.device_id, []).append(task)
@@ -576,7 +707,7 @@ def _execute_tasks_parallel(cc: ChangeControl, tasks: list[Task], user) -> bool 
         any_failed = False
         try:
             for device_tasks in tasks_by_device.values():
-                any_failed = _execute_device_tasks(cc.pk, device_tasks, user) or any_failed
+                any_failed = _execute_device_tasks(cc.pk, device_tasks, user, preflight) or any_failed
         except _ExecutionStopped:
             return None
         return any_failed
@@ -586,7 +717,7 @@ def _execute_tasks_parallel(cc: ChangeControl, tasks: list[Task], user) -> bool 
     stopped = False
     with ThreadPoolExecutor(max_workers=max_workers) as executor:
         futures = [
-            executor.submit(_execute_device_tasks, cc.pk, device_tasks, user)
+            executor.submit(_execute_device_tasks, cc.pk, device_tasks, user, preflight)
             for device_tasks in tasks_by_device.values()
         ]
         for future in as_completed(futures):
@@ -631,8 +762,11 @@ def execute_change_control(cc: ChangeControl, user, already_started: bool = Fals
     broadcast_cc_status(cc, message=f"Execution started by {username}.")
 
     tasks = list(cc.tasks.select_related("device", "revision").order_by("id"))
+    preflight = _preflight_execution(cc, tasks, user)
+    if preflight is None:
+        return cc
     if cc.execution_mode == ChangeControl.ExecutionMode.PARALLEL and len(tasks) > 1:
-        parallel_result = _execute_tasks_parallel(cc, tasks, user)
+        parallel_result = _execute_tasks_parallel(cc, tasks, user, preflight)
         if parallel_result is None:
             cc.refresh_from_db()
             return cc
@@ -641,7 +775,7 @@ def execute_change_control(cc: ChangeControl, user, already_started: bool = Fals
         any_failed = False
         for task in tasks:
             try:
-                any_failed = _execute_task(cc, task, user) or any_failed
+                any_failed = _execute_task(cc, task, user, preflight) or any_failed
             except _ExecutionStopped:
                 return cc
 

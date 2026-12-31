@@ -5,6 +5,7 @@ from configmanager.models import PlatformChoices
 from .base import DriverResult, NetworkDriver
 import time
 
+
 class SimulatedDriver(NetworkDriver):
     """
     Built-in simulator driver for Arista EOS, Cisco IOS, and Cisco IOS XE.

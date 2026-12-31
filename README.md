@@ -20,6 +20,7 @@ Replica inspired by **Arista CloudVision** to manage the configuration of **Aris
   - Task grouping into a Change Control (`Draft` → `Pending approval` → `Approved` → `Executed`).
   - Choose **sequential** or **parallel** execution; parallel workers run across devices while tasks on the same device stay serialized.
   - Mandatory diff review (explicit validation checkbox + comment required when rejecting).
+  - Unexecuted Change Controls can be returned to draft or review; any running-config change after approval forces revalidation.
   - **Execution impossible while the Change Control is not approved**.
   - Complete audit log of events.
 - **Local authentication & RBAC** (roles can be combined):
@@ -145,6 +146,8 @@ To test error handling when executing a Change Control in simulated mode, add th
 - `GET/POST /api/change-controls/` — Change Control management
 - `POST /api/change-controls/{id}/submit/` — Submits for approval
 - `POST /api/change-controls/{id}/approve/` — Approves after diff review
+- `POST /api/change-controls/{id}/return-to-draft/` — Returns a submitted Change Control to draft
+- `POST /api/change-controls/{id}/return-to-review/` — Returns an approved Change Control to review
 - `POST /api/change-controls/{id}/reject/` — Rejects and releases tasks
 - `POST /api/change-controls/{id}/execute/` — Queues execution of an approved Change Control on Celery (`202 Accepted`)
 - `POST /api/change-controls/{id}/retry/` — Retries a Change Control completed with errors, preserving completed tasks and requeueing failed or interrupted tasks
@@ -153,7 +156,7 @@ To test error handling when executing a Change Control in simulated mode, add th
 
 ## Execution timeouts and recovery
 
-Celery task limits are configurable with `CELERY_TASK_SOFT_TIME_LIMIT` (default `540` seconds) and `CELERY_TASK_TIME_LIMIT` (default `600` seconds). Parallel Change Controls use at most `CELERY_PARALLEL_WORKERS` device workers (default `4`). Unexpected worker exceptions are converted into failed execution states instead of leaving tasks running. Retries preserve completed tasks and check the current device configuration before applying an interrupted task again.
+Celery task limits are configurable with `CELERY_TASK_SOFT_TIME_LIMIT` (default `540` seconds) and `CELERY_TASK_TIME_LIMIT` (default `600` seconds). Before execution and after running-config synchronization, approval hashes are checked; a drift returns the Change Control to `Pending approval` before any apply. Parallel Change Controls use at most `CELERY_PARALLEL_WORKERS` device workers (default `4`). Unexpected worker exceptions are converted into failed execution states instead of leaving tasks running. Retries preserve completed tasks and check the current device configuration before applying an interrupted task again.
 
 Django also reconciles executions whose database activity has exceeded `CELERY_STALE_EXECUTION_TIMEOUT` (default: the hard task limit). The reconciliation runs every `CELERY_STALE_EXECUTION_CHECK_INTERVAL` seconds through Celery Beat, or manually with:
 

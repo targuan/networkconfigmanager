@@ -284,6 +284,20 @@ export class ApiService {
     );
   }
 
+  returnToDraftCC(ccId: number): Observable<ChangeControlDetail> {
+    return this.http.post<ChangeControlDetail>(
+      `/api/change-controls/${ccId}/return-to-draft/`,
+      {},
+    );
+  }
+
+  returnToReviewCC(ccId: number): Observable<ChangeControlDetail> {
+    return this.http.post<ChangeControlDetail>(
+      `/api/change-controls/${ccId}/return-to-review/`,
+      {},
+    );
+  }
+
   approveCC(ccId: number, comment: string): Observable<ChangeControlDetail> {
     return this.http.post<ChangeControlDetail>(
       `/api/change-controls/${ccId}/approve/`,

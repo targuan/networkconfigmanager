@@ -85,6 +85,26 @@
           {{ "ccDetail.submitForApproval" | translate }}
         </button>
       }
+      @if (cc.status === "pending_approval" && canEdit) {
+        <button
+          class="btn btn-outline btn-sm"
+          (click)="returnToDraft()"
+          [disabled]="actionBusy()"
+        >
+          <clr-icon shape="refresh"></clr-icon>
+          {{ "ccDetail.returnToDraft" | translate }}
+        </button>
+      }
+      @if (cc.status === "approved" && canApprove) {
+        <button
+          class="btn btn-outline btn-sm"
+          (click)="returnToReview()"
+          [disabled]="actionBusy()"
+        >
+          <clr-icon shape="refresh"></clr-icon>
+          {{ "ccDetail.returnToReview" | translate }}
+        </button>
+      }
       @if (cc.status === "approved" && canApprove) {
         <button
           class="btn btn-success btn-sm"
