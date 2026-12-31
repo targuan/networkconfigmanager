@@ -3,7 +3,7 @@ from django.utils import timezone
 from configmanager.models import PlatformChoices
 
 from .base import DriverResult, NetworkDriver
-
+import time
 
 class SimulatedDriver(NetworkDriver):
     """
@@ -36,6 +36,7 @@ class SimulatedDriver(NetworkDriver):
     def get_running_config(self) -> DriverResult:
         ts = timezone.now().strftime("%Y-%m-%d %H:%M:%S UTC")
         current = self.device.running_config or ""
+        time.sleep(5)
         return DriverResult(
             success=True,
             message=f"Current configuration retrieved (simulator) from {self.device.hostname}",
@@ -45,6 +46,7 @@ class SimulatedDriver(NetworkDriver):
 
     def apply_config(self, config_text: str) -> DriverResult:
         ts = timezone.now().strftime("%Y-%m-%d %H:%M:%S UTC")
+        time.sleep(20)
         if "__SIMULATE_ERROR__" in (config_text or ""):
             return DriverResult(
                 success=False,
