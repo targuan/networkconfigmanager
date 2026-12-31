@@ -438,6 +438,80 @@ class NetworkConfigManagerWorkflowTests(TestCase):
         self.assertEqual(cc.created_by_id, self.approver.id)
         self.assertEqual(cc.reviewed_by_id, self.approver.id)
 
+    def test_submitted_cc_can_return_to_draft(self):
+        task_id = self._promote(self.eos_device, self.eos_revision)[0]
+        res = self.client.post(
+            "/api/change-controls/",
+            {"title": "Return to draft", "task_ids": [task_id]},
+            format="json",
+        )
+        cc_id = res.data["id"]
+        self.client.post(f"/api/change-controls/{cc_id}/submit/")
+        res = self.client.post(f"/api/change-controls/{cc_id}/return-to-draft/")
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        cc = ChangeControl.objects.get(id=cc_id)
+        task = Task.objects.get(id=task_id)
+        self.assertEqual(cc.status, ChangeControl.Status.DRAFT)
+        self.assertIsNone(cc.submitted_by)
+        self.assertIsNone(cc.submitted_at)
+        self.assertIsNone(cc.reviewed_by)
+        self.assertEqual(task.status, Task.Status.IN_CHANGE_CONTROL)
+        self.assertEqual(task.change_control_id, cc.id)
+        self.assertTrue(cc.events.filter(event_type="returned_to_draft").exists())
+
+    def test_approved_cc_can_return_to_review(self):
+        task_id = self._promote(self.eos_device, self.eos_revision)[0]
+        res = self.client.post(
+            "/api/change-controls/",
+            {"title": "Return to review", "task_ids": [task_id]},
+            format="json",
+        )
+        cc_id = res.data["id"]
+        self.client.post(f"/api/change-controls/{cc_id}/submit/")
+        self._auth(self.approver)
+        self.client.post(f"/api/change-controls/{cc_id}/approve/", {"comment": "OK"}, format="json")
+        res = self.client.post(f"/api/change-controls/{cc_id}/return-to-review/")
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        cc = ChangeControl.objects.get(id=cc_id)
+        task = Task.objects.get(id=task_id)
+        self.assertEqual(cc.status, ChangeControl.Status.PENDING_APPROVAL)
+        self.assertIsNone(cc.reviewed_by)
+        self.assertIsNone(cc.reviewed_at)
+        self.assertEqual(cc.review_comment, "")
+        self.assertEqual(task.status, Task.Status.IN_CHANGE_CONTROL)
+        self.assertEqual(task.approved_running_config_hash, "")
+        self.assertTrue(cc.events.filter(event_type="returned_to_review").exists())
+
+    def test_running_config_change_after_approval_resubmits_cc(self):
+        task_id = self._promote(self.eos_device, self.eos_revision)[0]
+        res = self.client.post(
+            "/api/change-controls/",
+            {"title": "Drift after approval", "task_ids": [task_id]},
+            format="json",
+        )
+        cc_id = res.data["id"]
+        self.client.post(f"/api/change-controls/{cc_id}/submit/")
+        self._auth(self.approver)
+        self.client.post(f"/api/change-controls/{cc_id}/approve/", {"comment": "OK"}, format="json")
+        task = Task.objects.get(id=task_id)
+        self.assertNotEqual(task.approved_running_config_hash, "")
+
+        drifted = "hostname LEAF-01\nvlan 999\n"
+        self.eos_device.running_config = drifted
+        self.eos_device.save(update_fields=["running_config"])
+        res = self.client.post(f"/api/change-controls/{cc_id}/execute/")
+        self.assertEqual(res.status_code, status.HTTP_202_ACCEPTED)
+        self.assertEqual(res.data["status"], ChangeControl.Status.PENDING_APPROVAL)
+        cc = ChangeControl.objects.get(id=cc_id)
+        task.refresh_from_db()
+        self.eos_device.refresh_from_db()
+        self.assertEqual(cc.status, ChangeControl.Status.PENDING_APPROVAL)
+        self.assertIsNone(cc.reviewed_by)
+        self.assertEqual(task.status, Task.Status.IN_CHANGE_CONTROL)
+        self.assertEqual(self.eos_device.running_config, drifted)
+        self.assertNotEqual(self.eos_device.running_config, task.proposed_config)
+        self.assertTrue(cc.events.filter(event_type="resubmitted_for_validation").exists())
+
     def test_execute_enqueues_celery_task_async(self):
         task_id = self._promote(self.eos_device, self.eos_revision)[0]
         r_cc = self.client.post(
@@ -1387,6 +1461,24 @@ class ExecutionCancellationTests(TestCase):
         self.assertEqual(completed.status, Task.Status.COMPLETED)
         driver.apply_config.assert_not_called()
 
+    def test_device_sync_resubmits_approved_cc(self):
+        self.cc.status = ChangeControl.Status.APPROVED
+        self.cc.reviewed_by = self.approver
+        self.cc.reviewed_at = timezone.now()
+        self.cc.save(update_fields=["status", "reviewed_by", "reviewed_at"])
+        self.task.status = Task.Status.APPROVED
+        self.task.approved_running_config_hash = "old-hash"
+        self.task.save(update_fields=["status", "approved_running_config_hash"])
+        self.device.running_config = "hostname CHANGED\n"
+        self.device.save(update_fields=["running_config"])
+        update_device_sync_status(self.device)
+        self.cc.refresh_from_db()
+        self.task.refresh_from_db()
+        self.assertEqual(self.cc.status, ChangeControl.Status.PENDING_APPROVAL)
+        self.assertEqual(self.task.status, Task.Status.IN_CHANGE_CONTROL)
+        self.assertEqual(self.task.approved_running_config_hash, "")
+        self.assertTrue(self.cc.events.filter(event_type="resubmitted_for_validation").exists())
+
     def test_stale_execution_is_failed_and_revoked(self):
         old = timezone.now() - timedelta(seconds=120)
         ChangeControl.objects.filter(pk=self.cc.pk).update(updated_at=old)
@@ -1419,7 +1511,7 @@ class ParallelExecutionTests(SimpleTestCase):
         cc = MagicMock(pk=42)
         tasks = [MagicMock(device_id=1), MagicMock(device_id=2)]
 
-        def run_device(cc_id, device_tasks, user):
+        def run_device(cc_id, device_tasks, user, preflight=None):
             barrier.wait(timeout=5)
             return False
 
@@ -1442,7 +1534,7 @@ class ParallelExecutionTests(SimpleTestCase):
         ]
         groups = []
 
-        def run_device(cc_id, device_tasks, user):
+        def run_device(cc_id, device_tasks, user, preflight=None):
             groups.append(tuple(task.id for task in device_tasks))
             return False
 

@@ -12,6 +12,7 @@ Modifying network device configuration has a direct impact on production. A stri
 - **Three roles**: `OPERATOR` (device, configlet and task management; change control submission), `APPROVER` (diff review, approval, rejection, execution), `ADMIN` (full access).
 - A **Change Control** groups tasks and follows the `Draft → Pending approval → Approved → Executed` cycle.
 - **Approvers may approve their own Change Control**; the Approver or Administrator role remains mandatory.
+- Unexecuted Change Controls can return to draft or review. Running-config drift after approval invalidates the approval and requires revalidation.
 - **Mandatory diff review**: explicit validation checkbox; a rejection requires a comment.
 - **Execution impossible** while the change control is not approved.
 - **Complete audit log** of events.

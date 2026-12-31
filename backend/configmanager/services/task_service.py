@@ -32,6 +32,9 @@ def update_device_sync_status(device: Device) -> None:
         _, stats = compute_diff(device.running_config, device.intended_config)
         device.status = Device.SyncStatus.OUT_OF_SYNC if stats["has_changes"] else Device.SyncStatus.IN_SYNC
     device.save(update_fields=["intended_config", "status", "updated_at"])
+    from .change_control_service import resubmit_approved_change_controls_for_device
+
+    resubmit_approved_change_controls_for_device(device)
 
 
 def _supersede_pending_tasks(device: Device) -> None:

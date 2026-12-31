@@ -346,6 +346,7 @@ class Task(models.Model):
     proposed_config = models.TextField(blank=True, default="")
     diff_unified = models.TextField(blank=True, default="")
     diff_stats = models.JSONField(default=dict, blank=True)
+    approved_running_config_hash = models.CharField(max_length=64, blank=True, default="")
 
     execution_log = models.TextField(blank=True, default="")
     error_message = models.TextField(blank=True, default="")

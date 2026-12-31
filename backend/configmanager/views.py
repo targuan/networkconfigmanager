@@ -46,6 +46,8 @@ from .services.change_control_service import (
     queue_change_control_execution,
     reject_change_control,
     remove_task_from_change_control,
+    return_change_control_to_draft,
+    return_change_control_to_review,
     retry_change_control_execution,
     submit_change_control,
 )
@@ -635,6 +637,24 @@ class ChangeControlViewSet(viewsets.ModelViewSet):
         cc = self.get_object()
         try:
             cc = submit_change_control(cc, request.user)
+        except ChangeControlError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        return Response(ChangeControlDetailSerializer(cc, context={"request": request}).data)
+
+    @action(detail=True, methods=["post"], url_path="return-to-draft", permission_classes=[IsOperatorOrAdmin])
+    def return_to_draft(self, request, pk=None):
+        cc = self.get_object()
+        try:
+            cc = return_change_control_to_draft(cc, request.user)
+        except ChangeControlError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        return Response(ChangeControlDetailSerializer(cc, context={"request": request}).data)
+
+    @action(detail=True, methods=["post"], url_path="return-to-review", permission_classes=[IsApproverOrAdmin])
+    def return_to_review(self, request, pk=None):
+        cc = self.get_object()
+        try:
+            cc = return_change_control_to_review(cc, request.user)
         except ChangeControlError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
         return Response(ChangeControlDetailSerializer(cc, context={"request": request}).data)

@@ -155,7 +155,8 @@ export class ChangeControlDetailComponent implements OnInit, OnDestroy {
             this.translate.instant("ccDetail.executedWithErrors"),
           );
         }
-        // Reload full detail once at the end to sync audit timeline and final diff stats.
+      }
+      if (event.type === "cc_finished" || event.status === "pending_approval") {
         this.load();
       }
       return;
@@ -320,6 +321,44 @@ export class ChangeControlDetailComponent implements OnInit, OnDestroy {
         this.toast.error(
           err?.error?.detail ||
             this.translate.instant("ccDetail.executionModeError"),
+        );
+      },
+    });
+  }
+
+  returnToDraft(): void {
+    if (!confirm(this.translate.instant("ccDetail.confirmReturnToDraft")))
+      return;
+    this.actionBusy.set(true);
+    this.api.returnToDraftCC(this.ccId).subscribe({
+      next: (updated) => {
+        this.cc.set(updated);
+        this.actionBusy.set(false);
+        this.toast.success(this.translate.instant("ccDetail.returnedToDraft"));
+      },
+      error: (err) => {
+        this.actionBusy.set(false);
+        this.toast.error(
+          err?.error?.detail || this.translate.instant("ccDetail.returnError"),
+        );
+      },
+    });
+  }
+
+  returnToReview(): void {
+    if (!confirm(this.translate.instant("ccDetail.confirmReturnToReview")))
+      return;
+    this.actionBusy.set(true);
+    this.api.returnToReviewCC(this.ccId).subscribe({
+      next: (updated) => {
+        this.cc.set(updated);
+        this.actionBusy.set(false);
+        this.toast.success(this.translate.instant("ccDetail.returnedToReview"));
+      },
+      error: (err) => {
+        this.actionBusy.set(false);
+        this.toast.error(
+          err?.error?.detail || this.translate.instant("ccDetail.returnError"),
         );
       },
     });

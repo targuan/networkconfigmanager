@@ -56,6 +56,7 @@ The `backend` service must be reachable under this name on the Docker/Kubernetes
 
 - Long-running task executions are delegated to **Celery** (separate worker, `RUN_MIGRATIONS=false`).
 - **Redis** acts as Celery broker and Django Channels channel layer.
+- Change Control approvals are bound to running-config hashes; drift returns the Change Control to review before execution.
 - **Flower** provides Celery monitoring on the internal `flower:5555` service, without a public host port or Ingress.
 - Channels consumers push logs and statuses to the frontend via WebSockets.
 
