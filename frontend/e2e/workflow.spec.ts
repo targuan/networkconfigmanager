@@ -77,6 +77,20 @@ test.describe("Critical workflow", () => {
 
     const taskCards = page.locator('[data-task-id][draggable="true"]');
     await expect(taskCards).toHaveCount(2);
+    const taskDiffs = page.locator("[data-task-id] app-diff-viewer");
+    await expect(taskDiffs).toHaveCount(2);
+
+    await taskCards.nth(0).locator(".clr-accordion-header-button").click();
+    await expect(taskCards.nth(0).locator("app-diff-viewer")).toHaveCount(0);
+    await expect(taskCards.nth(1).locator("app-diff-viewer")).toBeVisible();
+
+    await page
+      .getByRole("button", { name: "Collapse all", exact: true })
+      .click();
+    await expect(taskDiffs).toHaveCount(0);
+    await page.getByRole("button", { name: "Expand all", exact: true }).click();
+    await expect(taskDiffs).toHaveCount(2);
+
     const originalOrder = await taskCards.evaluateAll((cards) =>
       cards.map((card) => card.getAttribute("data-task-id")),
     );

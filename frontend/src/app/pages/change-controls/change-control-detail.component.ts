@@ -12,9 +12,11 @@ import { DatePipe, NgClass } from "@angular/common";
 import { FormsModule } from "@angular/forms";
 import { ActivatedRoute, Router } from "@angular/router";
 import { ClrAlertModule, ClrModalModule } from "@clr/angular";
+import { ClrAccordionModule } from "@clr/angular/accordion";
 import {
   ClarityIcons,
   ClrIcon,
+  angleIcon,
   checkCircleIcon,
   playIcon,
   plusIcon,
@@ -43,6 +45,7 @@ import { BreadcrumbsComponent } from "../../components/breadcrumbs/breadcrumbs.c
     NgClass,
     FormsModule,
     ClrAlertModule,
+    ClrAccordionModule,
     ClrModalModule,
     ClrIcon,
     DiffViewerComponent,
@@ -54,6 +57,7 @@ import { BreadcrumbsComponent } from "../../components/breadcrumbs/breadcrumbs.c
 export class ChangeControlDetailComponent implements OnInit, OnDestroy {
   constructor() {
     ClarityIcons.addIcons(
+      angleIcon,
       checkCircleIcon,
       playIcon,
       plusIcon,
@@ -76,6 +80,7 @@ export class ChangeControlDetailComponent implements OnInit, OnDestroy {
   toAddIds = new Set<number>();
   draggingTaskId: number | null = null;
   dragOverTaskId: number | null = null;
+  collapsedTaskIds = signal<ReadonlySet<number>>(new Set());
 
   private route = inject(ActivatedRoute);
   private router = inject(Router);
@@ -289,6 +294,46 @@ export class ChangeControlDetailComponent implements OnInit, OnDestroy {
           err?.error?.detail || this.translate.instant("ccDetail.genericError"),
         ),
     });
+  }
+
+  isTaskCollapsed(taskId: number): boolean {
+    return this.collapsedTaskIds().has(taskId);
+  }
+
+  onTaskPanelOpenChange(taskId: number, open: boolean): void {
+    this.collapsedTaskIds.update((collapsed) => {
+      const updated = new Set(collapsed);
+      if (open) updated.delete(taskId);
+      else updated.add(taskId);
+      return updated;
+    });
+  }
+
+  collapseAllTasks(): void {
+    const cc = this.cc();
+    if (cc) {
+      this.collapsedTaskIds.set(new Set(cc.tasks.map((task) => task.id)));
+    }
+  }
+
+  expandAllTasks(): void {
+    this.collapsedTaskIds.set(new Set());
+  }
+
+  allTasksCollapsed(): boolean {
+    const cc = this.cc();
+    const collapsed = this.collapsedTaskIds();
+    return Boolean(
+      cc?.tasks.length && cc.tasks.every((task) => collapsed.has(task.id)),
+    );
+  }
+
+  allTasksExpanded(): boolean {
+    const cc = this.cc();
+    const collapsed = this.collapsedTaskIds();
+    return Boolean(
+      cc?.tasks.length && cc.tasks.every((task) => !collapsed.has(task.id)),
+    );
   }
 
   onTaskDragStart(event: DragEvent, taskId: number): void {

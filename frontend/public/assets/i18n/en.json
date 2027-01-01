@@ -364,6 +364,8 @@
     "pageAutoUpdate": "… The page updates automatically.",
     "reviewCommentFrom": "Comment from {{user}}:",
     "associatedTasks": "Associated tasks & diffs ({{count}})",
+    "collapseAll": "Collapse all",
+    "expandAll": "Expand all",
     "noTasks": "No task in this Change Control.",
     "remove": "Remove",
     "auditLog": "Audit log",
