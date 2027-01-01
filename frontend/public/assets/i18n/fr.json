@@ -364,6 +364,8 @@
     "pageAutoUpdate": "… La page se met à jour automatiquement.",
     "reviewCommentFrom": "Commentaire de {{user}} :",
     "associatedTasks": "Tâches & diffs associés ({{count}})",
+    "collapseAll": "Tout replier",
+    "expandAll": "Tout déplier",
     "noTasks": "Aucune tâche dans ce Change Control.",
     "remove": "Retirer",
     "auditLog": "Journal d'audit",
