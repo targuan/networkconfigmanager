@@ -257,6 +257,16 @@ export class ApiService {
     );
   }
 
+  reorderCCTasks(
+    ccId: number,
+    taskIds: number[],
+  ): Observable<ChangeControlDetail> {
+    return this.http.post<ChangeControlDetail>(
+      `/api/change-controls/${ccId}/reorder-tasks/`,
+      { task_ids: taskIds },
+    );
+  }
+
   addTasksToCC(
     ccId: number,
     taskIds: number[],

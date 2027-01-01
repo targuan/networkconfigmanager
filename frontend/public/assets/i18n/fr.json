@@ -373,6 +373,8 @@
     "executedSuccess": "Change Control exécuté avec succès sur tous les équipements !",
     "executedWithErrors": "Exécution terminée avec des erreurs. Consultez les logs ci-dessous.",
     "tasksAdded": "Tâche(s) ajoutée(s).",
+    "dragToReorder": "Glisser-déposer pour réorganiser les tâches",
+    "tasksReordered": "Ordre des tâches mis à jour.",
     "approvedSuccess": "Change Control approuvé ! Prêt à être exécuté.",
     "rejectedSuccess": "Change Control rejeté. Les tâches ont été remises en attente.",
     "confirmExecute": "Confirmer l'exécution de ce Change Control sur les équipements cibles ?",

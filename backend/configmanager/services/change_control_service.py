@@ -5,6 +5,7 @@ from datetime import timedelta
 
 from django.conf import settings
 from django.db import transaction
+from django.db.models import Max
 from django.utils import timezone
 from amqp.exceptions import AMQPError
 from celery.exceptions import SoftTimeLimitExceeded, TimeLimitExceeded
@@ -119,16 +120,21 @@ def add_tasks_to_change_control(cc: ChangeControl, task_ids: list[int], user) ->
     tasks = list(Task.objects.select_related("device").filter(id__in=task_ids))
     if len(tasks) != len(set(task_ids)):
         raise ChangeControlError("One or more requested tasks were not found.")
+    tasks_by_id = {task.id: task for task in tasks}
+    next_position = (cc.tasks.aggregate(max_position=Max("change_control_position"))["max_position"] or 0) + 1
 
     attached: list[Task] = []
-    for task in tasks:
+    for task_id in task_ids:
+        task = tasks_by_id[task_id]
         if task.status != Task.Status.PENDING or task.change_control_id is not None:
             raise ChangeControlError(
                 f"Task #{task.id} ({task.device.hostname}) is not available (status: {task.get_status_display()})."
             )
         task.change_control = cc
         task.status = Task.Status.IN_CHANGE_CONTROL
-        task.save(update_fields=["change_control", "status", "updated_at"])
+        task.change_control_position = next_position
+        next_position += 1
+        task.save(update_fields=["change_control", "status", "change_control_position", "updated_at"])
         attached.append(task)
 
     _log_event(
@@ -149,8 +155,31 @@ def remove_task_from_change_control(cc: ChangeControl, task: Task, user) -> None
 
     task.change_control = None
     task.status = Task.Status.PENDING
-    task.save(update_fields=["change_control", "status", "updated_at"])
+    task.change_control_position = None
+    task.save(update_fields=["change_control", "status", "change_control_position", "updated_at"])
     _log_event(cc, "task_removed", f"Task #{task.id} ({task.device.hostname}) removed.", actor=user)
+
+
+@transaction.atomic
+def reorder_change_control_tasks(cc: ChangeControl, task_ids: list[int], user) -> ChangeControl:
+    if cc.status != ChangeControl.Status.DRAFT:
+        raise ChangeControlError("Cannot reorder tasks: the Change Control is no longer in draft.")
+    if not isinstance(task_ids, list) or any(
+        not isinstance(task_id, int) or isinstance(task_id, bool) for task_id in task_ids
+    ):
+        raise ChangeControlError("task_ids must be a list of task IDs.")
+
+    tasks = list(cc.tasks.all())
+    expected_ids = {task.id for task in tasks}
+    if len(task_ids) != len(tasks) or len(set(task_ids)) != len(task_ids) or set(task_ids) != expected_ids:
+        raise ChangeControlError("task_ids must contain every Change Control task exactly once.")
+
+    positions = {task_id: position for position, task_id in enumerate(task_ids, start=1)}
+    for task in tasks:
+        task.change_control_position = positions[task.id]
+        task.save(update_fields=["change_control_position", "updated_at"])
+    _log_event(cc, "tasks_reordered", f"Task order updated by {user.username}.", actor=user)
+    return cc
 
 
 @transaction.atomic
@@ -761,7 +790,7 @@ def execute_change_control(cc: ChangeControl, user, already_started: bool = Fals
     _log_event(cc, "execution_started", f"Execution started by {username} (Celery worker).", actor=user)
     broadcast_cc_status(cc, message=f"Execution started by {username}.")
 
-    tasks = list(cc.tasks.select_related("device", "revision").order_by("id"))
+    tasks = list(cc.ordered_tasks)
     preflight = _preflight_execution(cc, tasks, user)
     if preflight is None:
         return cc

@@ -58,19 +58,47 @@ test.describe("Critical workflow", () => {
     await expect(rowV2.getByText("Intended", { exact: true })).toBeVisible();
   });
 
-  test("operator creates and submits a change control from a pending task", async ({
+  test("operator reorders and submits a change control from pending tasks", async ({
     page,
   }) => {
     await login(page, "operator", "operator123");
 
-    await page.goto("/tasks");
-    await page.locator('clr-dg-row input[type="checkbox"]').first().check();
+    await page.goto("/tasks?status=pending");
+    const pendingTasks = page.locator('clr-dg-row input[type="checkbox"]');
+    await expect(pendingTasks).toHaveCount(2);
+    await pendingTasks.nth(0).check();
+    await pendingTasks.nth(1).check();
     await page.getByRole("button", { name: /Create a Change Control/ }).click();
     await page.locator("#field-3").fill("E2E test change control");
     await page
       .getByRole("button", { name: "Create the Change Control" })
       .click();
     await page.waitForURL("**/change-controls/*");
+
+    const taskCards = page.locator('[data-task-id][draggable="true"]');
+    await expect(taskCards).toHaveCount(2);
+    const originalOrder = await taskCards.evaluateAll((cards) =>
+      cards.map((card) => card.getAttribute("data-task-id")),
+    );
+    const dataTransfer = await page.evaluateHandle(() => new DataTransfer());
+    await taskCards.nth(0).dispatchEvent("dragstart", { dataTransfer });
+    await taskCards.nth(1).dispatchEvent("dragover", { dataTransfer });
+    const reorderResponse = page.waitForResponse(
+      (response) =>
+        response.url().endsWith("/reorder-tasks/") &&
+        response.request().method() === "POST",
+    );
+    await taskCards.nth(1).dispatchEvent("drop", { dataTransfer });
+    expect((await reorderResponse).status()).toBe(200);
+
+    await expect
+      .poll(() =>
+        taskCards.evaluateAll((cards) =>
+          cards.map((card) => card.getAttribute("data-task-id")),
+        ),
+      )
+      .toEqual([originalOrder[1], originalOrder[0]]);
+    await expect(page.getByText("Task order updated.")).toBeVisible();
 
     await page.getByRole("button", { name: "Submit for approval" }).click();
     await expect(

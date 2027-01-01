@@ -277,6 +277,10 @@ class ChangeControl(models.Model):
     class Meta:
         ordering = ["-created_at"]
 
+    @property
+    def ordered_tasks(self):
+        return self.tasks.select_related("device", "revision").order_by("change_control_position", "id")
+
     def __str__(self) -> str:
         return f"CC-{self.id}: {self.title} [{self.get_status_display()}]"
 
@@ -358,6 +362,7 @@ class Task(models.Model):
         on_delete=models.SET_NULL,
         related_name="tasks",
     )
+    change_control_position = models.PositiveIntegerField(null=True, blank=True)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         null=True,

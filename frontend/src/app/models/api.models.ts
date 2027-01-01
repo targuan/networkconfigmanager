@@ -175,6 +175,7 @@ export interface TaskSummary {
   diff_stats: DiffStats;
   change_control: number | null;
   change_control_title: string | null;
+  change_control_position?: number | null;
   created_by_username: string;
   created_at: string;
   updated_at: string;
