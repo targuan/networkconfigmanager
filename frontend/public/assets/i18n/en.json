@@ -373,6 +373,8 @@
     "executedSuccess": "Change Control executed successfully on all devices!",
     "executedWithErrors": "Execution finished with errors. Check the logs below.",
     "tasksAdded": "Task(s) added.",
+    "dragToReorder": "Drag and drop to reorder tasks",
+    "tasksReordered": "Task order updated.",
     "approvedSuccess": "Change Control approved! Ready to be executed.",
     "rejectedSuccess": "Change Control rejected. Tasks have been returned to pending.",
     "confirmExecute": "Confirm execution of this Change Control on the target devices?",

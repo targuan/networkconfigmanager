@@ -419,6 +419,66 @@ class NetworkConfigManagerWorkflowTests(TestCase):
         self.assertEqual(res.status_code, status.HTTP_200_OK)
         self.assertEqual(ChangeControl.objects.get(id=cc_id).execution_mode, "parallel")
 
+    def test_reordered_tasks_execute_in_change_control_order(self):
+        first_task_id = self._promote(self.eos_device, self.eos_revision)[0]
+        second_task = Task.objects.create(
+            device=self.ios_device,
+            proposed_config="hostname SW-IOS-01\nvlan 20\n",
+        )
+        res = self.client.post(
+            "/api/change-controls/",
+            {"title": "Ordered CC", "task_ids": [first_task_id, second_task.id]},
+            format="json",
+        )
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED)
+        cc_id = res.data["id"]
+        self.assertEqual([task["id"] for task in res.data["tasks"]], [first_task_id, second_task.id])
+        self.assertEqual(Task.objects.get(id=first_task_id).change_control_position, 1)
+        self.assertEqual(Task.objects.get(id=second_task.id).change_control_position, 2)
+
+        bad_res = self.client.post(
+            f"/api/change-controls/{cc_id}/reorder-tasks/",
+            {"task_ids": [first_task_id, first_task_id]},
+            format="json",
+        )
+        self.assertEqual(bad_res.status_code, status.HTTP_400_BAD_REQUEST)
+        res = self.client.post(
+            f"/api/change-controls/{cc_id}/reorder-tasks/",
+            {"task_ids": [second_task.id, first_task_id]},
+            format="json",
+        )
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertEqual([task["id"] for task in res.data["tasks"]], [second_task.id, first_task_id])
+        self.assertEqual(Task.objects.get(id=second_task.id).change_control_position, 1)
+        self.assertEqual(Task.objects.get(id=first_task_id).change_control_position, 2)
+
+        self.client.post(f"/api/change-controls/{cc_id}/submit/")
+        self._auth(self.approver)
+        self.client.post(f"/api/change-controls/{cc_id}/approve/", {"comment": "OK"}, format="json")
+        apply_order = []
+
+        def make_driver(device):
+            driver = MagicMock()
+            driver.get_running_config.return_value = MagicMock(
+                success=True,
+                running_config=device.running_config,
+                message="ok",
+                log="",
+            )
+
+            def apply(config_text):
+                apply_order.append(device.hostname)
+                return MagicMock(success=True, running_config=config_text, message="ok", log="")
+
+            driver.apply_config.side_effect = apply
+            return driver
+
+        with patch("configmanager.services.change_control_service.get_driver", side_effect=make_driver):
+            res = self.client.post(f"/api/change-controls/{cc_id}/execute/")
+        self.assertEqual(res.status_code, status.HTTP_202_ACCEPTED)
+        self.assertEqual(res.data["status"], ChangeControl.Status.COMPLETED)
+        self.assertEqual(apply_order, [self.ios_device.hostname, self.eos_device.hostname])
+
     def test_creator_with_approver_role_can_self_approve(self):
         task_id = self._promote(self.eos_device, self.eos_revision)[0]
         self.approver.roles.add(Role.objects.get(name=Role.Name.OPERATOR))

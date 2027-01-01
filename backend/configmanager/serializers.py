@@ -234,6 +234,7 @@ class TaskListSerializer(serializers.ModelSerializer):
             "diff_stats",
             "change_control",
             "change_control_title",
+            "change_control_position",
             "created_by_username",
             "created_at",
             "updated_at",
@@ -307,7 +308,7 @@ class ChangeControlListSerializer(serializers.ModelSerializer):
 
 
 class ChangeControlDetailSerializer(ChangeControlListSerializer):
-    tasks = TaskDetailSerializer(many=True, read_only=True)
+    tasks = TaskDetailSerializer(source="ordered_tasks", many=True, read_only=True)
     events = ChangeControlEventSerializer(many=True, read_only=True)
     can_approve = serializers.SerializerMethodField()
 

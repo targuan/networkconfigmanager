@@ -46,6 +46,7 @@ from .services.change_control_service import (
     queue_change_control_execution,
     reject_change_control,
     remove_task_from_change_control,
+    reorder_change_control_tasks,
     return_change_control_to_draft,
     return_change_control_to_review,
     retry_change_control_execution,
@@ -627,6 +628,16 @@ class ChangeControlViewSet(viewsets.ModelViewSet):
             return Response({"detail": "Task not found."}, status=status.HTTP_404_NOT_FOUND)
         try:
             remove_task_from_change_control(cc, task, request.user)
+        except ChangeControlError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        cc.refresh_from_db()
+        return Response(ChangeControlDetailSerializer(cc, context={"request": request}).data)
+
+    @action(detail=True, methods=["post"], url_path="reorder-tasks", permission_classes=[IsOperatorOrAdmin])
+    def reorder_tasks(self, request, pk=None):
+        cc = self.get_object()
+        try:
+            cc = reorder_change_control_tasks(cc, request.data.get("task_ids"), request.user)
         except ChangeControlError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
         cc.refresh_from_db()

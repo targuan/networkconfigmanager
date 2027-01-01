@@ -74,6 +74,8 @@ export class ChangeControlDetailComponent implements OnInit, OnDestroy {
   addModalOpen = model(false);
   availableTasks = signal<TaskSummary[]>([]);
   toAddIds = new Set<number>();
+  draggingTaskId: number | null = null;
+  dragOverTaskId: number | null = null;
 
   private route = inject(ActivatedRoute);
   private router = inject(Router);
@@ -286,6 +288,65 @@ export class ChangeControlDetailComponent implements OnInit, OnDestroy {
         this.toast.error(
           err?.error?.detail || this.translate.instant("ccDetail.genericError"),
         ),
+    });
+  }
+
+  onTaskDragStart(event: DragEvent, taskId: number): void {
+    const cc = this.cc();
+    if (!cc || cc.status !== "draft" || !this.canEdit || this.actionBusy()) {
+      event.preventDefault();
+      return;
+    }
+    this.draggingTaskId = taskId;
+    if (event.dataTransfer) {
+      event.dataTransfer.effectAllowed = "move";
+      event.dataTransfer.setData("text/plain", String(taskId));
+    }
+  }
+
+  onTaskDragOver(event: DragEvent, taskId: number): void {
+    if (this.draggingTaskId === null || this.draggingTaskId === taskId) return;
+    event.preventDefault();
+    this.dragOverTaskId = taskId;
+    if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+  }
+
+  onTaskDrop(event: DragEvent, targetTaskId: number): void {
+    event.preventDefault();
+    const sourceTaskId = this.draggingTaskId;
+    this.onTaskDragEnd();
+    if (sourceTaskId === null || sourceTaskId === targetTaskId) return;
+    const cc = this.cc();
+    if (!cc) return;
+    const tasks = [...cc.tasks];
+    const sourceIndex = tasks.findIndex((task) => task.id === sourceTaskId);
+    const targetIndex = tasks.findIndex((task) => task.id === targetTaskId);
+    if (sourceIndex < 0 || targetIndex < 0) return;
+    const [moved] = tasks.splice(sourceIndex, 1);
+    tasks.splice(targetIndex, 0, moved);
+    this.reorderTasks(tasks.map((task) => task.id));
+  }
+
+  onTaskDragEnd(): void {
+    this.draggingTaskId = null;
+    this.dragOverTaskId = null;
+  }
+
+  private reorderTasks(taskIds: number[]): void {
+    this.actionBusy.set(true);
+    this.api.reorderCCTasks(this.ccId, taskIds).subscribe({
+      next: (updated) => {
+        this.cc.set(updated);
+        this.actionBusy.set(false);
+        this.toast.success(this.translate.instant("ccDetail.tasksReordered"));
+      },
+      error: (err) => {
+        this.actionBusy.set(false);
+        this.toast.error(
+          err?.error?.detail || this.translate.instant("ccDetail.genericError"),
+        );
+        this.load();
+      },
     });
   }
 
