@@ -125,10 +125,7 @@ def _prepare_and_dispatch(step: TaskStep) -> None:
         if step.status != TaskStep.Status.WAITING:
             step.status = TaskStep.Status.WAITING
             step.started_at = step.started_at or now
-            if step.wait_condition == TaskStep.WaitCondition.TIME:
-                step.resume_at = now + timedelta(seconds=step.wait_seconds or 0)
-            else:
-                step.resume_at = now
+            step.resume_at = now + timedelta(seconds=step.wait_seconds or 0)
             step.execution_lease_until = None
             step.save(update_fields=["status", "started_at", "resume_at", "execution_lease_until", "updated_at"])
         _save_task(task, Task.Status.WAITING)

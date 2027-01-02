@@ -293,7 +293,16 @@
     "maxWaitSeconds": "Attente maximale (secondes)",
     "startImmediately": "Démarrer immédiatement",
     "createSteppedSubmit": "Créer la tâche étagée",
-    "steppedCreated": "Tâche étagée #{{id}} créée."
+    "steppedCreated": "Tâche étagée #{{id}} créée.",
+    "osImageUrl": "URL de l’image OS",
+    "osTargetVersion": "Version OS cible",
+    "osBootVariable": "Préfixe de commande de boot",
+    "osUpgradeWorkflow": "Workflow d’upgrade",
+    "osStepDownload": "Télécharger l’image OS",
+    "osStepBoot": "Mettre à jour la variable de boot",
+    "osStepReboot": "Envoyer la commande de reboot",
+    "osStepWait": "Attendre le retour de l’équipement",
+    "osStepVerify": "Vérifier la conformité"
   },
   "taskDetail": {
     "taskLabel": "Tâche",

@@ -244,6 +244,17 @@ export interface CreateSteppedTaskPayload {
   steps: TaskStepInput[];
 }
 
+export interface CreateOsUpgradeTaskPayload {
+  device: number;
+  image_url: string;
+  target_version: string;
+  boot_variable: string;
+  description?: string;
+  start?: boolean;
+  probe_interval_seconds: number;
+  max_wait_seconds: number;
+}
+
 export interface TaskDetail extends TaskSummary {
   previous_config: string;
   proposed_config: string;

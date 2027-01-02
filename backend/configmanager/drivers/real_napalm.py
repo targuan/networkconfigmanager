@@ -138,3 +138,70 @@ class NapalmDriver(NetworkDriver):
                 error=str(exc),
                 log=f"[{ts}] [NAPALM] ERROR: {exc}",
             )
+
+    def download_os(self, image_url: str, filename: str) -> DriverResult:
+        try:
+            with self._connected() as conn:
+                output = conn.cli(f"copy {image_url} flash:{filename}")
+            return DriverResult(
+                success=True,
+                message=f"OS image {filename} downloaded via Napalm on {self.device.hostname}",
+                log=str(output),
+                metadata={"filename": filename},
+            )
+        except Exception as exc:
+            return DriverResult(
+                success=False, message=f"Napalm OS download failed on {self.device.hostname}", error=str(exc)
+            )
+
+    def set_boot_variable(self, variable: str, image_name: str) -> DriverResult:
+        try:
+            with self._connected() as conn:
+                output = conn.cli(["configure terminal", f"{variable} flash:{image_name}", "end", "write memory"])
+            self.device.boot_image = image_name
+            self.device.save(update_fields=["boot_image", "updated_at"])
+            return DriverResult(
+                success=True,
+                message=f"Boot variable set to {image_name} via Napalm on {self.device.hostname}",
+                log=str(output),
+                metadata={"filename": image_name},
+            )
+        except Exception as exc:
+            return DriverResult(
+                success=False, message=f"Napalm boot variable update failed on {self.device.hostname}", error=str(exc)
+            )
+
+    def reboot(self, target_version: str = "") -> DriverResult:
+        try:
+            with self._connected() as conn:
+                output = conn.cli("reload")
+            return DriverResult(
+                success=True,
+                message=f"Reload command sent via Napalm to {self.device.hostname}",
+                log=str(output),
+                metadata={"reboot_wait_seconds": 30},
+            )
+        except Exception as exc:
+            return DriverResult(
+                success=False, message=f"Napalm reload failed on {self.device.hostname}", error=str(exc)
+            )
+
+    def get_os_version(self) -> DriverResult:
+        try:
+            with self._connected() as conn:
+                facts = conn.get_facts()
+            version = facts.get("os_version", "") if isinstance(facts, dict) else ""
+            if not version:
+                return DriverResult(success=False, message="Unable to parse OS version", error=str(facts))
+            return DriverResult(
+                success=True,
+                message=f"OS version retrieved: {version}",
+                log=str(facts),
+                metadata={"version": version},
+            )
+        except Exception as exc:
+            return DriverResult(
+                success=False,
+                message=f"Unable to retrieve Napalm OS version from {self.device.hostname}",
+                error=str(exc),
+            )

@@ -1,6 +1,8 @@
+from datetime import timedelta
+
 from django.utils import timezone
 
-from configmanager.models import PlatformChoices
+from configmanager.models import Device, PlatformChoices
 
 from .base import DriverResult, NetworkDriver
 import time
@@ -34,10 +36,29 @@ class SimulatedDriver(NetworkDriver):
             metadata={"mode": "simulated", "platform": self.device.platform},
         )
 
+    def _reboot_pending(self) -> bool:
+        pending_until = self.device.reboot_pending_until
+        if not pending_until:
+            return False
+        if timezone.now() < pending_until:
+            return True
+        self.device.reboot_pending_until = None
+        self.device.save(update_fields=["reboot_pending_until", "updated_at"])
+        return False
+
     def get_running_config(self) -> DriverResult:
         ts = timezone.now().strftime("%Y-%m-%d %H:%M:%S UTC")
+        was_rebooting = bool(self.device.reboot_pending_until)
+        if self._reboot_pending():
+            return DriverResult(
+                success=False,
+                message=f"{self.device.hostname} is rebooting",
+                error="Device is rebooting",
+                log=f"[{ts}] [SIMULATOR] Device is unavailable during reboot",
+            )
         current = self.device.running_config or ""
-        time.sleep(5)
+        if not was_rebooting:
+            time.sleep(5)
         return DriverResult(
             success=True,
             message=f"Current configuration retrieved (simulator) from {self.device.hostname}",
@@ -87,4 +108,51 @@ class SimulatedDriver(NetworkDriver):
             message=f"Configuration applied successfully on {self.device.hostname} (simulated mode)",
             running_config=config_text or "",
             log="\n".join(transcript),
+        )
+
+    def download_os(self, image_url: str, filename: str) -> DriverResult:
+        return DriverResult(
+            success=True,
+            message=f"OS image {filename} downloaded in simulator mode",
+            log=f"[SIMULATOR] copy {image_url} flash:{filename} [OK]",
+            metadata={"filename": filename},
+        )
+
+    def set_boot_variable(self, variable: str, image_name: str) -> DriverResult:
+        self.device.boot_image = image_name
+        self.device.save(update_fields=["boot_image", "updated_at"])
+        return DriverResult(
+            success=True,
+            message=f"Boot variable set to {image_name}",
+            log=f"[SIMULATOR] {variable} flash:{image_name} [OK]",
+            metadata={"filename": image_name},
+        )
+
+    def reboot(self, target_version: str = "") -> DriverResult:
+        if target_version:
+            self.device.os_version = target_version
+        self.device.reboot_pending_until = timezone.now() + timedelta(seconds=5)
+        self.device.status = Device.SyncStatus.UNREACHABLE
+        self.device.save(update_fields=["os_version", "reboot_pending_until", "status", "updated_at"])
+        return DriverResult(
+            success=True,
+            message=f"Reload command sent to {self.device.hostname}",
+            log="[SIMULATOR] reload [OK] — device will return shortly",
+            metadata={"reboot_wait_seconds": 5},
+        )
+
+    def get_os_version(self) -> DriverResult:
+        if self._reboot_pending():
+            return DriverResult(
+                success=False,
+                message=f"{self.device.hostname} is rebooting",
+                error="Device is rebooting",
+            )
+        version = self.device.os_version
+        if not version:
+            return DriverResult(success=False, message="OS version is unknown", error="OS version is unknown")
+        return DriverResult(
+            success=True,
+            message=f"OS version retrieved: {version}",
+            metadata={"version": version},
         )

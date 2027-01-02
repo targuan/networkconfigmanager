@@ -1,3 +1,5 @@
+import re
+
 import requests
 from django.utils import timezone
 
@@ -10,6 +12,19 @@ NETMIKO_PLATFORM_MAP = {
     PlatformChoices.IOS: "cisco_ios",
     PlatformChoices.IOSXE: "cisco_xe",
 }
+
+
+def _parse_os_version(output: str) -> str:
+    patterns = (
+        r"Software image version\s+([^\s,]+)",
+        r"Version\s+([^\s,]+)",
+        r"Arista EOS\s+([^\s,]+)",
+    )
+    for pattern in patterns:
+        match = re.search(pattern, output or "", re.IGNORECASE)
+        if match:
+            return match.group(1)
+    return ""
 
 
 class NetmikoDriver(NetworkDriver):
@@ -135,6 +150,96 @@ class NetmikoDriver(NetworkDriver):
                 log=f"[{ts}] [NETMIKO] ERROR: {exc}",
             )
 
+    def download_os(self, image_url: str, filename: str) -> DriverResult:
+        try:
+            from netmiko import ConnectHandler
+        except ImportError as exc:
+            return DriverResult(success=False, message="Netmiko is not installed in this environment.", error=str(exc))
+        try:
+            with ConnectHandler(**self._connection_params()) as conn:
+                if self.device.enable_secret:
+                    conn.enable()
+                output = conn.send_command(f"copy {image_url} flash:{filename}", read_timeout=180)
+            return DriverResult(
+                success=True,
+                message=f"OS image {filename} downloaded on {self.device.hostname}",
+                log=output,
+                metadata={"filename": filename},
+            )
+        except Exception as exc:
+            return DriverResult(success=False, message=f"OS download failed on {self.device.hostname}", error=str(exc))
+
+    def set_boot_variable(self, variable: str, image_name: str) -> DriverResult:
+        try:
+            from netmiko import ConnectHandler
+        except ImportError as exc:
+            return DriverResult(success=False, message="Netmiko is not installed in this environment.", error=str(exc))
+        try:
+            with ConnectHandler(**self._connection_params()) as conn:
+                if self.device.enable_secret:
+                    conn.enable()
+                output = conn.send_config_set(
+                    [f"{variable} flash:{image_name}", "end", "write memory"], read_timeout=60
+                )
+            self.device.boot_image = image_name
+            self.device.save(update_fields=["boot_image", "updated_at"])
+            return DriverResult(
+                success=True,
+                message=f"Boot variable set to {image_name} on {self.device.hostname}",
+                log=output,
+                metadata={"filename": image_name},
+            )
+        except Exception as exc:
+            return DriverResult(
+                success=False, message=f"Boot variable update failed on {self.device.hostname}", error=str(exc)
+            )
+
+    def reboot(self, target_version: str = "") -> DriverResult:
+        try:
+            from netmiko import ConnectHandler
+            from netmiko.exceptions import NetmikoTimeoutException
+        except ImportError as exc:
+            return DriverResult(success=False, message="Netmiko is not installed in this environment.", error=str(exc))
+        try:
+            with ConnectHandler(**self._connection_params()) as conn:
+                if self.device.enable_secret:
+                    conn.enable()
+                output = conn.send_command_timing("reload", strip_prompt=False)
+        except (EOFError, NetmikoTimeoutException) as exc:
+            output = str(exc)
+        except Exception as exc:
+            return DriverResult(success=False, message=f"Reload failed on {self.device.hostname}", error=str(exc))
+        return DriverResult(
+            success=True,
+            message=f"Reload command sent to {self.device.hostname}",
+            log=output,
+            metadata={"reboot_wait_seconds": 30},
+        )
+
+    def get_os_version(self) -> DriverResult:
+        try:
+            from netmiko import ConnectHandler
+        except ImportError as exc:
+            return DriverResult(success=False, message="Netmiko is not installed in this environment.", error=str(exc))
+        try:
+            with ConnectHandler(**self._connection_params()) as conn:
+                if self.device.enable_secret:
+                    conn.enable()
+                output = conn.send_command("show version", read_timeout=30)
+            version = _parse_os_version(output)
+            if not version:
+                return DriverResult(success=False, message="Unable to parse OS version", error=output)
+            return DriverResult(
+                success=True,
+                message=f"OS version retrieved: {version}",
+                log=output,
+                metadata={"version": version},
+            )
+        except Exception as exc:
+            return DriverResult(
+                success=False, message=f"Unable to retrieve OS version from {self.device.hostname}", error=str(exc)
+            )
+
 
 class AristaEAPIDriver(NetworkDriver):
     """Real JSON-RPC eAPI driver for Arista EOS devices."""
@@ -231,4 +336,67 @@ class AristaEAPIDriver(NetworkDriver):
                 message=f"eAPI deployment failed on {self.device.hostname}",
                 error=str(exc),
                 log=f"[{ts}] [eAPI] ERROR: {exc}",
+            )
+
+    def download_os(self, image_url: str, filename: str) -> DriverResult:
+        try:
+            output = self._run_cmds([f"copy {image_url} flash:{filename}"], format_type="text")
+            return DriverResult(
+                success=True,
+                message=f"OS image {filename} downloaded via eAPI on {self.device.hostname}",
+                log=str(output),
+                metadata={"filename": filename},
+            )
+        except Exception as exc:
+            return DriverResult(
+                success=False, message=f"eAPI OS download failed on {self.device.hostname}", error=str(exc)
+            )
+
+    def set_boot_variable(self, variable: str, image_name: str) -> DriverResult:
+        try:
+            output = self._run_cmds(
+                ["enable", "configure", f"{variable} flash:{image_name}", "end", "write memory"],
+                format_type="text",
+            )
+            self.device.boot_image = image_name
+            self.device.save(update_fields=["boot_image", "updated_at"])
+            return DriverResult(
+                success=True,
+                message=f"Boot variable set to {image_name} via eAPI on {self.device.hostname}",
+                log=str(output),
+                metadata={"filename": image_name},
+            )
+        except Exception as exc:
+            return DriverResult(
+                success=False, message=f"eAPI boot variable update failed on {self.device.hostname}", error=str(exc)
+            )
+
+    def reboot(self, target_version: str = "") -> DriverResult:
+        try:
+            output = self._run_cmds(["reload"], format_type="text")
+            return DriverResult(
+                success=True,
+                message=f"Reload command sent via eAPI to {self.device.hostname}",
+                log=str(output),
+                metadata={"reboot_wait_seconds": 30},
+            )
+        except Exception as exc:
+            return DriverResult(success=False, message=f"eAPI reload failed on {self.device.hostname}", error=str(exc))
+
+    def get_os_version(self) -> DriverResult:
+        try:
+            data = self._run_cmds(["show version"], format_type="json")
+            info = data["result"][0]
+            version = info.get("version") or info.get("softwareVersion") or info.get("image", {}).get("version", "")
+            if not version:
+                return DriverResult(success=False, message="Unable to parse OS version", error=str(info))
+            return DriverResult(
+                success=True,
+                message=f"OS version retrieved: {version}",
+                log=str(info),
+                metadata={"version": version},
+            )
+        except Exception as exc:
+            return DriverResult(
+                success=False, message=f"Unable to retrieve eAPI OS version from {self.device.hostname}", error=str(exc)
             )

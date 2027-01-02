@@ -211,128 +211,196 @@
       ></textarea>
     </div>
 
-    <div class="flex-row mb-2">
-      <button
-        type="button"
-        class="btn btn-sm btn-outline"
-        (click)="addStep('action')"
-      >
-        {{ "tasks.addActionStep" | translate }}
-      </button>
-      <button
-        type="button"
-        class="btn btn-sm btn-outline"
-        (click)="addStep('wait')"
-      >
-        {{ "tasks.addWaitStep" | translate }}
-      </button>
-    </div>
-
-    @for (step of stepDrafts(); track $index; let i = $index) {
+    @if (steppedKind === "os_upgrade") {
+      <div class="form-group">
+        <label for="os-image-url">{{ "tasks.osImageUrl" | translate }}</label>
+        <input
+          id="os-image-url"
+          class="clr-input w-full"
+          [(ngModel)]="osImageUrl"
+          placeholder="https://images.example.com/os.bin"
+        />
+      </div>
+      <div class="form-group">
+        <label for="os-target-version">{{
+          "tasks.osTargetVersion" | translate
+        }}</label>
+        <input
+          id="os-target-version"
+          class="clr-input"
+          [(ngModel)]="osTargetVersion"
+        />
+      </div>
+      <div class="form-group">
+        <label for="os-boot-variable">{{
+          "tasks.osBootVariable" | translate
+        }}</label>
+        <input
+          id="os-boot-variable"
+          class="clr-input"
+          [(ngModel)]="osBootVariable"
+        />
+      </div>
+      <div class="form-group">
+        <label for="os-probe-interval">{{
+          "tasks.probeInterval" | translate
+        }}</label>
+        <input
+          id="os-probe-interval"
+          type="number"
+          min="1"
+          class="clr-input"
+          [(ngModel)]="osProbeIntervalSeconds"
+        />
+      </div>
+      <div class="form-group">
+        <label for="os-max-wait">{{
+          "tasks.maxWaitSeconds" | translate
+        }}</label>
+        <input
+          id="os-max-wait"
+          type="number"
+          min="1"
+          class="clr-input"
+          [(ngModel)]="osMaxWaitSeconds"
+        />
+      </div>
       <div class="card mb-2">
         <div class="card-block">
-          <div class="flex-row mb-1">
-            <strong>{{
-              "tasks.stepNumber" | translate: { number: i + 1 }
-            }}</strong>
-            <button
-              type="button"
-              class="btn btn-sm btn-link"
-              [disabled]="stepDrafts().length === 1"
-              (click)="removeStep(i)"
-            >
-              {{ "common.remove" | translate }}
-            </button>
-          </div>
-          <div class="form-group">
-            <label [for]="'step-kind-' + i">{{
-              "tasks.stepKind" | translate
-            }}</label>
-            <select
-              [id]="'step-kind-' + i"
-              class="clr-select"
-              [(ngModel)]="step.kind"
-              (ngModelChange)="onStepKindChange(step)"
-            >
-              <option value="action">
-                {{ "tasks.stepKindAction" | translate }}
-              </option>
-              <option value="wait">
-                {{ "tasks.stepKindWait" | translate }}
-              </option>
-            </select>
-          </div>
-          @if (step.kind === "action") {
-            <div class="form-group">
-              <label [for]="'step-handler-' + i">{{
-                "tasks.handler" | translate
-              }}</label>
-              <input
-                [id]="'step-handler-' + i"
-                class="clr-input w-full"
-                [(ngModel)]="step.handler"
-              />
+          <strong>{{ "tasks.osUpgradeWorkflow" | translate }}</strong>
+          <ol class="mb-0">
+            <li>{{ "tasks.osStepDownload" | translate }}</li>
+            <li>{{ "tasks.osStepBoot" | translate }}</li>
+            <li>{{ "tasks.osStepReboot" | translate }}</li>
+            <li>{{ "tasks.osStepWait" | translate }}</li>
+            <li>{{ "tasks.osStepVerify" | translate }}</li>
+          </ol>
+        </div>
+      </div>
+    } @else {
+      <div class="flex-row mb-2">
+        <button
+          type="button"
+          class="btn btn-sm btn-outline"
+          (click)="addStep('action')"
+        >
+          {{ "tasks.addActionStep" | translate }}
+        </button>
+        <button
+          type="button"
+          class="btn btn-sm btn-outline"
+          (click)="addStep('wait')"
+        >
+          {{ "tasks.addWaitStep" | translate }}
+        </button>
+      </div>
+
+      @for (step of stepDrafts(); track $index; let i = $index) {
+        <div class="card mb-2">
+          <div class="card-block">
+            <div class="flex-row mb-1">
+              <strong>{{
+                "tasks.stepNumber" | translate: { number: i + 1 }
+              }}</strong>
+              <button
+                type="button"
+                class="btn btn-sm btn-link"
+                [disabled]="stepDrafts().length === 1"
+                (click)="removeStep(i)"
+              >
+                {{ "common.remove" | translate }}
+              </button>
             </div>
-          } @else {
             <div class="form-group">
-              <label [for]="'step-wait-condition-' + i">{{
-                "tasks.waitCondition" | translate
+              <label [for]="'step-kind-' + i">{{
+                "tasks.stepKind" | translate
               }}</label>
               <select
-                [id]="'step-wait-condition-' + i"
+                [id]="'step-kind-' + i"
                 class="clr-select"
-                [(ngModel)]="step.wait_condition"
+                [(ngModel)]="step.kind"
+                (ngModelChange)="onStepKindChange(step)"
               >
-                <option value="time">
-                  {{ "tasks.waitConditionTime" | translate }}
+                <option value="action">
+                  {{ "tasks.stepKindAction" | translate }}
                 </option>
-                <option value="device_reachable">
-                  {{ "tasks.waitConditionDevice" | translate }}
+                <option value="wait">
+                  {{ "tasks.stepKindWait" | translate }}
                 </option>
               </select>
             </div>
-            @if (step.wait_condition === "time") {
+            @if (step.kind === "action") {
               <div class="form-group">
-                <label [for]="'step-wait-seconds-' + i">{{
-                  "tasks.waitSeconds" | translate
+                <label [for]="'step-handler-' + i">{{
+                  "tasks.handler" | translate
                 }}</label>
                 <input
-                  [id]="'step-wait-seconds-' + i"
-                  type="number"
-                  min="1"
-                  class="clr-input"
-                  [(ngModel)]="step.wait_seconds"
+                  [id]="'step-handler-' + i"
+                  class="clr-input w-full"
+                  [(ngModel)]="step.handler"
                 />
               </div>
             } @else {
               <div class="form-group">
-                <label [for]="'step-probe-' + i">{{
-                  "tasks.probeInterval" | translate
+                <label [for]="'step-wait-condition-' + i">{{
+                  "tasks.waitCondition" | translate
                 }}</label>
-                <input
-                  [id]="'step-probe-' + i"
-                  type="number"
-                  min="1"
-                  class="clr-input"
-                  [(ngModel)]="step.probe_interval_seconds"
-                />
+                <select
+                  [id]="'step-wait-condition-' + i"
+                  class="clr-select"
+                  [(ngModel)]="step.wait_condition"
+                >
+                  <option value="time">
+                    {{ "tasks.waitConditionTime" | translate }}
+                  </option>
+                  <option value="device_reachable">
+                    {{ "tasks.waitConditionDevice" | translate }}
+                  </option>
+                </select>
               </div>
-              <div class="form-group">
-                <label [for]="'step-max-wait-' + i">{{
-                  "tasks.maxWaitSeconds" | translate
-                }}</label>
-                <input
-                  [id]="'step-max-wait-' + i"
-                  type="number"
-                  min="1"
-                  class="clr-input"
-                  [(ngModel)]="step.max_wait_seconds"
-                />
-              </div>
+              @if (step.wait_condition === "time") {
+                <div class="form-group">
+                  <label [for]="'step-wait-seconds-' + i">{{
+                    "tasks.waitSeconds" | translate
+                  }}</label>
+                  <input
+                    [id]="'step-wait-seconds-' + i"
+                    type="number"
+                    min="1"
+                    class="clr-input"
+                    [(ngModel)]="step.wait_seconds"
+                  />
+                </div>
+              } @else {
+                <div class="form-group">
+                  <label [for]="'step-probe-' + i">{{
+                    "tasks.probeInterval" | translate
+                  }}</label>
+                  <input
+                    [id]="'step-probe-' + i"
+                    type="number"
+                    min="1"
+                    class="clr-input"
+                    [(ngModel)]="step.probe_interval_seconds"
+                  />
+                </div>
+                <div class="form-group">
+                  <label [for]="'step-max-wait-' + i">{{
+                    "tasks.maxWaitSeconds" | translate
+                  }}</label>
+                  <input
+                    [id]="'step-max-wait-' + i"
+                    type="number"
+                    min="1"
+                    class="clr-input"
+                    [(ngModel)]="step.max_wait_seconds"
+                  />
+                </div>
+              }
             }
-          }
+          </div>
         </div>
-      </div>
+      }
     }
   </div>
   <div class="modal-footer">

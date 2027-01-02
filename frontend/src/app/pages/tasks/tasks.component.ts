@@ -23,6 +23,7 @@ import { AuthService } from "../../services/auth.service";
 import { ToastService } from "../../services/toast.service";
 import { WebSocketService, WsEvent } from "../../services/websocket.service";
 import {
+  CreateOsUpgradeTaskPayload,
   CreateSteppedTaskPayload,
   Device,
   TaskDetail,
@@ -83,6 +84,11 @@ export class TasksComponent implements OnInit, OnDestroy {
   steppedKind: Extract<TaskKind, "custom" | "os_upgrade"> = "custom";
   steppedDescription = "";
   steppedStart = false;
+  osImageUrl = "";
+  osTargetVersion = "";
+  osBootVariable = "boot system";
+  osProbeIntervalSeconds = 5;
+  osMaxWaitSeconds = 300;
   stepDrafts = signal<StepDraft[]>([]);
 
   statusFilters = [
@@ -256,6 +262,11 @@ export class TasksComponent implements OnInit, OnDestroy {
     this.steppedKind = "custom";
     this.steppedDescription = "";
     this.steppedStart = false;
+    this.osImageUrl = "";
+    this.osTargetVersion = "";
+    this.osBootVariable = "boot system";
+    this.osProbeIntervalSeconds = 5;
+    this.osMaxWaitSeconds = 300;
     this.stepDrafts.set([this.newStep("action")]);
     this.steppedModalOpen.set(true);
     this.api.getDevices({ page: 1 }).subscribe({
@@ -291,6 +302,15 @@ export class TasksComponent implements OnInit, OnDestroy {
     if (!this.steppedDeviceId || this.steppedSaving()) {
       return false;
     }
+    if (this.steppedKind === "os_upgrade") {
+      return (
+        this.osImageUrl.trim().length > 0 &&
+        this.osTargetVersion.trim().length > 0 &&
+        this.osBootVariable.trim().length > 0 &&
+        Number(this.osProbeIntervalSeconds) > 0 &&
+        Number(this.osMaxWaitSeconds) > 0
+      );
+    }
     const drafts = this.stepDrafts();
     return (
       drafts.length > 0 &&
@@ -306,28 +326,40 @@ export class TasksComponent implements OnInit, OnDestroy {
     if (!this.canCreateStepped()) {
       return;
     }
-    const payload: CreateSteppedTaskPayload = {
-      device: this.steppedDeviceId,
-      kind: this.steppedKind,
-      description: this.steppedDescription.trim(),
-      start: this.steppedStart,
-      steps: this.stepDrafts().map((step) =>
-        step.kind === "action"
-          ? { kind: "action", handler: step.handler.trim() }
-          : {
-              kind: "wait",
-              wait_condition: step.wait_condition,
-              ...(step.wait_condition === "time"
-                ? { wait_seconds: step.wait_seconds }
+    const request =
+      this.steppedKind === "os_upgrade"
+        ? this.api.createOsUpgradeTask({
+            device: this.steppedDeviceId,
+            image_url: this.osImageUrl.trim(),
+            target_version: this.osTargetVersion.trim(),
+            boot_variable: this.osBootVariable.trim(),
+            description: this.steppedDescription.trim(),
+            start: this.steppedStart,
+            probe_interval_seconds: Number(this.osProbeIntervalSeconds),
+            max_wait_seconds: Number(this.osMaxWaitSeconds),
+          } satisfies CreateOsUpgradeTaskPayload)
+        : this.api.createSteppedTask({
+            device: this.steppedDeviceId,
+            kind: this.steppedKind,
+            description: this.steppedDescription.trim(),
+            start: this.steppedStart,
+            steps: this.stepDrafts().map((step) =>
+              step.kind === "action"
+                ? { kind: "action", handler: step.handler.trim() }
                 : {
-                    probe_interval_seconds: step.probe_interval_seconds,
-                    max_wait_seconds: step.max_wait_seconds,
-                  }),
-            },
-      ),
-    };
+                    kind: "wait",
+                    wait_condition: step.wait_condition,
+                    ...(step.wait_condition === "time"
+                      ? { wait_seconds: step.wait_seconds }
+                      : {
+                          probe_interval_seconds: step.probe_interval_seconds,
+                          max_wait_seconds: step.max_wait_seconds,
+                        }),
+                  },
+            ),
+          } satisfies CreateSteppedTaskPayload);
     this.steppedSaving.set(true);
-    this.api.createSteppedTask(payload).subscribe({
+    request.subscribe({
       next: (task) => {
         this.steppedSaving.set(false);
         this.steppedModalOpen.set(false);
