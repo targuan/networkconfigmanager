@@ -15,7 +15,7 @@ The execution model must support multiple task kinds and ordered subtasks with b
 
 - A `Task` remains the parent unit used by Change Controls for membership, approval and ordering. It gains a task kind so different operations can be represented.
 - Execution is decomposed into persisted, ordered `TaskStep` records (working name), each with its own kind, status, position and scheduling metadata.
-- Existing configuration tasks are migrated to one implicit step, preserving their current behavior and API compatibility.
+- Existing configuration tasks retain their current execution path; stepped execution is opt-in for new tasks.
 - A parent task is `RUNNING` while a step is executing and `WAITING` while one of its steps is waiting. Terminal parent status is derived from its steps.
 
 ### States and waits
@@ -30,7 +30,7 @@ The execution model must support multiple task kinds and ordered subtasks with b
 - A Celery invocation handles only work that is ready to run and returns immediately after scheduling the next step. Workers never sleep while waiting for a reboot or another device condition.
 - Timed resumes use Celery ETA/countdown messages. Device-return waits use short probe jobs with backoff, not an open connection or a blocking loop.
 - Celery Beat periodically scans persisted steps whose `resume_at` is due and reconciles stale running leases. The database is the source of truth, so a lost broker message can be recovered.
-- Scheduling happens `on_commit`; execution takes a short database lease and re-checks the expected state so duplicate messages or retries are idempotent.
+- Scheduling occurs after the surrounding database transaction; execution takes a short database lease and re-checks the expected state so duplicate messages or retries are idempotent.
 
 ### Change Control semantics
 
@@ -40,7 +40,7 @@ The execution model must support multiple task kinds and ordered subtasks with b
 
 ### API, events and UI
 
-- The API exposes the task kind, ordered steps, step statuses and next resume time.
+- The API exposes the task kind, ordered steps, step statuses and next resume time. `POST /api/tasks/stepped/` creates a standalone stepped task and optionally starts it.
 - Step transitions and logs use the existing WebSocket/event mechanism.
 - The UI will show the step timeline and waiting state; detailed interaction design is deferred to the implementation PR.
 
@@ -60,6 +60,7 @@ After `request_reboot`, the parent enters `WAITING`. Probe jobs are scheduled wi
 - Requires model migrations, a step execution service and scheduler/reconciliation tests in addition to the existing Change Control tests.
 - Celery Beat is required for due-step scanning and recovery; Redis remains the broker, while PostgreSQL retains the durable wait state.
 - Existing single-step tasks and current sequential/parallel ordering remain compatible.
+- The MVP intentionally rejects stepped tasks inside a Change Control; that integration is a follow-up.
 - The exact task-kind catalog, maximum wait/probe policy and OS image storage remain implementation decisions.
 
 ## Open questions

@@ -155,6 +155,8 @@ CELERY_TASK_EAGER_PROPAGATES = True
 CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
 CELERY_INSPECT_TIMEOUT = int(os.environ.get("CELERY_INSPECT_TIMEOUT", "2"))
 CELERY_PARALLEL_WORKERS = max(1, int(os.environ.get("CELERY_PARALLEL_WORKERS", "4")))
+TASK_STEP_LEASE_SECONDS = int(os.environ.get("TASK_STEP_LEASE_SECONDS", "30"))
+TASK_STEP_RECONCILE_INTERVAL = float(os.environ.get("TASK_STEP_RECONCILE_INTERVAL", "30"))
 
 # Proactive drift detection: periodically sync real devices and alert on new drifts.
 # The celery beat service must be running for this schedule to be executed.
@@ -166,6 +168,10 @@ CELERY_BEAT_SCHEDULE = {
     "reconcile-stale-executions": {
         "task": "configmanager.reconcile_stale_executions",
         "schedule": CELERY_STALE_EXECUTION_CHECK_INTERVAL,
+    },
+    "reconcile-task-steps": {
+        "task": "configmanager.reconcile_task_steps",
+        "schedule": TASK_STEP_RECONCILE_INTERVAL,
     },
 }
 
