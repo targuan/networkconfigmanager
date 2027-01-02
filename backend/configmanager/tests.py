@@ -20,10 +20,12 @@ from .models import (
     Role,
     RunningConfigSnapshot,
     Task,
+    TaskStep,
     User,
 )
 from .services.change_control_service import recover_stale_executions
 from .services.task_service import update_device_sync_status
+from .services import task_step_service
 
 
 @override_settings(
@@ -1606,3 +1608,286 @@ class ParallelExecutionTests(SimpleTestCase):
 
         self.assertFalse(result)
         self.assertCountEqual(groups, [(1, 2), (3,)])
+
+
+@override_settings(
+    CELERY_TASK_ALWAYS_EAGER=True,
+    CHANNEL_LAYERS={"default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}},
+)
+class TaskStepExecutionTests(TestCase):
+    def setUp(self):
+        self.operator = User.objects.create_user(username="step_op", password="password123")
+        self.operator.roles.add(Role.objects.get_or_create(name=Role.Name.OPERATOR)[0])
+        self.device = Device.objects.create(
+            hostname="STEP-01",
+            management_ip="10.0.0.20",
+            platform=PlatformChoices.EOS,
+            connection_mode=Device.ConnectionMode.SIMULATED,
+            transport=Device.Transport.SIMULATED,
+            running_config="hostname STEP-01\n",
+        )
+        self.client = APIClient()
+        self.client.force_authenticate(user=self.operator)
+
+    def test_wait_releases_execution_and_resumes_in_order(self):
+        executed = []
+
+        @task_step_service.register_step_handler("test_record_order")
+        def record_order(step, payload):
+            executed.append(payload["name"])
+            return task_step_service.StepResult()
+
+        task = task_step_service.create_stepped_task(
+            device=self.device,
+            steps=[
+                {"kind": "action", "handler": "test_record_order", "payload": {"name": "before"}},
+                {"kind": "wait", "wait_condition": "time", "wait_seconds": 60},
+                {"kind": "action", "handler": "test_record_order", "payload": {"name": "after"}},
+            ],
+        )
+        with patch("configmanager.services.task_step_service._dispatch_step") as dispatch:
+            task = task_step_service.start_task_steps(task)
+            first = task.steps.get(position=1)
+            task_step_service.execute_task_step(first.id)
+            task.refresh_from_db()
+            wait = task.steps.get(position=2)
+            self.assertEqual(task.status, Task.Status.WAITING)
+            self.assertEqual(wait.status, TaskStep.Status.WAITING)
+            self.assertGreater(wait.resume_at, timezone.now())
+            self.assertEqual(task.steps.get(position=3).status, TaskStep.Status.PENDING)
+            self.assertEqual(executed, ["before"])
+            self.assertEqual(dispatch.call_count, 2)
+
+            wait.resume_at = timezone.now() - timedelta(seconds=1)
+            wait.save(update_fields=["resume_at", "updated_at"])
+            task_step_service.execute_task_step(wait.id)
+            third = task.steps.get(position=3)
+            task_step_service.execute_task_step(third.id)
+
+        task.refresh_from_db()
+        self.assertEqual(task.status, Task.Status.COMPLETED)
+        self.assertEqual(executed, ["before", "after"])
+        self.assertEqual(
+            list(task.steps.values_list("status", flat=True)),
+            [TaskStep.Status.COMPLETED] * 3,
+        )
+
+    def test_duplicate_action_execution_is_idempotent(self):
+        executed = []
+
+        @task_step_service.register_step_handler("test_once")
+        def once(step, payload):
+            executed.append(step.id)
+            return task_step_service.StepResult()
+
+        task = task_step_service.create_stepped_task(
+            device=self.device,
+            steps=[{"kind": "action", "handler": "test_once"}],
+        )
+        with patch("configmanager.services.task_step_service._dispatch_step"):
+            task = task_step_service.start_task_steps(task)
+            step = task.steps.get()
+            task_step_service.execute_task_step(step.id)
+            task_step_service.execute_task_step(step.id)
+        self.assertEqual(executed, [step.id])
+        task.refresh_from_db()
+        self.assertEqual(task.status, Task.Status.COMPLETED)
+
+    def test_device_wait_reschedules_probe_without_blocking(self):
+        task = task_step_service.create_stepped_task(
+            device=self.device,
+            steps=[
+                {"kind": "wait", "wait_condition": "device_reachable", "probe_interval_seconds": 5},
+                {"kind": "action", "handler": "noop"},
+            ],
+        )
+        driver = MagicMock()
+        driver.get_running_config.return_value = MagicMock(success=False, error="down", message="down")
+        with (
+            patch("configmanager.services.task_step_service._dispatch_step") as dispatch,
+            patch("configmanager.services.task_step_service.get_driver", return_value=driver),
+        ):
+            task = task_step_service.start_task_steps(task)
+            wait = task.steps.get(position=1)
+            task_step_service.execute_task_step(wait.id)
+            wait.refresh_from_db()
+            self.assertEqual(wait.status, TaskStep.Status.WAITING)
+            self.assertEqual(wait.attempts, 1)
+            self.assertGreater(wait.resume_at, timezone.now())
+            self.assertEqual(task.steps.get(position=2).status, TaskStep.Status.PENDING)
+
+            driver.get_running_config.return_value = MagicMock(success=True)
+            wait.resume_at = timezone.now() - timedelta(seconds=1)
+            wait.save(update_fields=["resume_at", "updated_at"])
+            task_step_service.execute_task_step(wait.id)
+            wait.refresh_from_db()
+            self.assertEqual(wait.status, TaskStep.Status.COMPLETED)
+            self.assertEqual(dispatch.call_count, 3)
+
+    def test_reconcile_due_steps_and_cancel_wait(self):
+        task = task_step_service.create_stepped_task(
+            device=self.device,
+            steps=[
+                {"kind": "wait", "wait_condition": "time", "wait_seconds": 60},
+                {"kind": "action", "handler": "noop"},
+            ],
+        )
+        with patch("configmanager.services.task_step_service._dispatch_step"):
+            task = task_step_service.start_task_steps(task)
+            wait = task.steps.get(position=1)
+            wait.resume_at = timezone.now() - timedelta(seconds=1)
+            wait.save(update_fields=["resume_at", "updated_at"])
+            with patch("configmanager.services.task_step_service._dispatch_step") as dispatch:
+                result = task_step_service.reconcile_due_steps()
+                self.assertEqual(result["scheduled"], 1)
+                dispatch.assert_called_once()
+                self.assertEqual(dispatch.call_args.args[0].id, wait.id)
+
+            response = self.client.post(f"/api/tasks/{task.id}/cancel/")
+            self.assertEqual(response.status_code, status.HTTP_200_OK)
+            task.refresh_from_db()
+            wait.refresh_from_db()
+            self.assertEqual(task.status, Task.Status.CANCELLED)
+            self.assertEqual(wait.status, TaskStep.Status.CANCELLED)
+
+    def test_failed_dispatch_keeps_resume_for_beat(self):
+        task = task_step_service.create_stepped_task(
+            device=self.device,
+            steps=[{"kind": "wait", "wait_condition": "time", "wait_seconds": 60}],
+        )
+        with patch("configmanager.services.task_step_service._dispatch_step"):
+            task = task_step_service.start_task_steps(task)
+        wait = task.steps.get()
+        wait.resume_at = timezone.now() - timedelta(seconds=1)
+        wait.save(update_fields=["resume_at", "updated_at"])
+        with (
+            self.settings(CELERY_TASK_ALWAYS_EAGER=False),
+            patch(
+                "configmanager.tasks.execute_task_step_task.apply_async",
+                side_effect=ConnectionError("broker down"),
+            ),
+        ):
+            result = task_step_service._dispatch_step(wait)
+        self.assertIsNone(result)
+        wait.refresh_from_db()
+        self.assertIsNotNone(wait.resume_at)
+
+    def test_failed_action_dispatch_is_recoverable_by_beat(self):
+        task = task_step_service.create_stepped_task(
+            device=self.device,
+            steps=[{"kind": "action", "handler": "noop"}],
+        )
+        with (
+            self.settings(CELERY_TASK_ALWAYS_EAGER=False),
+            patch(
+                "configmanager.tasks.execute_task_step_task.apply_async",
+                side_effect=ConnectionError("broker down"),
+            ),
+        ):
+            task = task_step_service.start_task_steps(task)
+        step = task.steps.get()
+        self.assertEqual(step.status, TaskStep.Status.PENDING)
+        self.assertIsNotNone(step.resume_at)
+
+        with (
+            self.settings(CELERY_TASK_ALWAYS_EAGER=True),
+            patch("configmanager.tasks.execute_task_step_task.delay") as delay,
+        ):
+            delay.return_value = MagicMock(id="celery-step")
+            result = task_step_service.reconcile_due_steps()
+        self.assertEqual(result["scheduled"], 1)
+        delay.assert_called_once_with(step.id)
+        step.refresh_from_db()
+        self.assertIsNotNone(step.resume_at)
+        task_step_service.execute_task_step(step.id)
+        step.refresh_from_db()
+        self.assertEqual(step.status, TaskStep.Status.COMPLETED)
+        self.assertIsNone(step.resume_at)
+
+    def test_cancellation_during_action_does_not_resurrect_task(self):
+        task_reference = {}
+
+        @task_step_service.register_step_handler("test_cancel_during_action")
+        def cancel_during_action(step, payload):
+            Task.objects.filter(pk=task_reference["task"].pk).update(status=Task.Status.CANCELLED)
+            return task_step_service.StepResult(False, "cancelled")
+
+        task = task_step_service.create_stepped_task(
+            device=self.device,
+            steps=[{"kind": "action", "handler": "test_cancel_during_action", "max_attempts": 2}],
+        )
+        task_reference["task"] = task
+        with patch("configmanager.services.task_step_service._dispatch_step"):
+            task = task_step_service.start_task_steps(task)
+            step = task.steps.get()
+            task_step_service.execute_task_step(step.id)
+        task.refresh_from_db()
+        step.refresh_from_db()
+        self.assertEqual(task.status, Task.Status.CANCELLED)
+        self.assertEqual(step.status, TaskStep.Status.CANCELLED)
+
+    def test_eager_wait_resumes_through_beat(self):
+        task = task_step_service.create_stepped_task(
+            device=self.device,
+            steps=[
+                {"kind": "action", "handler": "noop"},
+                {"kind": "wait", "wait_condition": "time", "wait_seconds": 60},
+                {"kind": "action", "handler": "noop"},
+            ],
+        )
+        task = task_step_service.start_task_steps(task)
+        task.refresh_from_db()
+        wait = task.steps.get(position=2)
+        self.assertEqual(task.status, Task.Status.WAITING)
+        self.assertEqual(wait.status, TaskStep.Status.WAITING)
+
+        wait.resume_at = timezone.now() - timedelta(seconds=1)
+        wait.save(update_fields=["resume_at", "updated_at"])
+        task_step_service.reconcile_due_steps()
+        task.refresh_from_db()
+        self.assertEqual(task.status, Task.Status.COMPLETED)
+        self.assertEqual(
+            list(task.steps.values_list("status", flat=True)),
+            [TaskStep.Status.COMPLETED] * 3,
+        )
+
+    def test_failure_cancels_remaining_steps(self):
+        @task_step_service.register_step_handler("test_fail_step")
+        def fail_step(step, payload):
+            return task_step_service.StepResult(False, "expected failure")
+
+        task = task_step_service.create_stepped_task(
+            device=self.device,
+            steps=[
+                {"kind": "action", "handler": "test_fail_step"},
+                {"kind": "action", "handler": "noop"},
+            ],
+        )
+        with patch("configmanager.services.task_step_service._dispatch_step"):
+            task = task_step_service.start_task_steps(task)
+            task_step_service.execute_task_step(task.steps.get(position=1).id)
+        task.refresh_from_db()
+        self.assertEqual(task.status, Task.Status.FAILED)
+        self.assertEqual(task.steps.get(position=2).status, TaskStep.Status.CANCELLED)
+
+    def test_stepped_api_creates_task_with_nested_steps(self):
+        with patch("configmanager.services.task_step_service._dispatch_step"):
+            response = self.client.post(
+                "/api/tasks/stepped/",
+                {
+                    "device": self.device.id,
+                    "kind": "custom",
+                    "description": "Stepped API task",
+                    "steps": [
+                        {"kind": "action", "handler": "noop"},
+                        {"kind": "wait", "wait_condition": "time", "wait_seconds": 60},
+                    ],
+                },
+                format="json",
+            )
+        self.assertEqual(response.status_code, status.HTTP_202_ACCEPTED)
+        self.assertEqual(response.data["kind"], "custom")
+        self.assertEqual(len(response.data["steps"]), 2)
+        task = Task.objects.get(id=response.data["id"])
+        self.assertEqual(task.steps.count(), 2)
+        self.assertEqual(task.status, Task.Status.RUNNING)

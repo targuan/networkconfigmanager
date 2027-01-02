@@ -10,6 +10,7 @@ from .models import (
     PlatformChoices,
     Role,
     Task,
+    TaskStep,
     User,
 )
 from .services.diff_engine import compute_side_by_side
@@ -205,12 +206,45 @@ class DeviceDiffSerializer(serializers.Serializer):
     diff_rows = serializers.ListField()
 
 
+class TaskStepSerializer(serializers.ModelSerializer):
+    kind_display = serializers.CharField(source="get_kind_display", read_only=True)
+    status_display = serializers.CharField(source="get_status_display", read_only=True)
+    wait_condition_display = serializers.CharField(source="get_wait_condition_display", read_only=True)
+
+    class Meta:
+        model = TaskStep
+        fields = [
+            "id",
+            "position",
+            "kind",
+            "kind_display",
+            "status",
+            "status_display",
+            "handler",
+            "payload",
+            "wait_condition",
+            "wait_condition_display",
+            "wait_seconds",
+            "probe_interval_seconds",
+            "max_wait_seconds",
+            "max_attempts",
+            "attempts",
+            "resume_at",
+            "last_error",
+            "started_at",
+            "completed_at",
+            "created_at",
+            "updated_at",
+        ]
+
+
 class TaskListSerializer(serializers.ModelSerializer):
     device_hostname = serializers.CharField(source="device.hostname", read_only=True)
     device_platform = serializers.CharField(source="device.platform", read_only=True)
     device_platform_display = serializers.CharField(source="device.get_platform_display", read_only=True)
     device_connection_mode = serializers.CharField(source="device.connection_mode", read_only=True)
     action_display = serializers.CharField(source="get_action_display", read_only=True)
+    kind_display = serializers.CharField(source="get_kind_display", read_only=True)
     status_display = serializers.CharField(source="get_status_display", read_only=True)
     change_control_title = serializers.CharField(source="change_control.title", read_only=True, default=None)
     created_by_username = serializers.CharField(source="created_by.username", read_only=True, default="")
@@ -228,6 +262,8 @@ class TaskListSerializer(serializers.ModelSerializer):
             "revision_version",
             "action",
             "action_display",
+            "kind",
+            "kind_display",
             "status",
             "status_display",
             "description",
@@ -244,6 +280,7 @@ class TaskListSerializer(serializers.ModelSerializer):
 
 class TaskDetailSerializer(TaskListSerializer):
     diff_rows = serializers.SerializerMethodField()
+    steps = TaskStepSerializer(many=True, read_only=True)
 
     class Meta(TaskListSerializer.Meta):
         fields = TaskListSerializer.Meta.fields + [
@@ -253,10 +290,34 @@ class TaskDetailSerializer(TaskListSerializer):
             "diff_rows",
             "execution_log",
             "error_message",
+            "steps",
         ]
 
     def get_diff_rows(self, obj):
         return compute_side_by_side(obj.previous_config, obj.proposed_config)
+
+
+class TaskStepInputSerializer(serializers.Serializer):
+    kind = serializers.ChoiceField(choices=TaskStep.Kind.choices)
+    handler = serializers.CharField(required=False, allow_blank=True, default="", max_length=120)
+    payload = serializers.DictField(required=False, default=dict)
+    wait_condition = serializers.ChoiceField(
+        choices=TaskStep.WaitCondition.choices,
+        required=False,
+        allow_blank=True,
+    )
+    wait_seconds = serializers.IntegerField(required=False, allow_null=True, min_value=1)
+    probe_interval_seconds = serializers.IntegerField(required=False, min_value=1, default=5)
+    max_wait_seconds = serializers.IntegerField(required=False, min_value=0, default=300)
+    max_attempts = serializers.IntegerField(required=False, min_value=1, default=1)
+
+
+class SteppedTaskCreateSerializer(serializers.Serializer):
+    device = serializers.PrimaryKeyRelatedField(queryset=Device.objects.all())
+    kind = serializers.ChoiceField(choices=Task.Kind.choices, default=Task.Kind.CUSTOM)
+    description = serializers.CharField(required=False, allow_blank=True, default="", max_length=255)
+    start = serializers.BooleanField(default=True)
+    steps = serializers.ListField(child=TaskStepInputSerializer(), allow_empty=False)
 
 
 class ChangeControlEventSerializer(serializers.ModelSerializer):

@@ -21,6 +21,7 @@ from .services.change_control_service import (
     recover_stale_executions,
 )
 from .services.diff_engine import compute_diff
+from .services.task_step_service import execute_task_step, reconcile_due_steps
 from .services.task_service import refresh_task_diff, update_device_sync_status
 
 logger = logging.getLogger(__name__)
@@ -65,6 +66,16 @@ def execute_change_control_task(self, change_control_id: int, user_id: int | Non
         "status": cc.status,
         "celery_task_id": self.request.id or "",
     }
+
+
+@shared_task(bind=True, name="configmanager.execute_task_step")
+def execute_task_step_task(self, step_id: int) -> dict:
+    return execute_task_step(step_id)
+
+
+@shared_task(name="configmanager.reconcile_task_steps")
+def reconcile_task_steps_task() -> dict:
+    return reconcile_due_steps()
 
 
 @shared_task(name="configmanager.reconcile_stale_executions")

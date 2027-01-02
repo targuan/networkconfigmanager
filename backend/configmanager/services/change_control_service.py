@@ -78,6 +78,9 @@ def _mark_task_cancelled(task: Task) -> None:
         task.executed_at = timezone.now()
         update_fields.append("executed_at")
     task.save(update_fields=update_fields)
+    from .task_step_service import cancel_task_steps
+
+    cancel_task_steps(task)
     broadcast_task_status(task)
 
 
@@ -126,6 +129,8 @@ def add_tasks_to_change_control(cc: ChangeControl, task_ids: list[int], user) ->
     attached: list[Task] = []
     for task_id in task_ids:
         task = tasks_by_id[task_id]
+        if task.steps.exists():
+            raise ChangeControlError("Stepped tasks cannot be added to a Change Control yet.")
         if task.status != Task.Status.PENDING or task.change_control_id is not None:
             raise ChangeControlError(
                 f"Task #{task.id} ({task.device.hostname}) is not available (status: {task.get_status_display()})."

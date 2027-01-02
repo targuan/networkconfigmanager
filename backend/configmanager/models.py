@@ -306,16 +306,24 @@ class ChangeControlEvent(models.Model):
 
 
 class Task(models.Model):
+    class Kind(models.TextChoices):
+        CONFIGURATION = "configuration", "Configuration"
+        OS_UPGRADE = "os_upgrade", "OS upgrade"
+        CUSTOM = "custom", "Custom"
+
     class Action(models.TextChoices):
         APPLY_CONFIGLET = "apply_configlet", "Apply configuration"
         REMOVE_CONFIGLET = "remove_configlet", "Remove configuration"
         ROLLBACK = "rollback", "Configuration rollback"
+        OS_UPGRADE = "os_upgrade", "OS upgrade"
+        CUSTOM = "custom", "Custom"
 
     class Status(models.TextChoices):
         PENDING = "pending", "Pending"
         IN_CHANGE_CONTROL = "in_change_control", "In a Change Control"
         APPROVED = "approved", "Approved"
         RUNNING = "running", "Running"
+        WAITING = "waiting", "Waiting"
         COMPLETED = "completed", "Completed"
         FAILED = "failed", "Failed"
         CANCELLED = "cancelled", "Cancelled"
@@ -338,6 +346,11 @@ class Task(models.Model):
         max_length=24,
         choices=Action.choices,
         default=Action.APPLY_CONFIGLET,
+    )
+    kind = models.CharField(
+        max_length=24,
+        choices=Kind.choices,
+        default=Kind.CONFIGURATION,
     )
     status = models.CharField(
         max_length=24,
@@ -379,3 +392,55 @@ class Task(models.Model):
 
     def __str__(self) -> str:
         return f"Task-{self.id} {self.device.hostname} [{self.get_status_display()}]"
+
+
+class TaskStep(models.Model):
+    class Kind(models.TextChoices):
+        ACTION = "action", "Action"
+        WAIT = "wait", "Wait"
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending"
+        RUNNING = "running", "Running"
+        WAITING = "waiting", "Waiting"
+        COMPLETED = "completed", "Completed"
+        FAILED = "failed", "Failed"
+        CANCELLED = "cancelled", "Cancelled"
+        SKIPPED = "skipped", "Skipped"
+
+    class WaitCondition(models.TextChoices):
+        TIME = "time", "Fixed delay"
+        DEVICE_REACHABLE = "device_reachable", "Device reachable"
+
+    task = models.ForeignKey(Task, on_delete=models.CASCADE, related_name="steps")
+    position = models.PositiveIntegerField()
+    kind = models.CharField(max_length=16, choices=Kind.choices)
+    status = models.CharField(max_length=16, choices=Status.choices, default=Status.PENDING)
+    handler = models.CharField(max_length=120, blank=True, default="")
+    payload = models.JSONField(default=dict, blank=True)
+    wait_condition = models.CharField(
+        max_length=32,
+        choices=WaitCondition.choices,
+        blank=True,
+        default="",
+    )
+    wait_seconds = models.PositiveIntegerField(null=True, blank=True)
+    probe_interval_seconds = models.PositiveIntegerField(default=5)
+    max_wait_seconds = models.PositiveIntegerField(default=300)
+    max_attempts = models.PositiveIntegerField(default=1)
+    attempts = models.PositiveIntegerField(default=0)
+    resume_at = models.DateTimeField(null=True, blank=True)
+    execution_lease_until = models.DateTimeField(null=True, blank=True)
+    celery_task_id = models.CharField(max_length=255, blank=True, default="")
+    last_error = models.TextField(blank=True, default="")
+    started_at = models.DateTimeField(null=True, blank=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["position"]
+        constraints = [models.UniqueConstraint(fields=["task", "position"], name="unique_task_step_position")]
+
+    def __str__(self) -> str:
+        return f"Task-{self.task_id} step-{self.position} [{self.get_status_display()}]"
