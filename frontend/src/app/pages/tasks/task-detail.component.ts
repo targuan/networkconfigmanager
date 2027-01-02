@@ -17,6 +17,7 @@ import { WebSocketService, WsEvent } from "../../services/websocket.service";
 import { TaskDetail } from "../../models/api.models";
 import { DiffViewerComponent } from "../../components/diff-viewer/diff-viewer.component";
 import { BreadcrumbsComponent } from "../../components/breadcrumbs/breadcrumbs.component";
+import { TaskStepsComponent } from "../../components/task-steps/task-steps.component";
 
 @Component({
   selector: "app-task-detail",
@@ -28,6 +29,7 @@ import { BreadcrumbsComponent } from "../../components/breadcrumbs/breadcrumbs.c
     ClrIcon,
     DiffViewerComponent,
     BreadcrumbsComponent,
+    TaskStepsComponent,
     TranslatePipe,
   ],
   templateUrl: "./task-detail.component.html",
@@ -123,6 +125,7 @@ export class TaskDetailComponent implements OnInit, OnDestroy {
             }
           : t,
       );
+      this.load();
     } else if (event.type === "task_log") {
       this.task.update((t) =>
         t && t.id === event.task_id
@@ -157,7 +160,7 @@ export class TaskDetailComponent implements OnInit, OnDestroy {
     const task = this.task();
     if (!task) return;
     const confirmationKey =
-      task.status === "running"
+      task.status === "running" || task.status === "waiting"
         ? "taskDetail.confirmCancelRunning"
         : "taskDetail.confirmCancel";
     if (
@@ -209,6 +212,7 @@ export class TaskDetailComponent implements OnInit, OnDestroy {
         return "label-success";
       case "pending":
       case "running":
+      case "waiting":
         return "label-warning";
       case "failed":
         return "label-danger";

@@ -22,8 +22,24 @@ import { ApiService } from "../../services/api.service";
 import { AuthService } from "../../services/auth.service";
 import { ToastService } from "../../services/toast.service";
 import { WebSocketService, WsEvent } from "../../services/websocket.service";
-import { TaskDetail, TaskSummary } from "../../models/api.models";
+import {
+  CreateSteppedTaskPayload,
+  Device,
+  TaskDetail,
+  TaskKind,
+  TaskStepWaitCondition,
+  TaskSummary,
+} from "../../models/api.models";
 import { PaginationComponent } from "../../components/pagination/pagination.component";
+
+interface StepDraft {
+  kind: "action" | "wait";
+  handler: string;
+  wait_condition: TaskStepWaitCondition;
+  wait_seconds: number;
+  probe_interval_seconds: number;
+  max_wait_seconds: number;
+}
 
 @Component({
   selector: "app-tasks",
@@ -60,12 +76,22 @@ export class TasksComponent implements OnInit, OnDestroy {
   ccDescription = "";
   savingCC = signal(false);
 
+  steppedModalOpen = model(false);
+  steppedSaving = signal(false);
+  steppedDevices = signal<Device[]>([]);
+  steppedDeviceId = 0;
+  steppedKind: Extract<TaskKind, "custom" | "os_upgrade"> = "custom";
+  steppedDescription = "";
+  steppedStart = false;
+  stepDrafts = signal<StepDraft[]>([]);
+
   statusFilters = [
     { value: "", labelKey: "tasks.filters.all" },
     { value: "pending", labelKey: "tasks.filters.pending" },
     { value: "in_change_control", labelKey: "tasks.filters.in_change_control" },
     { value: "approved", labelKey: "tasks.filters.approved" },
     { value: "running", labelKey: "tasks.filters.running" },
+    { value: "waiting", labelKey: "tasks.filters.waiting" },
     { value: "completed", labelKey: "tasks.filters.completed" },
     { value: "failed", labelKey: "tasks.filters.failed" },
     { value: "superseded", labelKey: "tasks.filters.superseded" },
@@ -214,6 +240,111 @@ export class TasksComponent implements OnInit, OnDestroy {
       });
   }
 
+  private newStep(kind: "action" | "wait"): StepDraft {
+    return {
+      kind,
+      handler: "noop",
+      wait_condition: "time",
+      wait_seconds: 60,
+      probe_interval_seconds: 5,
+      max_wait_seconds: 300,
+    };
+  }
+
+  openSteppedModal(): void {
+    this.steppedDeviceId = 0;
+    this.steppedKind = "custom";
+    this.steppedDescription = "";
+    this.steppedStart = false;
+    this.stepDrafts.set([this.newStep("action")]);
+    this.steppedModalOpen.set(true);
+    this.api.getDevices({ page: 1 }).subscribe({
+      next: (res) => {
+        this.steppedDevices.set(res.results);
+        if (!this.steppedDeviceId && res.results.length > 0) {
+          this.steppedDeviceId = res.results[0].id;
+        }
+      },
+      error: () => {
+        this.toast.error(this.translate.instant("tasks.createError"));
+      },
+    });
+  }
+
+  addStep(kind: "action" | "wait"): void {
+    this.stepDrafts.update((drafts) => [...drafts, this.newStep(kind)]);
+  }
+
+  removeStep(index: number): void {
+    this.stepDrafts.update((drafts) =>
+      drafts.filter((_, draftIndex) => draftIndex !== index),
+    );
+  }
+
+  onStepKindChange(step: StepDraft): void {
+    if (step.kind === "action" && !step.handler) {
+      step.handler = "noop";
+    }
+  }
+
+  canCreateStepped(): boolean {
+    if (!this.steppedDeviceId || this.steppedSaving()) {
+      return false;
+    }
+    const drafts = this.stepDrafts();
+    return (
+      drafts.length > 0 &&
+      drafts.every((step) =>
+        step.kind === "action"
+          ? step.handler.trim().length > 0
+          : step.wait_condition === "device_reachable" || step.wait_seconds > 0,
+      )
+    );
+  }
+
+  createSteppedTask(): void {
+    if (!this.canCreateStepped()) {
+      return;
+    }
+    const payload: CreateSteppedTaskPayload = {
+      device: this.steppedDeviceId,
+      kind: this.steppedKind,
+      description: this.steppedDescription.trim(),
+      start: this.steppedStart,
+      steps: this.stepDrafts().map((step) =>
+        step.kind === "action"
+          ? { kind: "action", handler: step.handler.trim() }
+          : {
+              kind: "wait",
+              wait_condition: step.wait_condition,
+              ...(step.wait_condition === "time"
+                ? { wait_seconds: step.wait_seconds }
+                : {
+                    probe_interval_seconds: step.probe_interval_seconds,
+                    max_wait_seconds: step.max_wait_seconds,
+                  }),
+            },
+      ),
+    };
+    this.steppedSaving.set(true);
+    this.api.createSteppedTask(payload).subscribe({
+      next: (task) => {
+        this.steppedSaving.set(false);
+        this.steppedModalOpen.set(false);
+        this.toast.success(
+          this.translate.instant("tasks.steppedCreated", { id: task.id }),
+        );
+        this.router.navigate(["/tasks", task.id]);
+      },
+      error: (err) => {
+        this.steppedSaving.set(false);
+        this.toast.error(
+          err?.error?.detail || this.translate.instant("tasks.createError"),
+        );
+      },
+    });
+  }
+
   statusBadgeClass(status: string): string {
     switch (status) {
       case "completed":
@@ -221,6 +352,7 @@ export class TasksComponent implements OnInit, OnDestroy {
         return "label-success";
       case "pending":
       case "running":
+      case "waiting":
         return "label-warning";
       case "failed":
         return "label-danger";

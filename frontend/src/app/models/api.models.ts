@@ -17,10 +17,22 @@ export type TaskStatus =
   | "in_change_control"
   | "approved"
   | "running"
+  | "waiting"
   | "completed"
   | "failed"
   | "cancelled"
   | "superseded";
+export type TaskKind = "configuration" | "os_upgrade" | "custom";
+export type TaskStepKind = "action" | "wait";
+export type TaskStepStatus =
+  | "pending"
+  | "running"
+  | "waiting"
+  | "completed"
+  | "failed"
+  | "cancelled"
+  | "skipped";
+export type TaskStepWaitCondition = "time" | "device_reachable";
 export type ChangeControlStatus =
   | "draft"
   | "pending_approval"
@@ -167,8 +179,15 @@ export interface TaskSummary {
   device_connection_mode: ConnectionMode;
   revision: number | null;
   revision_version: number | null;
-  action: "apply_configlet" | "remove_configlet" | "rollback";
+  action:
+    | "apply_configlet"
+    | "remove_configlet"
+    | "rollback"
+    | "os_upgrade"
+    | "custom";
   action_display: string;
+  kind: TaskKind;
+  kind_display: string;
   status: TaskStatus;
   status_display: string;
   description: string;
@@ -182,6 +201,49 @@ export interface TaskSummary {
   executed_at: string | null;
 }
 
+export interface TaskStep {
+  id: number;
+  position: number;
+  kind: TaskStepKind;
+  kind_display: string;
+  status: TaskStepStatus;
+  status_display: string;
+  handler: string;
+  payload: Record<string, unknown>;
+  wait_condition: TaskStepWaitCondition | "";
+  wait_condition_display: string;
+  wait_seconds: number | null;
+  probe_interval_seconds: number;
+  max_wait_seconds: number;
+  max_attempts: number;
+  attempts: number;
+  resume_at: string | null;
+  last_error: string;
+  started_at: string | null;
+  completed_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface TaskStepInput {
+  kind: TaskStepKind;
+  handler?: string;
+  payload?: Record<string, unknown>;
+  wait_condition?: TaskStepWaitCondition;
+  wait_seconds?: number;
+  probe_interval_seconds?: number;
+  max_wait_seconds?: number;
+  max_attempts?: number;
+}
+
+export interface CreateSteppedTaskPayload {
+  device: number;
+  kind: "custom" | "os_upgrade";
+  description?: string;
+  start?: boolean;
+  steps: TaskStepInput[];
+}
+
 export interface TaskDetail extends TaskSummary {
   previous_config: string;
   proposed_config: string;
@@ -189,6 +251,7 @@ export interface TaskDetail extends TaskSummary {
   diff_rows: DiffRow[];
   execution_log: string;
   error_message: string;
+  steps: TaskStep[];
 }
 
 export interface ChangeControlEvent {

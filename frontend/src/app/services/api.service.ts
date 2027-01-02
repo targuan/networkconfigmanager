@@ -6,6 +6,7 @@ import {
   ChangeControlExecutionMode,
   ChangeControlSummary,
   CeleryOverview,
+  CreateSteppedTaskPayload,
   DashboardStats,
   Device,
   DeviceDiffResponse,
@@ -199,6 +200,10 @@ export class ApiService {
     return this.http.get<PaginatedResponse<TaskSummary>>("/api/tasks/", {
       params: this.listParams(filters),
     });
+  }
+
+  createSteppedTask(payload: CreateSteppedTaskPayload): Observable<TaskDetail> {
+    return this.http.post<TaskDetail>("/api/tasks/stepped/", payload);
   }
 
   getTask(id: number): Observable<TaskDetail> {

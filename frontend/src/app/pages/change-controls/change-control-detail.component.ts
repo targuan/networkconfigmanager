@@ -36,6 +36,7 @@ import {
 } from "../../models/api.models";
 import { DiffViewerComponent } from "../../components/diff-viewer/diff-viewer.component";
 import { BreadcrumbsComponent } from "../../components/breadcrumbs/breadcrumbs.component";
+import { TaskStepsComponent } from "../../components/task-steps/task-steps.component";
 
 @Component({
   selector: "app-change-control-detail",
@@ -50,6 +51,7 @@ import { BreadcrumbsComponent } from "../../components/breadcrumbs/breadcrumbs.c
     ClrIcon,
     DiffViewerComponent,
     BreadcrumbsComponent,
+    TaskStepsComponent,
     TranslatePipe,
   ],
   templateUrl: "./change-control-detail.component.html",
@@ -192,6 +194,7 @@ export class ChangeControlDetailComponent implements OnInit, OnDestroy {
             }
           : c,
       );
+      this.load();
     } else if (event.type === "task_log") {
       this.cc.update((c) =>
         c
@@ -621,6 +624,7 @@ export class ChangeControlDetailComponent implements OnInit, OnDestroy {
         return "label-success";
       case "pending":
       case "running":
+      case "waiting":
         return "label-warning";
       case "failed":
         return "label-danger";

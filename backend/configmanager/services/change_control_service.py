@@ -129,8 +129,6 @@ def add_tasks_to_change_control(cc: ChangeControl, task_ids: list[int], user) ->
     attached: list[Task] = []
     for task_id in task_ids:
         task = tasks_by_id[task_id]
-        if task.steps.exists():
-            raise ChangeControlError("Stepped tasks cannot be added to a Change Control yet.")
         if task.status != Task.Status.PENDING or task.change_control_id is not None:
             raise ChangeControlError(
                 f"Task #{task.id} ({task.device.hostname}) is not available (status: {task.get_status_display()})."
@@ -383,6 +381,8 @@ def recover_stale_executions(now=None) -> dict:
     executing_ccs = ChangeControl.objects.filter(status=ChangeControl.Status.EXECUTING).prefetch_related("tasks")
     for cc in executing_ccs:
         tasks = list(cc.tasks.all())
+        if any(task.steps.exists() and task.status not in _TERMINAL_TASK_STATUSES for task in tasks):
+            continue
         last_activity = max([cc.updated_at] + [task.updated_at for task in tasks])
         if last_activity >= cutoff:
             continue
@@ -435,7 +435,7 @@ def queue_change_control_execution(cc: ChangeControl, user) -> ChangeControl:
     cc.celery_task_id = async_result.id or ""
     cc.save(update_fields=["celery_task_id", "updated_at"])
     broadcast_cc_status(cc, message=f"Job Celery #{cc.celery_task_id} started.")
-    return cc
+    return ChangeControl.objects.get(pk=cc.pk)
 
 
 def retry_change_control_execution(cc: ChangeControl, user) -> ChangeControl:
@@ -445,15 +445,23 @@ def retry_change_control_execution(cc: ChangeControl, user) -> ChangeControl:
         raise ChangeControlError("Insufficient rights: only an Approver or Administrator can retry execution.")
 
     with transaction.atomic():
-        cc.tasks.filter(
-            status__in=(
-                Task.Status.FAILED,
-                Task.Status.RUNNING,
-                Task.Status.PENDING,
-                Task.Status.IN_CHANGE_CONTROL,
-                Task.Status.APPROVED,
+        from .task_step_service import reset_task_steps_for_retry
+
+        retry_tasks = list(
+            cc.tasks.filter(
+                status__in=(
+                    Task.Status.FAILED,
+                    Task.Status.RUNNING,
+                    Task.Status.WAITING,
+                    Task.Status.PENDING,
+                    Task.Status.IN_CHANGE_CONTROL,
+                    Task.Status.APPROVED,
+                )
             )
-        ).update(
+        )
+        for task in retry_tasks:
+            reset_task_steps_for_retry(task)
+        cc.tasks.filter(pk__in=[task.pk for task in retry_tasks]).update(
             status=Task.Status.APPROVED,
             error_message="",
             executed_at=None,
@@ -770,6 +778,121 @@ def _execute_tasks_parallel(cc: ChangeControl, tasks: list[Task], user, prefligh
     return any_failed
 
 
+def _finalize_stepped_change_control(cc: ChangeControl, user) -> ChangeControl:
+    cc.refresh_from_db()
+    if cc.status != ChangeControl.Status.EXECUTING:
+        return cc
+    tasks = list(cc.tasks.all())
+    if any(task.status not in _TERMINAL_TASK_STATUSES for task in tasks):
+        return cc
+    any_failed = any(task.status in (Task.Status.FAILED, Task.Status.CANCELLED) for task in tasks)
+    final_status = ChangeControl.Status.COMPLETED_WITH_ERRORS if any_failed else ChangeControl.Status.COMPLETED
+    updated = ChangeControl.objects.filter(pk=cc.pk, status=ChangeControl.Status.EXECUTING).update(
+        status=final_status,
+        updated_at=timezone.now(),
+    )
+    if not updated:
+        cc.refresh_from_db()
+        return cc
+    cc.status = final_status
+    _log_event(
+        cc,
+        "execution_finished",
+        f"Execution finished: {cc.get_status_display()}.",
+        actor=user,
+    )
+    broadcast_cc_status(cc, event_type="cc_finished", message=f"Execution finished: {cc.get_status_display()}.")
+    return cc
+
+
+def _execute_continuation_task(cc: ChangeControl, task: Task, user) -> tuple[bool, bool]:
+    task.refresh_from_db()
+    if task.status in _TERMINAL_TASK_STATUSES:
+        return task.status in (Task.Status.FAILED, Task.Status.CANCELLED), False
+    if task.steps.exists():
+        if task.status in (Task.Status.RUNNING, Task.Status.WAITING):
+            return False, True
+        from .task_step_service import start_task_steps
+
+        start_task_steps(task)
+        return False, True
+    preflight = _preflight_execution(cc, [task], user)
+    if preflight is None:
+        return False, True
+    try:
+        failed = _execute_task(cc, task, user, preflight)
+    except _ExecutionStopped:
+        return False, True
+    return failed, False
+
+
+def _continue_sequential_stepped(cc: ChangeControl, user) -> ChangeControl:
+    for task in cc.ordered_tasks:
+        _, awaiting = _execute_continuation_task(cc, task, user)
+        if awaiting or cc.status != ChangeControl.Status.EXECUTING:
+            return cc
+    return _finalize_stepped_change_control(cc, user)
+
+
+def _continue_device_group(cc: ChangeControl, device_id: int, user) -> None:
+    tasks = (
+        cc.tasks.filter(device_id=device_id)
+        .select_related("device", "revision")
+        .order_by("change_control_position", "id")
+    )
+    for task in tasks:
+        _, awaiting = _execute_continuation_task(cc, task, user)
+        if awaiting or cc.status != ChangeControl.Status.EXECUTING:
+            return
+
+
+def _continue_parallel_stepped(cc: ChangeControl, user) -> ChangeControl:
+    device_ids = list(cc.tasks.order_by().values_list("device_id", flat=True).distinct())
+    try:
+        if getattr(settings, "CELERY_TASK_ALWAYS_EAGER", False) or len(device_ids) == 1:
+            for device_id in device_ids:
+                _continue_device_group(cc, device_id, user)
+        else:
+            max_workers = min(len(device_ids), getattr(settings, "CELERY_PARALLEL_WORKERS", 4))
+            with ThreadPoolExecutor(max_workers=max_workers) as executor:
+                futures = [executor.submit(_continue_device_group, cc, device_id, user) for device_id in device_ids]
+                for future in as_completed(futures):
+                    future.result()
+    except _ExecutionStopped:
+        return cc
+    return _finalize_stepped_change_control(cc, user)
+
+
+def continue_change_control_execution(change_control_id: int) -> ChangeControl:
+    cc = ChangeControl.objects.select_related("executed_by", "reviewed_by", "created_by").get(pk=change_control_id)
+    if cc.status != ChangeControl.Status.EXECUTING:
+        return cc
+    user = cc.executed_by or cc.reviewed_by or cc.created_by
+    task_count = cc.tasks.count()
+    if cc.execution_mode == ChangeControl.ExecutionMode.PARALLEL and task_count > 1:
+        return _continue_parallel_stepped(cc, user)
+    return _continue_sequential_stepped(cc, user)
+
+
+def reconcile_change_control_steps() -> dict:
+    scheduled = 0
+    change_controls = ChangeControl.objects.filter(status=ChangeControl.Status.EXECUTING).prefetch_related(
+        "tasks__steps", "tasks__device", "tasks__revision"
+    )
+    for cc in change_controls:
+        stepped_tasks = [task for task in cc.tasks.all() if task.steps.all()]
+        if not stepped_tasks or not all(task.status in _TERMINAL_TASK_STATUSES for task in stepped_tasks):
+            continue
+        from configmanager.tasks import continue_change_control_task
+
+        try:
+            continue_change_control_task.delay(cc.id)
+            scheduled += 1
+        except (OperationalError, ConnectionError, AMQPError, RedisError, TimeoutError) as exc:
+            logger.warning("Unable to reconcile Change Control #%s: %s", cc.id, exc)
+    return {"scheduled": scheduled}
+
+
 def execute_change_control(cc: ChangeControl, user, already_started: bool = False) -> ChangeControl:
     """
     Execute an APPROVED Change Control (or one already transitioned to EXECUTING
@@ -799,6 +922,10 @@ def execute_change_control(cc: ChangeControl, user, already_started: bool = Fals
     preflight = _preflight_execution(cc, tasks, user)
     if preflight is None:
         return cc
+    if any(task.steps.exists() for task in tasks):
+        if cc.execution_mode == ChangeControl.ExecutionMode.PARALLEL and len(tasks) > 1:
+            return _continue_parallel_stepped(cc, user)
+        return _continue_sequential_stepped(cc, user)
     if cc.execution_mode == ChangeControl.ExecutionMode.PARALLEL and len(tasks) > 1:
         parallel_result = _execute_tasks_parallel(cc, tasks, user, preflight)
         if parallel_result is None:

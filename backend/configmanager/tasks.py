@@ -16,9 +16,11 @@ from .models import (
     User,
 )
 from .services.change_control_service import (
+    continue_change_control_execution,
     execute_change_control,
     fail_change_control_execution,
     recover_stale_executions,
+    reconcile_change_control_steps,
 )
 from .services.diff_engine import compute_diff
 from .services.task_step_service import execute_task_step, reconcile_due_steps
@@ -73,9 +75,17 @@ def execute_task_step_task(self, step_id: int) -> dict:
     return execute_task_step(step_id)
 
 
+@shared_task(name="configmanager.continue_change_control")
+def continue_change_control_task(change_control_id: int) -> dict:
+    cc = continue_change_control_execution(change_control_id)
+    return {"change_control_id": cc.id, "status": cc.status}
+
+
 @shared_task(name="configmanager.reconcile_task_steps")
 def reconcile_task_steps_task() -> dict:
-    return reconcile_due_steps()
+    result = reconcile_due_steps()
+    result["change_controls"] = reconcile_change_control_steps()
+    return result
 
 
 @shared_task(name="configmanager.reconcile_stale_executions")
