@@ -12,7 +12,7 @@ import { DatePipe, NgClass } from "@angular/common";
 import { FormsModule } from "@angular/forms";
 import { ActivatedRoute, Router } from "@angular/router";
 import { ClrAlertModule, ClrModalModule } from "@clr/angular";
-import { ClrAccordionModule } from "@clr/angular/accordion";
+import { ClrCardModule } from "@clr/angular/card";
 import {
   ClarityIcons,
   ClrIcon,
@@ -46,7 +46,7 @@ import { TaskStepsComponent } from "../../components/task-steps/task-steps.compo
     NgClass,
     FormsModule,
     ClrAlertModule,
-    ClrAccordionModule,
+    ClrCardModule,
     ClrModalModule,
     ClrIcon,
     DiffViewerComponent,
@@ -303,10 +303,10 @@ export class ChangeControlDetailComponent implements OnInit, OnDestroy {
     return this.collapsedTaskIds().has(taskId);
   }
 
-  onTaskPanelOpenChange(taskId: number, open: boolean): void {
+  onTaskCardExpandedChange(taskId: number, expanded: boolean): void {
     this.collapsedTaskIds.update((collapsed) => {
       const updated = new Set(collapsed);
-      if (open) updated.delete(taskId);
+      if (expanded) updated.delete(taskId);
       else updated.add(taskId);
       return updated;
     });
