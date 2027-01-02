@@ -35,7 +35,8 @@
     "diff": "Diff",
     "password": "Password",
     "username": "Username",
-    "executionLog": "Execution log"
+    "executionLog": "Execution log",
+    "remove": "Remove"
   },
   "pagination": {
     "previous": "← Previous",
@@ -103,12 +104,15 @@
     "completed": "Completed",
     "failed": "Failed",
     "cancelled": "Cancelled",
-    "superseded": "Superseded"
+    "superseded": "Superseded",
+    "waiting": "Waiting"
   },
   "taskAction": {
     "apply_configlet": "Apply configuration",
     "remove_configlet": "Remove configuration",
-    "rollback": "Configuration rollback"
+    "rollback": "Configuration rollback",
+    "os_upgrade": "OS upgrade",
+    "custom": "Custom"
   },
   "ccStatus": {
     "draft": "Draft",
@@ -263,6 +267,7 @@
       "in_change_control": "In a CC",
       "approved": "Approved",
       "running": "Running",
+      "waiting": "Waiting",
       "completed": "Completed",
       "failed": "Failed",
       "superseded": "Superseded"
@@ -270,7 +275,25 @@
     "titleRequired": "Change Control title is required.",
     "ccCreated": "Change Control CC-{{id}} created.",
     "action": "Action",
-    "revision": "Revision"
+    "revision": "Revision",
+    "newStepped": "New stepped task",
+    "kind": "Task type",
+    "addActionStep": "Add action step",
+    "addWaitStep": "Add wait step",
+    "stepNumber": "Step {{number}}",
+    "stepKind": "Step type",
+    "stepKindAction": "Action",
+    "stepKindWait": "Wait",
+    "handler": "Handler",
+    "waitCondition": "Wait condition",
+    "waitConditionTime": "Fixed delay",
+    "waitConditionDevice": "Wait for device to return",
+    "waitSeconds": "Wait time (seconds)",
+    "probeInterval": "Probe interval (seconds)",
+    "maxWaitSeconds": "Maximum wait (seconds)",
+    "startImmediately": "Start immediately",
+    "createSteppedSubmit": "Create stepped task",
+    "steppedCreated": "Stepped task #{{id}} created."
   },
   "taskDetail": {
     "taskLabel": "Task",
@@ -452,5 +475,30 @@
     "saveError": "Failed to save user.",
     "created": "User created.",
     "updated": "User updated."
+  },
+  "taskKind": {
+    "custom": "Custom",
+    "os_upgrade": "OS upgrade"
+  },
+  "taskStepStatus": {
+    "pending": "Pending",
+    "running": "Running",
+    "waiting": "Waiting",
+    "completed": "Completed",
+    "failed": "Failed",
+    "cancelled": "Cancelled",
+    "skipped": "Skipped"
+  },
+  "taskStepKind": {
+    "action": "Action",
+    "wait": "Wait"
+  },
+  "taskStepWait": {
+    "time": "Fixed delay",
+    "deviceReachable": "Wait for device to return"
+  },
+  "taskSteps": {
+    "title": "Task steps",
+    "resumeAt": "Resume at"
   }
 }

@@ -380,14 +380,20 @@
                 </button>
               </div>
             }
-            <app-diff-viewer
-              [title]="
-                t.revision_version ? 'v' + t.revision_version : t.action_display
-              "
-              [unifiedDiff]="t.diff_unified"
-              [rows]="t.diff_rows"
-              [stats]="t.diff_stats"
-            ></app-diff-viewer>
+            @if (t.steps?.length) {
+              <app-task-steps [steps]="t.steps"></app-task-steps>
+            } @else {
+              <app-diff-viewer
+                [title]="
+                  t.revision_version
+                    ? 'v' + t.revision_version
+                    : t.action_display
+                "
+                [unifiedDiff]="t.diff_unified"
+                [rows]="t.diff_rows"
+                [stats]="t.diff_stats"
+              ></app-diff-viewer>
+            }
 
             @if (t.error_message) {
               <clr-alert

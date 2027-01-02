@@ -40,9 +40,9 @@ The execution model must support multiple task kinds and ordered subtasks with b
 
 ### API, events and UI
 
-- The API exposes the task kind, ordered steps, step statuses and next resume time. `POST /api/tasks/stepped/` creates a standalone stepped task and optionally starts it.
+- The API exposes the task kind, ordered steps, step statuses and next resume time. `POST /api/tasks/stepped/` creates a stepped task, optionally starts it, and the task can then be added to a Change Control.
 - Step transitions and logs use the existing WebSocket/event mechanism.
-- The UI will show the step timeline and waiting state; detailed interaction design is deferred to the implementation PR.
+- The UI shows the step timeline, waiting state, errors and next resume time on task and Change Control detail pages.
 
 ## Example
 
@@ -60,10 +60,9 @@ After `request_reboot`, the parent enters `WAITING`. Probe jobs are scheduled wi
 - Requires model migrations, a step execution service and scheduler/reconciliation tests in addition to the existing Change Control tests.
 - Celery Beat is required for due-step scanning and recovery; Redis remains the broker, while PostgreSQL retains the durable wait state.
 - Existing single-step tasks and current sequential/parallel ordering remain compatible.
-- The MVP intentionally rejects stepped tasks inside a Change Control; that integration is a follow-up.
+- Stepped tasks can be included in a Change Control. Terminal stepped tasks schedule a continuation job; Beat reconciliation recovers a lost continuation message without occupying a worker during waits.
 - The exact task-kind catalog, maximum wait/probe policy and OS image storage remain implementation decisions.
 
 ## Open questions
 
-- Should a sequential Change Control be allowed to continue with later tasks while one task is waiting? This ADR recommends preserving the current ordering invariant.
 - What are the supported task kinds, maximum wait duration and device-reachability probe policy?

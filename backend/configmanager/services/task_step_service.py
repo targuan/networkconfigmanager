@@ -63,12 +63,23 @@ def _with_log(task: Task, message: str) -> str:
     return f"{task.execution_log}\n{message}".strip()
 
 
+def _schedule_change_control_continuation(change_control_id: int) -> None:
+    from configmanager.tasks import continue_change_control_task
+
+    try:
+        continue_change_control_task.delay(change_control_id)
+    except (OperationalError, ConnectionError, AMQPError, RedisError, TimeoutError) as exc:
+        logger.warning("Unable to schedule Change Control #%s continuation: %s", change_control_id, exc)
+
+
 def _save_task(task: Task, status: str, **fields) -> None:
     task.status = status
     for name, value in fields.items():
         setattr(task, name, value)
     task.save(update_fields=["status", "updated_at", *fields.keys()])
     broadcast_task_status(task)
+    if status in _TERMINAL_TASK_STATUSES and task.change_control_id:
+        _schedule_change_control_continuation(task.change_control_id)
 
 
 def _complete_task(task: Task) -> None:
@@ -193,8 +204,6 @@ def create_stepped_task(
 def start_task_steps(task: Task) -> Task:
     with transaction.atomic():
         locked = Task.objects.select_for_update().select_related("device").get(pk=task.pk)
-        if locked.change_control_id is not None:
-            raise TaskStepError("Stepped tasks are not yet supported inside a Change Control.")
         if locked.status in _TERMINAL_TASK_STATUSES:
             raise TaskStepError("A terminal task cannot be started.")
         if not locked.steps.exists():
@@ -531,4 +540,18 @@ def cancel_task_steps(task: Task) -> None:
         resume_at=None,
         execution_lease_until=None,
         updated_at=now,
+    )
+
+
+def reset_task_steps_for_retry(task: Task) -> None:
+    task.steps.exclude(status__in=(TaskStep.Status.COMPLETED, TaskStep.Status.SKIPPED)).update(
+        status=TaskStep.Status.PENDING,
+        attempts=0,
+        resume_at=None,
+        execution_lease_until=None,
+        celery_task_id="",
+        last_error="",
+        started_at=None,
+        completed_at=None,
+        updated_at=timezone.now(),
     )

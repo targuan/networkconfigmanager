@@ -139,4 +139,63 @@ test.describe("Critical workflow", () => {
       page.getByText("Executed", { exact: true }).first(),
     ).toBeVisible({ timeout: 30000 });
   });
+
+  test("operator creates a stepped task and runs it in a change control", async ({
+    page,
+  }) => {
+    page.on("dialog", (dialog) => dialog.accept());
+    await login(page, "operator", "operator123");
+
+    await page.goto("/tasks");
+    await page.getByRole("button", { name: "New stepped task" }).click();
+    await page.locator("#stepped-device").selectOption({ index: 0 });
+    await page.locator("#stepped-description").fill("E2E stepped OS upgrade");
+    await page.getByRole("button", { name: "Add wait step" }).click();
+    await page.locator("#step-wait-seconds-1").fill("60");
+    await page.getByRole("button", { name: "Create stepped task" }).click();
+    await page.waitForURL(/\/tasks\/\d+$/);
+
+    await expect(page.locator("app-task-steps .task-step")).toHaveCount(2);
+    await expect(page.getByText("Fixed delay", { exact: true })).toBeVisible();
+
+    await page.goto("/tasks?status=pending");
+    const steppedRow = page
+      .getByRole("row")
+      .filter({ hasText: "E2E stepped OS upgrade" });
+    await steppedRow.locator('input[type="checkbox"]').check();
+    await page.getByRole("button", { name: /Create a Change Control/ }).click();
+    await page.locator("#field-3").fill("E2E stepped change control");
+    await page
+      .getByRole("button", { name: "Create the Change Control" })
+      .click();
+    await page.waitForURL("**/change-controls/*");
+    const changeControlUrl = page.url();
+
+    await expect(page.locator("app-task-steps .task-step")).toHaveCount(2);
+    await page.getByRole("button", { name: "Submit for approval" }).click();
+    await expect(
+      page.getByText("Pending approval", { exact: true }).first(),
+    ).toBeVisible();
+
+    await page.evaluate(() => localStorage.clear());
+    await login(page, "approver", "approver123");
+    await page.goto(changeControlUrl);
+    await page.getByRole("checkbox", { name: /I have reviewed/ }).check();
+    await page.getByRole("button", { name: "Approve", exact: true }).click();
+    await expect(
+      page.getByText("Approved", { exact: true }).first(),
+    ).toBeVisible();
+    await page
+      .getByRole("button", { name: "Execute the Change Control" })
+      .click();
+
+    await expect(
+      page.getByText("Executing", { exact: true }).first(),
+    ).toBeVisible({ timeout: 30000 });
+    await expect(
+      page.getByText("Waiting", { exact: true }).first(),
+    ).toBeVisible({ timeout: 30000 });
+    await expect(page.locator("app-task-steps .task-step")).toHaveCount(2);
+    await expect(page.getByText("Resume at:", { exact: false })).toBeVisible();
+  });
 });

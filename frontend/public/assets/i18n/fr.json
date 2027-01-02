@@ -35,7 +35,8 @@
     "diff": "Diff",
     "password": "Mot de passe",
     "username": "Utilisateur",
-    "executionLog": "Journal d'exécution"
+    "executionLog": "Journal d'exécution",
+    "remove": "Supprimer"
   },
   "pagination": {
     "previous": "← Précédent",
@@ -103,12 +104,15 @@
     "completed": "Terminée",
     "failed": "Échouée",
     "cancelled": "Annulée",
-    "superseded": "Remplacée"
+    "superseded": "Remplacée",
+    "waiting": "En attente"
   },
   "taskAction": {
     "apply_configlet": "Appliquer la configuration",
     "remove_configlet": "Retirer la configuration",
-    "rollback": "Rollback de configuration"
+    "rollback": "Rollback de configuration",
+    "os_upgrade": "Upgrade OS",
+    "custom": "Personnalisée"
   },
   "ccStatus": {
     "draft": "Brouillon",
@@ -263,6 +267,7 @@
       "in_change_control": "Dans un CC",
       "approved": "Approuvées",
       "running": "En cours",
+      "waiting": "En attente",
       "completed": "Terminées",
       "failed": "Échouées",
       "superseded": "Remplacées"
@@ -270,7 +275,25 @@
     "titleRequired": "Le titre du Change Control est requis.",
     "ccCreated": "Change Control CC-{{id}} créé.",
     "action": "Action",
-    "revision": "Révision"
+    "revision": "Révision",
+    "newStepped": "Nouvelle tâche étagée",
+    "kind": "Type de tâche",
+    "addActionStep": "Ajouter une action",
+    "addWaitStep": "Ajouter une attente",
+    "stepNumber": "Étape {{number}}",
+    "stepKind": "Type d’étape",
+    "stepKindAction": "Action",
+    "stepKindWait": "Attente",
+    "handler": "Handler",
+    "waitCondition": "Condition d’attente",
+    "waitConditionTime": "Délai fixe",
+    "waitConditionDevice": "Attendre le retour de l’équipement",
+    "waitSeconds": "Délai d’attente (secondes)",
+    "probeInterval": "Intervalle de sonde (secondes)",
+    "maxWaitSeconds": "Attente maximale (secondes)",
+    "startImmediately": "Démarrer immédiatement",
+    "createSteppedSubmit": "Créer la tâche étagée",
+    "steppedCreated": "Tâche étagée #{{id}} créée."
   },
   "taskDetail": {
     "taskLabel": "Tâche",
@@ -452,5 +475,30 @@
     "saveError": "Échec de l'enregistrement de l'utilisateur.",
     "created": "Utilisateur créé.",
     "updated": "Utilisateur mis à jour."
+  },
+  "taskKind": {
+    "custom": "Personnalisée",
+    "os_upgrade": "Upgrade OS"
+  },
+  "taskStepStatus": {
+    "pending": "En attente",
+    "running": "En cours",
+    "waiting": "En attente",
+    "completed": "Terminée",
+    "failed": "Échouée",
+    "cancelled": "Annulée",
+    "skipped": "Ignorée"
+  },
+  "taskStepKind": {
+    "action": "Action",
+    "wait": "Attente"
+  },
+  "taskStepWait": {
+    "time": "Délai fixe",
+    "deviceReachable": "Attendre le retour de l’équipement"
+  },
+  "taskSteps": {
+    "title": "Étapes de la tâche",
+    "resumeAt": "Reprise prévue"
   }
 }

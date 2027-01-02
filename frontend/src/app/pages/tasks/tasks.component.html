@@ -7,6 +7,11 @@
     <button class="btn btn-outline btn-sm" (click)="load()">
       <clr-icon shape="refresh"></clr-icon> {{ "common.refresh" | translate }}
     </button>
+    @if (canEdit) {
+      <button class="btn btn-outline btn-sm" (click)="openSteppedModal()">
+        {{ "tasks.newStepped" | translate }}
+      </button>
+    }
     @if (canEdit && selectedPendingIds.length > 0) {
       <button class="btn btn-primary btn-sm" (click)="openCreateCCModal()">
         <clr-icon shape="shield-check"></clr-icon>
@@ -163,6 +168,195 @@
         savingCC()
           ? ("common.creating" | translate)
           : ("tasks.createCCSubmit" | translate)
+      }}
+    </button>
+  </div>
+</clr-modal>
+
+<clr-modal [(clrModalOpen)]="steppedModalOpen" [clrModalSize]="'lg'">
+  <h3 class="modal-title">{{ "tasks.newStepped" | translate }}</h3>
+  <div class="modal-body">
+    <div class="form-group">
+      <label for="stepped-device">{{ "tasks.device" | translate }}</label>
+      <select
+        id="stepped-device"
+        class="clr-select"
+        [(ngModel)]="steppedDeviceId"
+      >
+        @for (device of steppedDevices(); track device.id) {
+          <option [ngValue]="device.id">
+            {{ device.hostname }} ({{ device.platform }})
+          </option>
+        }
+      </select>
+    </div>
+    <div class="form-group">
+      <label for="stepped-kind">{{ "tasks.kind" | translate }}</label>
+      <select id="stepped-kind" class="clr-select" [(ngModel)]="steppedKind">
+        <option value="custom">{{ "taskKind.custom" | translate }}</option>
+        <option value="os_upgrade">
+          {{ "taskKind.os_upgrade" | translate }}
+        </option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label for="stepped-description">{{
+        "common.description" | translate
+      }}</label>
+      <textarea
+        id="stepped-description"
+        class="clr-textarea w-full"
+        rows="2"
+        [(ngModel)]="steppedDescription"
+      ></textarea>
+    </div>
+
+    <div class="flex-row mb-2">
+      <button
+        type="button"
+        class="btn btn-sm btn-outline"
+        (click)="addStep('action')"
+      >
+        {{ "tasks.addActionStep" | translate }}
+      </button>
+      <button
+        type="button"
+        class="btn btn-sm btn-outline"
+        (click)="addStep('wait')"
+      >
+        {{ "tasks.addWaitStep" | translate }}
+      </button>
+    </div>
+
+    @for (step of stepDrafts(); track $index; let i = $index) {
+      <div class="card mb-2">
+        <div class="card-block">
+          <div class="flex-row mb-1">
+            <strong>{{
+              "tasks.stepNumber" | translate: { number: i + 1 }
+            }}</strong>
+            <button
+              type="button"
+              class="btn btn-sm btn-link"
+              [disabled]="stepDrafts().length === 1"
+              (click)="removeStep(i)"
+            >
+              {{ "common.remove" | translate }}
+            </button>
+          </div>
+          <div class="form-group">
+            <label [for]="'step-kind-' + i">{{
+              "tasks.stepKind" | translate
+            }}</label>
+            <select
+              [id]="'step-kind-' + i"
+              class="clr-select"
+              [(ngModel)]="step.kind"
+              (ngModelChange)="onStepKindChange(step)"
+            >
+              <option value="action">
+                {{ "tasks.stepKindAction" | translate }}
+              </option>
+              <option value="wait">
+                {{ "tasks.stepKindWait" | translate }}
+              </option>
+            </select>
+          </div>
+          @if (step.kind === "action") {
+            <div class="form-group">
+              <label [for]="'step-handler-' + i">{{
+                "tasks.handler" | translate
+              }}</label>
+              <input
+                [id]="'step-handler-' + i"
+                class="clr-input w-full"
+                [(ngModel)]="step.handler"
+              />
+            </div>
+          } @else {
+            <div class="form-group">
+              <label [for]="'step-wait-condition-' + i">{{
+                "tasks.waitCondition" | translate
+              }}</label>
+              <select
+                [id]="'step-wait-condition-' + i"
+                class="clr-select"
+                [(ngModel)]="step.wait_condition"
+              >
+                <option value="time">
+                  {{ "tasks.waitConditionTime" | translate }}
+                </option>
+                <option value="device_reachable">
+                  {{ "tasks.waitConditionDevice" | translate }}
+                </option>
+              </select>
+            </div>
+            @if (step.wait_condition === "time") {
+              <div class="form-group">
+                <label [for]="'step-wait-seconds-' + i">{{
+                  "tasks.waitSeconds" | translate
+                }}</label>
+                <input
+                  [id]="'step-wait-seconds-' + i"
+                  type="number"
+                  min="1"
+                  class="clr-input"
+                  [(ngModel)]="step.wait_seconds"
+                />
+              </div>
+            } @else {
+              <div class="form-group">
+                <label [for]="'step-probe-' + i">{{
+                  "tasks.probeInterval" | translate
+                }}</label>
+                <input
+                  [id]="'step-probe-' + i"
+                  type="number"
+                  min="1"
+                  class="clr-input"
+                  [(ngModel)]="step.probe_interval_seconds"
+                />
+              </div>
+              <div class="form-group">
+                <label [for]="'step-max-wait-' + i">{{
+                  "tasks.maxWaitSeconds" | translate
+                }}</label>
+                <input
+                  [id]="'step-max-wait-' + i"
+                  type="number"
+                  min="1"
+                  class="clr-input"
+                  [(ngModel)]="step.max_wait_seconds"
+                />
+              </div>
+            }
+          }
+        </div>
+      </div>
+    }
+  </div>
+  <div class="modal-footer">
+    <label class="clr-checkbox-wrapper mr-auto">
+      <input type="checkbox" [(ngModel)]="steppedStart" />
+      <span>{{ "tasks.startImmediately" | translate }}</span>
+    </label>
+    <button
+      type="button"
+      class="btn btn-outline"
+      (click)="steppedModalOpen.set(false)"
+    >
+      {{ "common.cancel" | translate }}
+    </button>
+    <button
+      type="button"
+      class="btn btn-primary"
+      [disabled]="!canCreateStepped()"
+      (click)="createSteppedTask()"
+    >
+      {{
+        steppedSaving()
+          ? ("common.creating" | translate)
+          : ("tasks.createSteppedSubmit" | translate)
       }}
     </button>
   </div>

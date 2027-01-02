@@ -530,6 +530,7 @@ class TaskViewSet(viewsets.ReadOnlyModelViewSet):
                 Task.Status.IN_CHANGE_CONTROL,
                 Task.Status.APPROVED,
                 Task.Status.RUNNING,
+                Task.Status.WAITING,
             )
         ):
             if not request.user.can_approve_cc:

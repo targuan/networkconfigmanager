@@ -23,7 +23,7 @@ from .models import (
     TaskStep,
     User,
 )
-from .services.change_control_service import recover_stale_executions
+from .services.change_control_service import recover_stale_executions, reconcile_change_control_steps
 from .services.task_service import update_device_sync_status
 from .services import task_step_service
 
@@ -1891,3 +1891,147 @@ class TaskStepExecutionTests(TestCase):
         task = Task.objects.get(id=response.data["id"])
         self.assertEqual(task.steps.count(), 2)
         self.assertEqual(task.status, Task.Status.RUNNING)
+
+
+@override_settings(
+    CELERY_TASK_ALWAYS_EAGER=True,
+    CHANNEL_LAYERS={"default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}},
+)
+class ChangeControlStepIntegrationTests(TestCase):
+    def setUp(self):
+        self.operator = User.objects.create_user(username="cc_step_op", password="password123")
+        self.operator.roles.add(Role.objects.get_or_create(name=Role.Name.OPERATOR)[0])
+        self.approver = User.objects.create_user(username="cc_step_app", password="password123")
+        self.approver.roles.add(Role.objects.get_or_create(name=Role.Name.APPROVER)[0])
+        self.eos_device = Device.objects.create(
+            hostname="CC-STEP-EOS",
+            management_ip="10.0.0.30",
+            platform=PlatformChoices.EOS,
+            connection_mode=Device.ConnectionMode.SIMULATED,
+            transport=Device.Transport.SIMULATED,
+            running_config="hostname CC-STEP-EOS\n",
+        )
+        self.ios_device = Device.objects.create(
+            hostname="CC-STEP-IOS",
+            management_ip="10.0.0.31",
+            platform=PlatformChoices.IOS,
+            connection_mode=Device.ConnectionMode.SIMULATED,
+            transport=Device.Transport.SIMULATED,
+            running_config="hostname CC-STEP-IOS\n",
+        )
+        self.client = APIClient()
+
+    def _config_task(self, device):
+        return Task.objects.create(
+            device=device,
+            action=Task.Action.APPLY_CONFIGLET,
+            status=Task.Status.PENDING,
+            description="Legacy task in stepped CC",
+            previous_config=device.running_config,
+            proposed_config=f"{device.running_config}vlan 20\n",
+            created_by=self.operator,
+        )
+
+    def _make_cc(self, task_ids, execution_mode="sequential"):
+        self.client.force_authenticate(user=self.operator)
+        response = self.client.post(
+            "/api/change-controls/",
+            {"title": "Stepped integration", "task_ids": task_ids, "execution_mode": execution_mode},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        cc_id = response.data["id"]
+        response = self.client.post(f"/api/change-controls/{cc_id}/submit/")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.client.force_authenticate(user=self.approver)
+        response = self.client.post(f"/api/change-controls/{cc_id}/approve/", {"comment": "OK"}, format="json")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        return cc_id
+
+    def _execute(self, cc_id):
+        self.client.force_authenticate(user=self.approver)
+        return self.client.post(f"/api/change-controls/{cc_id}/execute/")
+
+    def test_sequential_cc_continues_after_step_wait(self):
+        executed = []
+
+        @task_step_service.register_step_handler("test_cc_step_order")
+        def record_order(step, payload):
+            executed.append(payload["name"])
+            return task_step_service.StepResult()
+
+        stepped = task_step_service.create_stepped_task(
+            device=self.eos_device,
+            steps=[
+                {"kind": "action", "handler": "test_cc_step_order", "payload": {"name": "before"}},
+                {"kind": "wait", "wait_condition": "time", "wait_seconds": 60},
+                {"kind": "action", "handler": "test_cc_step_order", "payload": {"name": "after"}},
+            ],
+        )
+        legacy = self._config_task(self.ios_device)
+        cc_id = self._make_cc([stepped.id, legacy.id])
+        response = self._execute(cc_id)
+        self.assertEqual(response.status_code, status.HTTP_202_ACCEPTED)
+        cc = ChangeControl.objects.get(pk=cc_id)
+        stepped.refresh_from_db()
+        legacy.refresh_from_db()
+        self.assertEqual(cc.status, ChangeControl.Status.EXECUTING)
+        self.assertEqual(stepped.status, Task.Status.WAITING)
+        self.assertEqual(legacy.status, Task.Status.APPROVED)
+        self.assertEqual(executed, ["before"])
+
+        ChangeControl.objects.filter(pk=cc_id).update(updated_at=timezone.now() - timedelta(days=1))
+        self.assertEqual(recover_stale_executions()["recovered"], 0)
+        wait = stepped.steps.get(position=2)
+        wait.resume_at = timezone.now() - timedelta(seconds=1)
+        wait.save(update_fields=["resume_at", "updated_at"])
+        task_step_service.execute_task_step(wait.id)
+
+        cc.refresh_from_db()
+        stepped.refresh_from_db()
+        legacy.refresh_from_db()
+        self.assertEqual(cc.status, ChangeControl.Status.COMPLETED)
+        self.assertEqual(stepped.status, Task.Status.COMPLETED)
+        self.assertEqual(legacy.status, Task.Status.COMPLETED)
+        self.assertEqual(executed, ["before", "after"])
+
+    def test_parallel_cc_runs_other_device_while_step_waits(self):
+        stepped = task_step_service.create_stepped_task(
+            device=self.eos_device,
+            steps=[{"kind": "wait", "wait_condition": "time", "wait_seconds": 60}],
+        )
+        legacy = self._config_task(self.ios_device)
+        cc_id = self._make_cc([stepped.id, legacy.id], execution_mode="parallel")
+        response = self._execute(cc_id)
+        self.assertEqual(response.status_code, status.HTTP_202_ACCEPTED)
+        cc = ChangeControl.objects.get(pk=cc_id)
+        stepped.refresh_from_db()
+        legacy.refresh_from_db()
+        self.assertEqual(cc.status, ChangeControl.Status.EXECUTING)
+        self.assertEqual(stepped.status, Task.Status.WAITING)
+        self.assertEqual(legacy.status, Task.Status.COMPLETED)
+
+        wait = stepped.steps.get()
+        wait.resume_at = timezone.now() - timedelta(seconds=1)
+        wait.save(update_fields=["resume_at", "updated_at"])
+        task_step_service.execute_task_step(wait.id)
+        cc.refresh_from_db()
+        self.assertEqual(cc.status, ChangeControl.Status.COMPLETED)
+
+    def test_reconcile_schedules_lost_cc_continuation(self):
+        stepped = task_step_service.create_stepped_task(
+            device=self.eos_device,
+            steps=[{"kind": "action", "handler": "noop"}],
+        )
+        legacy = self._config_task(self.ios_device)
+        cc_id = self._make_cc([stepped.id, legacy.id])
+        cc = ChangeControl.objects.get(pk=cc_id)
+        cc.status = ChangeControl.Status.EXECUTING
+        cc.save(update_fields=["status", "updated_at"])
+        stepped.status = Task.Status.COMPLETED
+        stepped.save(update_fields=["status", "updated_at"])
+        stepped.steps.update(status=TaskStep.Status.COMPLETED)
+        with patch("configmanager.tasks.continue_change_control_task.delay") as delay:
+            result = reconcile_change_control_steps()
+        self.assertEqual(result["scheduled"], 1)
+        delay.assert_called_once_with(cc_id)

@@ -1,0 +1,39 @@
+@if (steps().length) {
+  <div class="task-steps card mb-2">
+    <div class="card-header">{{ "taskSteps.title" | translate }}</div>
+    <div class="card-block">
+      <ol class="task-step-list">
+        @for (step of steps(); track step.id) {
+          <li class="task-step" [attr.data-step-id]="step.id">
+            <span class="step-number">{{ step.position }}</span>
+            <div class="step-content">
+              <div class="flex-row">
+                <strong>{{ kindLabel(step) }}</strong>
+                <span
+                  class="label"
+                  [ngClass]="statusClass(step.status)"
+                  style="margin: 0"
+                  >{{ "taskStepStatus." + step.status | translate }}</span
+                >
+              </div>
+              @if (step.kind === "wait") {
+                <div class="muted small">{{ waitLabel(step) }}</div>
+                @if (step.resume_at) {
+                  <div class="muted small">
+                    {{ "taskSteps.resumeAt" | translate }}:
+                    {{ step.resume_at | date: "dd/MM HH:mm:ss" }}
+                  </div>
+                }
+              } @else {
+                <div class="muted small">{{ step.handler }}</div>
+              }
+              @if (step.last_error) {
+                <div class="step-error">{{ step.last_error }}</div>
+              }
+            </div>
+          </li>
+        }
+      </ol>
+    </div>
+  </div>
+}
