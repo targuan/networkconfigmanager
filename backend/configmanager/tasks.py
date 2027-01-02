@@ -23,6 +23,7 @@ from .services.change_control_service import (
     reconcile_change_control_steps,
 )
 from .services.diff_engine import compute_diff
+from .services.os_upgrade_service import register_os_upgrade_handlers
 from .services.task_step_service import execute_task_step, reconcile_due_steps
 from .services.task_service import refresh_task_diff, update_device_sync_status
 
@@ -72,6 +73,7 @@ def execute_change_control_task(self, change_control_id: int, user_id: int | Non
 
 @shared_task(bind=True, name="configmanager.execute_task_step")
 def execute_task_step_task(self, step_id: int) -> dict:
+    register_os_upgrade_handlers()
     return execute_task_step(step_id)
 
 

@@ -198,4 +198,37 @@ test.describe("Critical workflow", () => {
     await expect(page.locator("app-task-steps .task-step")).toHaveCount(2);
     await expect(page.getByText("Resume at:", { exact: false })).toBeVisible();
   });
+
+  test("operator creates an OS upgrade with the five steps", async ({
+    page,
+  }) => {
+    await login(page, "operator", "operator123");
+    await page.goto("/tasks");
+    await page.getByRole("button", { name: "New stepped task" }).click();
+    await page.locator("#stepped-device").selectOption({ index: 0 });
+    await page.locator("#stepped-kind").selectOption("os_upgrade");
+    await page
+      .locator("#os-image-url")
+      .fill("https://images.example.com/eos-4.32.1F.bin");
+    await page.locator("#os-target-version").fill("4.32.1F");
+    await page.locator("#os-probe-interval").fill("1");
+    await page.locator("#os-max-wait").fill("30");
+    await page.getByRole("button", { name: "Create stepped task" }).click();
+    await page.waitForURL(/\/tasks\/\d+$/);
+
+    await expect(page.locator("app-task-steps .task-step")).toHaveCount(5);
+    await expect(page.getByText("download_os", { exact: true })).toBeVisible();
+    await expect(
+      page.getByText("set_boot_variable", { exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByText("request_reboot", { exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByText("Wait for device to return", { exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByText("verify_compliance", { exact: true }),
+    ).toBeVisible();
+  });
 });

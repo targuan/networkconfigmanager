@@ -111,6 +111,8 @@ class Device(models.Model):
     )
     model = models.CharField(max_length=120, blank=True, default="")
     os_version = models.CharField(max_length=64, blank=True, default="")
+    boot_image = models.CharField(max_length=255, blank=True, default="")
+    reboot_pending_until = models.DateTimeField(null=True, blank=True)
     site = models.CharField(max_length=120, blank=True, default="")
     connection_mode = models.CharField(
         max_length=16,

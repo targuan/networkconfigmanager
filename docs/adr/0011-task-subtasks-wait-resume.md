@@ -40,7 +40,7 @@ The execution model must support multiple task kinds and ordered subtasks with b
 
 ### API, events and UI
 
-- The API exposes the task kind, ordered steps, step statuses and next resume time. `POST /api/tasks/stepped/` creates a stepped task, optionally starts it, and the task can then be added to a Change Control.
+- The API exposes the task kind, ordered steps, step statuses and next resume time. `POST /api/tasks/stepped/` creates a stepped task, optionally starts it, and the task can then be added to a Change Control. `POST /api/tasks/os-upgrade/` creates the concrete five-step upgrade workflow.
 - Step transitions and logs use the existing WebSocket/event mechanism.
 - The UI shows the step timeline, waiting state, errors and next resume time on task and Change Control detail pages.
 
@@ -54,6 +54,8 @@ download_os → set_boot_variable → request_reboot
 ```
 
 After `request_reboot`, the parent enters `WAITING`. Probe jobs are scheduled with backoff, the worker is released, and other eligible tasks can execute. When the device responds, `verify_compliance` runs and the parent completes or fails according to the verification result.
+
+The concrete `os_upgrade` task uses the `download_os`, `set_boot_variable`, `request_reboot` and `verify_compliance` handlers around the device-return wait. The reboot result supplies an initial `wait_seconds` delay before the first probe (5 seconds in the simulator and 30 seconds for real drivers), preventing an immediate probe from accepting the old OS version while the device is still responding before reload. The simulator persists the pending reboot state; Netmiko, Arista eAPI and Napalm implementations issue the corresponding device commands. Real-driver operations are covered by mocked tests, not by a physical-device upgrade in the test suite.
 
 ## Consequences
 

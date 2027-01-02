@@ -138,6 +138,8 @@ To test error handling when executing a Change Control in simulated mode, add th
 - `GET /api/configlets/{id}/revisions/diff/?revision=<id>&compare=running|<revision_id>` — Diff of a revision against the running config or another revision
 - `GET /api/tasks/` — Task list
 - `GET /api/tasks/{id}/` — Detail and structured side-by-side / unified diff
+- `POST /api/tasks/stepped/` — Creates a task with ordered action and non-blocking wait steps
+- `POST /api/tasks/os-upgrade/` — Creates an OS upgrade with download, boot-variable, reboot, device-return wait and compliance-verification steps
 - `POST /api/tasks/{id}/refresh-diff/` — Recomputes the diff (`?async=1` to run via Celery)
 - `POST /api/tasks/{id}/cancel/` — Cancels a pending standalone task or a running task; cancelling a running task in an executing Change Control stops that Change Control (Approver/Admin only)
 - `POST /api/change-controls/{id}/cancel/` — Cancels a draft/pending/approved Change Control or stops an executing one and cancels its unfinished tasks

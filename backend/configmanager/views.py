@@ -31,6 +31,7 @@ from .serializers import (
     ConfigurationRevisionDiffSerializer,
     ConfigurationRevisionSerializer,
     DeviceSerializer,
+    OSUpgradeTaskCreateSerializer,
     RoleSerializer,
     SteppedTaskCreateSerializer,
     TaskDetailSerializer,
@@ -54,6 +55,7 @@ from .services.change_control_service import (
     submit_change_control,
 )
 from .services.diff_engine import compute_diff, compute_side_by_side
+from .services.os_upgrade_service import create_os_upgrade_task
 from .services.realtime import broadcast_task_status
 from .services.task_service import (
     create_task_for_device,
@@ -467,6 +469,31 @@ class TaskViewSet(viewsets.ReadOnlyModelViewSet):
         if self.action == "retrieve":
             return TaskDetailSerializer
         return TaskListSerializer
+
+    @action(detail=False, methods=["post"], url_path="os-upgrade", permission_classes=[IsOperatorOrAdmin])
+    def create_os_upgrade(self, request):
+        serializer = OSUpgradeTaskCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        try:
+            task = create_os_upgrade_task(
+                device=data["device"],
+                image_url=data["image_url"],
+                target_version=data["target_version"],
+                boot_variable=data["boot_variable"],
+                description=data["description"],
+                start=data["start"],
+                probe_interval_seconds=data["probe_interval_seconds"],
+                max_wait_seconds=data["max_wait_seconds"],
+                user=request.user,
+            )
+        except TaskStepError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        task.refresh_from_db()
+        return Response(
+            TaskDetailSerializer(task).data,
+            status=status.HTTP_202_ACCEPTED if data["start"] else status.HTTP_201_CREATED,
+        )
 
     @action(detail=False, methods=["post"], url_path="stepped", permission_classes=[IsOperatorOrAdmin])
     def create_stepped(self, request):

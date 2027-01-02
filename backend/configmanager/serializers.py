@@ -320,6 +320,17 @@ class SteppedTaskCreateSerializer(serializers.Serializer):
     steps = serializers.ListField(child=TaskStepInputSerializer(), allow_empty=False)
 
 
+class OSUpgradeTaskCreateSerializer(serializers.Serializer):
+    device = serializers.PrimaryKeyRelatedField(queryset=Device.objects.all())
+    image_url = serializers.CharField(max_length=1024)
+    target_version = serializers.CharField(max_length=64)
+    boot_variable = serializers.CharField(max_length=120, default="boot system")
+    description = serializers.CharField(required=False, allow_blank=True, default="", max_length=255)
+    start = serializers.BooleanField(default=False)
+    probe_interval_seconds = serializers.IntegerField(required=False, min_value=1, default=5)
+    max_wait_seconds = serializers.IntegerField(required=False, min_value=1, default=300)
+
+
 class ChangeControlEventSerializer(serializers.ModelSerializer):
     actor_username = serializers.CharField(source="actor.username", read_only=True, default="system")
 

@@ -6,6 +6,7 @@ import {
   ChangeControlExecutionMode,
   ChangeControlSummary,
   CeleryOverview,
+  CreateOsUpgradeTaskPayload,
   CreateSteppedTaskPayload,
   DashboardStats,
   Device,
@@ -204,6 +205,12 @@ export class ApiService {
 
   createSteppedTask(payload: CreateSteppedTaskPayload): Observable<TaskDetail> {
     return this.http.post<TaskDetail>("/api/tasks/stepped/", payload);
+  }
+
+  createOsUpgradeTask(
+    payload: CreateOsUpgradeTaskPayload,
+  ): Observable<TaskDetail> {
+    return this.http.post<TaskDetail>("/api/tasks/os-upgrade/", payload);
   }
 
   getTask(id: number): Observable<TaskDetail> {
