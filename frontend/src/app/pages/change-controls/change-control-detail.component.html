@@ -312,26 +312,26 @@
   @if (cc.tasks.length === 0) {
     <div class="empty-state">{{ "ccDetail.noTasks" | translate }}</div>
   } @else {
-    <clr-accordion [clrAccordionMultiPanel]="true">
-      @for (t of cc.tasks; track t.id) {
-        <clr-accordion-panel
-          class="card mb-2"
-          [attr.data-task-id]="t.id"
-          [attr.draggable]="cc.status === 'draft' && canEdit && !actionBusy()"
-          [style.cursor]="cc.status === 'draft' && canEdit ? 'grab' : 'default'"
-          [style.opacity]="draggingTaskId === t.id ? 0.5 : 1"
-          [style.outline]="
-            dragOverTaskId === t.id ? '2px dashed #0072a3' : 'none'
-          "
-          [clrAccordionPanelOpen]="!isTaskCollapsed(t.id)"
-          (clrAccordionPanelOpenChange)="onTaskPanelOpenChange(t.id, $event)"
-          [clrAccordionPanelHeadingLevel]="3"
-          (dragstart)="onTaskDragStart($event, t.id)"
-          (dragover)="onTaskDragOver($event, t.id)"
-          (drop)="onTaskDrop($event, t.id)"
-          (dragend)="onTaskDragEnd()"
-        >
-          <clr-accordion-title>
+    @for (t of cc.tasks; track t.id) {
+      <clr-card
+        class="mb-2"
+        clrCardCollapsible
+        [attr.data-task-id]="t.id"
+        [attr.draggable]="cc.status === 'draft' && canEdit && !actionBusy()"
+        [style.cursor]="cc.status === 'draft' && canEdit ? 'grab' : 'default'"
+        [style.opacity]="draggingTaskId === t.id ? 0.5 : 1"
+        [style.outline]="
+          dragOverTaskId === t.id ? '2px dashed #0072a3' : 'none'
+        "
+        [clrCardExpanded]="!isTaskCollapsed(t.id)"
+        (clrCardExpandedChange)="onTaskCardExpandedChange(t.id, $event)"
+        (dragstart)="onTaskDragStart($event, t.id)"
+        (dragover)="onTaskDragOver($event, t.id)"
+        (drop)="onTaskDrop($event, t.id)"
+        (dragend)="onTaskDragEnd()"
+      >
+        <clr-card-header [clrHeadingLevel]="3">
+          <div class="flex-row">
             @if (cc.status === "draft" && canEdit) {
               <span
                 class="muted"
@@ -347,8 +347,6 @@
                   | translate: { id: t.id, hostname: t.device_hostname }
               }}
             </strong>
-          </clr-accordion-title>
-          <clr-accordion-description>
             <span
               class="platform-chip"
               [ngClass]="'platform-' + t.device_platform"
@@ -363,8 +361,10 @@
             <span class="muted small">{{ t.description }}</span>
             <span class="diff-stat-add">+{{ t.diff_stats.added || 0 }}</span>
             <span class="diff-stat-del">-{{ t.diff_stats.removed || 0 }}</span>
-          </clr-accordion-description>
-          <clr-accordion-content>
+          </div>
+        </clr-card-header>
+        @if (!isTaskCollapsed(t.id)) {
+          <clr-card-body>
             @if (cc.status === "draft" && canEdit) {
               <div
                 class="flex-row"
@@ -417,10 +417,10 @@
                 <pre class="mono-log">{{ t.execution_log }}</pre>
               </div>
             }
-          </clr-accordion-content>
-        </clr-accordion-panel>
-      }
-    </clr-accordion>
+          </clr-card-body>
+        }
+      </clr-card>
+    }
   }
 
   <!-- Audit Timeline -->

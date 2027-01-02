@@ -80,16 +80,18 @@ test.describe("Critical workflow", () => {
     const taskDiffs = page.locator("[data-task-id] app-diff-viewer");
     await expect(taskDiffs).toHaveCount(2);
 
-    await taskCards.nth(0).locator(".clr-accordion-header-button").click();
-    await expect(taskCards.nth(0).locator("app-diff-viewer")).toHaveCount(0);
+    await taskCards.nth(0).locator(".card-header-toggle").click();
+    await expect(taskCards.nth(0).locator("app-diff-viewer")).toBeHidden();
     await expect(taskCards.nth(1).locator("app-diff-viewer")).toBeVisible();
 
     await page
       .getByRole("button", { name: "Collapse all", exact: true })
       .click();
-    await expect(taskDiffs).toHaveCount(0);
+    await expect(taskDiffs.nth(0)).toBeHidden();
+    await expect(taskDiffs.nth(1)).toBeHidden();
     await page.getByRole("button", { name: "Expand all", exact: true }).click();
-    await expect(taskDiffs).toHaveCount(2);
+    await expect(taskDiffs.nth(0)).toBeVisible();
+    await expect(taskDiffs.nth(1)).toBeVisible();
 
     const originalOrder = await taskCards.evaluateAll((cards) =>
       cards.map((card) => card.getAttribute("data-task-id")),
